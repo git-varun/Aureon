@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { getRecommendationScorecard } from "./intelligence";
 import { prisma } from "../../prisma";
 
@@ -12,10 +12,12 @@ describe("getRecommendationScorecard ignored counting", () => {
   let assetId: string;
 
   beforeAll(async () => {
-    const asset = await prisma.assetSnapshot.findFirst();
-    if (!asset) throw new Error("test requires at least one asset in the DB");
-    assetId = asset.assetId;
+    assetId = "a5700000-0000-4000-8000-000000000001";
+    const now = new Date();
+    await prisma.assetSnapshot.create({data: {assetId, createdAt: now, updatedAt: now}});
   });
+
+  afterAll(async () => { await prisma.assetSnapshot.deleteMany({where: {assetId}}); });
 
   afterEach(async () => {
     await prisma.recommendations.deleteMany({ where: { id: { in: recIds } } });

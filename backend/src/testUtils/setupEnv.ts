@@ -20,6 +20,8 @@ process.env.DATABASE_URL =
 // default both backends fall back to whenever SECRET_KEY isn't set in .env.
 // Never overrides an already-set SECRET_KEY (e.g. from a real .env loaded
 // via dotenv).
+process.env.AI_PROVIDER = process.env.AI_PROVIDER ?? "gemini_groq";
+
 process.env.SECRET_KEY =
   process.env.SECRET_KEY ?? "a7ab7603b94dfe3dd6c0fa505548081fc5cda3bc340ac80e0f37aaf2f05623fa";
 

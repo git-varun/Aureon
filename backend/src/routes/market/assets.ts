@@ -1,8 +1,10 @@
 import {Router} from "express";
+import {resolveAssetIdentity} from "../../lib/market/assetIdentity";
 import {prisma} from "../../prisma";
 import {NotFoundError, ValidationError} from "../../lib/errors";
 import {getCachedQuote} from "../../lib/marketProviders/redisRateLimit";
 import {getChart} from "../../lib/marketProviders/chart";
+import {refreshAssetData} from "../../lib/market/refreshAssetData";
 import {getFundamentals} from "../../lib/marketProviders/fundamentals";
 import {getStatement, type StatementType} from "../../lib/marketProviders/alphavantage";
 import {getAnalystSignals} from "../../lib/marketProviders/yahoo";
@@ -11,6 +13,10 @@ import {requireQueryParam, requireUuidParam} from "../../lib/validation";
 import {toPythonIsoString} from "../../lib/tz";
 
 export const assetsRouter = Router();
+for (const parameter of ["symbol", "ticker"]) assetsRouter.param(parameter, async (req, _res, next, raw: string) => {
+  try { req.params[parameter] = (await resolveAssetIdentity(raw)).symbol; next(); }
+  catch (error) { next(error); }
+});
 
 // Port of AssetsService.search (GET /assets). Python declares `search` as
 // `Query(...)` (required) — absent (not just empty) 422s, matching FastAPI.
@@ -62,6 +68,10 @@ assetsRouter.get("/assets/:symbol/chart", async (req, res) => {
   const days = req.query.days ? Number(req.query.days) : 365;
   const chart = await getChart(req.params.symbol, days);
   res.json(chart);
+});
+
+assetsRouter.post("/assets/:symbol/refresh", async (req, res) => {
+  res.json(await refreshAssetData(String(req.params.symbol)));
 });
 
 // Port of AssetsService.get_fundamentals.

@@ -1,4 +1,4 @@
-import { Router, type Request, type Response, type NextFunction } from "express";
+import { Router } from "express";
 import { getCurrentUser } from "../../lib/users";
 import { requireUuidParam } from "../../lib/validation";
 import { RequestValidationError } from "../../lib/errors";
@@ -8,9 +8,11 @@ import {
   explainRecommendation,
   submitFeedback,
   getBriefingHistory,
-  getSingleAssetTake,
   getUsageSummary,
 } from "../../lib/ai/aiService";
+import { aiProviderStatus } from "../../lib/ai/providers/claudeQueue";
+import { analysisRequestSchema } from "../../lib/ai/analysisContract";
+import { startAssetAnalysis, getAssetAnalysisState, getAnalysisJob } from "../../lib/ai/analysisJobs";
 import { dispatchJob } from "../../lib/settings/jobDispatch";
 
 // Port of app/modules/ai/api/ai.py — the briefing/Q&A/feedback/explain
@@ -101,17 +103,30 @@ aiRouter.get("/analytics/ai/briefings", async (req, res, next) => {
   }
 });
 
-// Port of get_ai_take.
-async function handleSingleAssetTake(req: Request, res: Response, next: NextFunction) {
-  try {
-    const user = await getCurrentUser();
-    res.json(await getSingleAssetTake(String(req.params.symbol), user.id));
-  } catch (e) {
-    next(e);
-  }
+function analysisPortfolio(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string") throw new RequestValidationError("portfolio_id must be a UUID");
+  requireUuidParam(value, "portfolio_id");
+  return String(value);
 }
-aiRouter.get("/analytics/ai/single/:symbol", handleSingleAssetTake);
-aiRouter.post("/analytics/ai/single/:symbol", handleSingleAssetTake);
+
+aiRouter.get("/analytics/ai/provider", async (_req, res) => { res.json(await aiProviderStatus()); });
+
+aiRouter.get("/analytics/ai/jobs/:id", async (req, res) => {
+  res.json(await getAnalysisJob(String(req.params.id)));
+});
+
+// GET is read-only: revisiting an asset or polling never generates a response.
+aiRouter.get("/analytics/ai/single/:symbol", async (req, res) => {
+  res.json(await getAssetAnalysisState(String(req.params.symbol), analysisPortfolio(req.query.portfolio_id)));
+});
+aiRouter.post("/analytics/ai/single/:symbol", async (req, res) => {
+  const parsed = analysisRequestSchema.safeParse(req.body ?? {});
+  if (!parsed.success) throw new RequestValidationError("Invalid analysis request: portfolio_id must be a UUID");
+  const user = await getCurrentUser();
+  const result = await startAssetAnalysis(String(req.params.symbol), parsed.data.portfolio_id ?? null, user.id);
+  res.status(result.status === "completed" ? 200 : 202).json(result);
+});
 
 aiRouter.get("/analytics/ai/usage", async (req, res, next) => {
   try {

@@ -9,6 +9,47 @@
       "name": "ai",
       "item": [
         {
+          "name": "Get active AI provider",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/ai/provider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "ai",
+                "provider"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Generate global briefing",
           "request": {
             "method": "POST",
@@ -393,8 +434,50 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const expectedStatuses = [200];",
-                  "pm.test(\"status is one of [200]\", function () {",
+                  "const expectedStatuses = [200, 202];",
+                  "pm.test(\"status is one of [200, 202]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get AI analysis job",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/analytics/ai/jobs/{{aiJobId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "ai",
+                "jobs",
+                "{{aiJobId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200, 404];",
+                  "pm.test(\"status is one of [200, 404]\", function () {",
                   "  if (expectedStatuses.length === 1) {",
                   "    pm.response.to.have.status(expectedStatuses[0]);",
                   "  } else {",
@@ -1277,8 +1360,548 @@
       ]
     },
     {
+      "name": "market",
+      "item": [
+        {
+          "name": "Get FX rates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/fx-rates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "fx-rates"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get crypto context",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/crypto-context",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "crypto-context"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get asset features",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/assets/{{assetId}}/features",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "assets",
+                "{{assetId}}",
+                "features"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get asset snapshot",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/assets/{{assetId}}/snapshot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "assets",
+                "{{assetId}}",
+                "snapshot"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get indices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/indices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "indices"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get movers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/movers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "movers"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh market data",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "refresh"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search market",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/search?q=AAPL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "AAPL"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get universe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/universe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "universe"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Backfill symbol",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/symbols/{{symbol}}/backfill",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "symbols",
+                "{{symbol}}",
+                "backfill"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "assets",
       "item": [
+        {
+          "name": "Get analyst signals",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assets/{{symbol}}/analyst-signals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets",
+                "{{symbol}}",
+                "analyst-signals"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get asset technicals",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assets/{{symbol}}/technicals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets",
+                "{{symbol}}",
+                "technicals"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200, 400];",
+                  "pm.test(\"status is one of [200, 400]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh asset data",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assets/{{symbol}}/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets",
+                "{{symbol}}",
+                "refresh"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200, 404];",
+                  "pm.test(\"status is one of [200, 404]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
         {
           "name": "Search assets",
           "request": {
@@ -1655,343 +2278,6 @@
                 "exec": [
                   "const expectedStatuses = [501];",
                   "pm.test(\"status is one of [501]\", function () {",
-                  "  if (expectedStatuses.length === 1) {",
-                  "    pm.response.to.have.status(expectedStatuses[0]);",
-                  "  } else {",
-                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
-                  "  }",
-                  "});",
-                  "pm.test(\"responds within 5s\", function () {",
-                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "market",
-      "item": [
-        {
-          "name": "Get asset features",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/market/assets/{{assetId}}/features",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "market",
-                "assets",
-                "{{assetId}}",
-                "features"
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const expectedStatuses = [200];",
-                  "pm.test(\"status is one of [200]\", function () {",
-                  "  if (expectedStatuses.length === 1) {",
-                  "    pm.response.to.have.status(expectedStatuses[0]);",
-                  "  } else {",
-                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
-                  "  }",
-                  "});",
-                  "pm.test(\"responds within 5s\", function () {",
-                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Get asset snapshot",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/market/assets/{{assetId}}/snapshot",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "market",
-                "assets",
-                "{{assetId}}",
-                "snapshot"
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const expectedStatuses = [200];",
-                  "pm.test(\"status is one of [200]\", function () {",
-                  "  if (expectedStatuses.length === 1) {",
-                  "    pm.response.to.have.status(expectedStatuses[0]);",
-                  "  } else {",
-                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
-                  "  }",
-                  "});",
-                  "pm.test(\"responds within 5s\", function () {",
-                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Get indices",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/market/indices",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "market",
-                "indices"
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const expectedStatuses = [200];",
-                  "pm.test(\"status is one of [200]\", function () {",
-                  "  if (expectedStatuses.length === 1) {",
-                  "    pm.response.to.have.status(expectedStatuses[0]);",
-                  "  } else {",
-                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
-                  "  }",
-                  "});",
-                  "pm.test(\"responds within 5s\", function () {",
-                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Get movers",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/market/movers",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "market",
-                "movers"
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const expectedStatuses = [200];",
-                  "pm.test(\"status is one of [200]\", function () {",
-                  "  if (expectedStatuses.length === 1) {",
-                  "    pm.response.to.have.status(expectedStatuses[0]);",
-                  "  } else {",
-                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
-                  "  }",
-                  "});",
-                  "pm.test(\"responds within 5s\", function () {",
-                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Refresh market data",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/market/refresh",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "market",
-                "refresh"
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const expectedStatuses = [200];",
-                  "pm.test(\"status is one of [200]\", function () {",
-                  "  if (expectedStatuses.length === 1) {",
-                  "    pm.response.to.have.status(expectedStatuses[0]);",
-                  "  } else {",
-                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
-                  "  }",
-                  "});",
-                  "pm.test(\"responds within 5s\", function () {",
-                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Search market",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/market/search?q=AAPL",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "market",
-                "search"
-              ],
-              "query": [
-                {
-                  "key": "q",
-                  "value": "AAPL"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const expectedStatuses = [200];",
-                  "pm.test(\"status is one of [200]\", function () {",
-                  "  if (expectedStatuses.length === 1) {",
-                  "    pm.response.to.have.status(expectedStatuses[0]);",
-                  "  } else {",
-                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
-                  "  }",
-                  "});",
-                  "pm.test(\"responds within 5s\", function () {",
-                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Get universe",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/market/universe",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "market",
-                "universe"
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const expectedStatuses = [200];",
-                  "pm.test(\"status is one of [200]\", function () {",
-                  "  if (expectedStatuses.length === 1) {",
-                  "    pm.response.to.have.status(expectedStatuses[0]);",
-                  "  } else {",
-                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
-                  "  }",
-                  "});",
-                  "pm.test(\"responds within 5s\", function () {",
-                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Backfill symbol",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/market/symbols/{{symbol}}/backfill",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "market",
-                "symbols",
-                "{{symbol}}",
-                "backfill"
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const expectedStatuses = [200];",
-                  "pm.test(\"status is one of [200]\", function () {",
                   "  if (expectedStatuses.length === 1) {",
                   "    pm.response.to.have.status(expectedStatuses[0]);",
                   "  } else {",

@@ -134,7 +134,7 @@ export function useAureonData() {
             const price = pos.price_source === 'unavailable' ? null : (pos.price ?? assetData.price ?? pos.avg_buy_price ?? null);
             return {
                 id: pos.id,
-                ticker: pos.symbol.toUpperCase().replace(/\.NS$/i, ''),
+                ticker: pos.symbol.toUpperCase(),
                 name: assetData.name || pos.symbol,
                 class: assetData.class || 'stocks',
                 // price_source "manual"/"epf_estimated" means resolve_position_price()

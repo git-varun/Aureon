@@ -261,13 +261,9 @@ export async function listEquityAssetsWithQuotes(): Promise<Array<{ id: string; 
   if (equityAssets.length === 0) return [];
 
   const assetIds = equityAssets.map((a) => a.id);
-  const [quoted, snapshotted] = await Promise.all([
-    prisma.latestQuote.findMany({ where: { assetId: { in: assetIds } }, select: { assetId: true } }),
-    prisma.assetSnapshot.findMany({ where: { assetId: { in: assetIds } }, select: { assetId: true } }),
-  ]);
+  const quoted = await prisma.latestQuote.findMany({ where: { assetId: { in: assetIds } }, select: { assetId: true } });
   const quotedIds = new Set(quoted.map((q) => q.assetId));
-  const snapshotIds = new Set(snapshotted.map((s) => s.assetId));
-  return equityAssets.filter((a) => quotedIds.has(a.id) && snapshotIds.has(a.id));
+  return equityAssets.filter((a) => quotedIds.has(a.id));
 }
 
 /** Port of IngestionRepository.update_asset_sector — merges sector/industry

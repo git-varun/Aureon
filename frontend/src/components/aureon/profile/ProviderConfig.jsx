@@ -1,4 +1,5 @@
 import React, {useEffect, useState, useCallback, useRef} from 'react';
+import {useQuery} from '@tanstack/react-query';
 import {toast} from 'react-hot-toast';
 import {apiService} from '@/api/apiService';
 
@@ -603,6 +604,19 @@ const actionableRank = (p, health) => {
     return 4;
 };
 
+function AIProviderStatus() {
+    const status = useQuery({queryKey: ['ai-provider'], queryFn: apiService.getAIProvider, refetchInterval: 10000});
+    if (status.isPending) return <p>Checking AI provider…</p>;
+    if (status.error) return <p role="alert">Unable to check AI provider: {status.error.message}</p>;
+    return <div style={{padding: 16, marginBottom: 20, border: '1px solid rgba(255,255,255,0.1)', borderRadius: 10}}>
+        <strong>Active AI provider: {status.data.provider === 'claude_cli' ? 'Claude CLI' : 'Gemini / Groq'}</strong>
+        <div style={{fontSize: 12, marginTop: 6}}>Model: {status.data.model}</div>
+        {status.data.provider === 'claude_cli' && <div style={{fontSize: 12, marginTop: 6}}>
+            {status.data.worker_connected ? 'Local AI worker connected. Requests use its Claude login.' : 'Local AI worker offline. Start bun run worker:ai on the computer where Claude is logged in.'}
+        </div>}
+    </div>;
+}
+
 export default function ProviderConfig({onNavigate}) {
     const [providers, setProviders] = useState([]);
     const [syncStatus, setSyncStatus] = useState([]);
@@ -724,6 +738,7 @@ export default function ProviderConfig({onNavigate}) {
 
     return (
         <section className="layer-1" style={{padding: 0, overflow: 'hidden'}}>
+            <AIProviderStatus/>
             <div style={{padding: '14px 18px', borderBottom: '1px solid rgba(255,255,255,0.06)'}}>
                 <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
                     <div>

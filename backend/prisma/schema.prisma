@@ -225,7 +225,10 @@ model AssetFundamentals {
   source           String?       @db.VarChar
   createdAt        DateTime      @db.Timestamp(6) @map("created_at")
   updatedAt        DateTime      @db.Timestamp(6) @map("updated_at")
-  assetSnapshot    AssetSnapshot @relation(fields: [assetId], references: [assetId], onDelete: Cascade, onUpdate: NoAction, map: "fk_asset_fundamentals_asset_id")
+  fieldMetadata    Json          @default("{}") @map("field_metadata")
+  lastRefreshAt    DateTime?     @db.Timestamp(6) @map("last_refresh_at")
+  lastRefreshError String?       @map("last_refresh_error")
+  asset            Asset         @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_asset_fundamentals_asset_id")
 
   @@map("asset_fundamentals")
   @@schema("market")
@@ -265,7 +268,6 @@ model AssetSnapshot {
   assetScores        AssetScore[]
   featureSnapshots   feature_snapshots[]
   assetFeatures      asset_features?
-  assetFundamentals  AssetFundamentals?
   assetHealth        asset_health[]
   positions          Position[]
   transactions       Transaction[]
@@ -290,6 +292,7 @@ model Asset {
   priceHistory              PriceHistory[]
   asset_sentiment_snapshots asset_sentiment_snapshots[]
   news_assets               news_assets[]
+  fundamentals              AssetFundamentals?
 
   @@map("assets")
   @@schema("market")

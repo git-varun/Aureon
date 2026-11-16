@@ -19,6 +19,7 @@ export interface Endpoint {
 
 export const ENDPOINTS: Endpoint[] = [
   // --- ai ---
+  { method: "GET", path: "/api/v1/analytics/ai/provider", folder: "ai", name: "Get active AI provider", expectStatus: [200] },
   { method: "POST", path: "/api/v1/ai/global", folder: "ai", name: "Generate global briefing", expectStatus: [200] },
   { method: "POST", path: "/api/v1/ai/weekly", folder: "ai", name: "Generate weekly briefing", expectStatus: [200] },
   { method: "POST", path: "/api/v1/ai/monthly", folder: "ai", name: "Generate monthly briefing", expectStatus: [200] },
@@ -27,7 +28,8 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "POST", path: "/api/v1/ai/recommendations/{{recommendationId}}/explain", folder: "ai", name: "Explain recommendation", expectStatus: [200] },
   { method: "GET", path: "/api/v1/analytics/ai/briefings", folder: "ai", name: "Get briefing history", query: { limit: "10" }, expectStatus: [200] },
   { method: "GET", path: "/api/v1/analytics/ai/single/{{symbol}}", folder: "ai", name: "Get single-asset take", expectStatus: [200] },
-  { method: "POST", path: "/api/v1/analytics/ai/single/{{symbol}}", folder: "ai", name: "Generate single-asset take", expectStatus: [200] },
+  { method: "POST", path: "/api/v1/analytics/ai/single/{{symbol}}", folder: "ai", name: "Generate single-asset take", expectStatus: [200, 202] },
+  { method: "GET", path: "/api/v1/analytics/ai/jobs/{{aiJobId}}", folder: "ai", name: "Get AI analysis job", expectStatus: [200, 404] },
   { method: "GET", path: "/api/v1/analytics/ai/usage", folder: "ai", name: "Get AI usage summary", expectStatus: [200] },
   { method: "POST", path: "/api/v1/analytics/ai/news/batch", folder: "ai", name: "Dispatch news batch analysis", expectStatus: [200] },
 
@@ -54,6 +56,11 @@ export const ENDPOINTS: Endpoint[] = [
   // --- evaluation ---
   { method: "GET", path: "/api/v1/evaluation/assets/{{assetId}}/scores", folder: "evaluation", name: "Get asset scores", query: { model_version: "v1.0.0" }, expectStatus: [200, 404] },
 
+  { method: "GET", path: "/api/v1/market/fx-rates", folder: "market", name: "Get FX rates", expectStatus: [200] },
+  { method: "GET", path: "/api/v1/market/crypto-context", folder: "market", name: "Get crypto context", expectStatus: [200] },
+  { method: "GET", path: "/api/v1/assets/{{symbol}}/analyst-signals", folder: "assets", name: "Get analyst signals", expectStatus: [200] },
+  { method: "GET", path: "/api/v1/assets/{{symbol}}/technicals", folder: "assets", name: "Get asset technicals", expectStatus: [200, 400] },
+  { method: "POST", path: "/api/v1/assets/{{symbol}}/refresh", folder: "assets", name: "Refresh asset data", expectStatus: [200, 404] },
   // --- assets ---
   { method: "GET", path: "/api/v1/assets", folder: "assets", name: "Search assets", query: { search: "AAPL" }, expectStatus: [200] },
   { method: "GET", path: "/api/v1/assets/{{symbol}}/chart", folder: "assets", name: "Get asset chart", query: { days: "365" }, expectStatus: [200] },

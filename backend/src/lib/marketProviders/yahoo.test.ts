@@ -5,18 +5,20 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 // name-mode search) can be exercised deterministically without a network
 // call, the same split routing.test.ts uses for pure-logic-vs-live-call
 // provider code.
-const { mockQuote, mockSearch } = vi.hoisted(() => ({
+const { mockQuote, mockSearch, mockQuoteSummary } = vi.hoisted(() => ({
   mockQuote: vi.fn(),
   mockSearch: vi.fn(),
+  mockQuoteSummary: vi.fn(),
 }));
 vi.mock("yahoo-finance2", () => ({
   default: class {
     quote = mockQuote;
     search = mockSearch;
+    quoteSummary = mockQuoteSummary;
   },
 }));
 
-import { getNews, filterYahooSearchNews } from "./yahoo";
+import { getNews, filterYahooSearchNews, getFundamentals } from "./yahoo";
 
 describe("yahoo.getNews — NSE/BSE name-based search path", () => {
   beforeEach(() => {
@@ -96,4 +98,16 @@ describe("filterYahooSearchNews", () => {
     const result = filterYahooSearchNews(items, "AAPL");
     expect(result.map((r) => r.title)).toEqual(["A", "B"]);
   });
+});
+
+describe("Yahoo fundamentals field mapping", () => {
+  it("extracts the financial data consumed by refresh and AI", async () => {
+    mockQuoteSummary.mockResolvedValue({defaultKeyStatistics: {trailingEps: 8, beta: 1.2}, summaryDetail: {fiftyTwoWeekHigh: 120, fiftyTwoWeekLow: 80}, financialData: {currentRatio: 2, quickRatio: 1.5, grossMargins: 0.4, operatingMargins: 0.2}});
+    expect(await getFundamentals("TEST")).toMatchObject({eps: 8, high_52w: 120, low_52w: 80, current_ratio: 2, quick_ratio: 1.5, gross_margin: 0.4, operating_margin: 0.2});
+  });
+});
+
+it("normalizes a pence 52-week range without rescaling financial-statement EPS", async () => {
+  mockQuoteSummary.mockResolvedValue({price: {currency: "GBp"}, summaryDetail: {fiftyTwoWeekHigh: 900, fiftyTwoWeekLow: 500, marketCap: 10000}, defaultKeyStatistics: {trailingEps: 0.2}});
+  expect(await getFundamentals("TEST.L")).toMatchObject({high_52w: 9, low_52w: 5, eps: 0.2, market_cap: 10000});
 });

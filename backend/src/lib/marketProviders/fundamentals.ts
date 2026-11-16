@@ -1,117 +1,89 @@
+import { resolveAssetIdentity } from "../market/assetIdentity";
 import { prisma } from "../../prisma";
-import { NotFoundError, ProviderError } from "../errors";
+import { ProviderError } from "../errors";
 import { Prisma } from "../../generated/prisma";
 import * as yahoo from "./yahoo";
 import * as finnhub from "./finnhub";
 import * as alphavantage from "./alphavantage";
 import * as coingecko from "./coingecko";
 
-const CRYPTO_ASSET_CLASSES = new Set(["crypto", "crypto_futures", "stablecoin"]);
-
-/** AssetFundamentals.assetId FKs to AssetSnapshot.assetId, not Asset.id — an
- * asset that has a LatestQuote row but no AssetSnapshot row yet (snapshot
- * generation hasn't run for it) trips a real FK violation on upsert, not a
- * ProviderError. Treated the same as a provider failure: swallow and keep
- * serving whatever already exists, rather than a raw 500 out of getFundamentals. */
-function isFkViolation(e: unknown): boolean {
-  return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003";
+const CRYPTO_ASSET_CLASSES = new Set(["crypto", "stablecoin"]);
+export const FUNDAMENTAL_FIELDS = {
+  trailing_pe: "trailingPe", price_to_book: "priceToBook", roe: "roe",
+  debt_to_equity: "debtToEquity", profit_margin: "profitMargin", revenue_growth: "revenueGrowth",
+  dividend_yield: "dividendYield", current_ratio: "currentRatio", quick_ratio: "quickRatio",
+  gross_margin: "grossMargin", operating_margin: "operatingMargin", eps: "eps",
+  beta: "beta", high_52w: "high52w", low_52w: "low52w", market_cap: "marketCap",
+  circulating_supply: "circulatingSupply", total_supply: "totalSupply", max_supply: "maxSupply", ath: "ath", atl: "atl",
+} as const;
+const EQUITY_ONLY = new Set(["trailing_pe", "price_to_book", "roe", "debt_to_equity", "profit_margin", "revenue_growth", "dividend_yield", "current_ratio", "quick_ratio", "gross_margin", "operating_margin", "eps", "beta", "high_52w", "low_52w"]);
+const CRYPTO_ONLY = new Set(["circulating_supply", "total_supply", "max_supply", "ath", "atl"]);
+export function fundamentalApplicable(key: string, assetClass: string): boolean {
+  if (assetClass === "equity") return !CRYPTO_ONLY.has(key);
+  if (CRYPTO_ASSET_CLASSES.has(assetClass)) return !EQUITY_ONLY.has(key);
+  return false;
 }
 
-type FundamentalsFields = {
-  trailingPe?: number | null; priceToBook?: number | null; roe?: number | null;
-  debtToEquity?: number | null; profitMargin?: number | null; revenueGrowth?: number | null;
-  dividendYield?: number | null; currentRatio?: number | null; quickRatio?: number | null;
-  grossMargin?: number | null; operatingMargin?: number | null; eps?: number | null;
-  beta?: number | null; high52w?: number | null; low52w?: number | null;
-  marketCap?: number | null; circulatingSupply?: number | null; totalSupply?: number | null;
-  maxSupply?: number | null; ath?: number | null; atl?: number | null;
-};
-
-function toFields(f: Record<string, unknown>): FundamentalsFields {
-  const n = (v: unknown): number | null => (v == null ? null : Number(v));
-  return {
-    trailingPe: n(f.trailing_pe), priceToBook: n(f.price_to_book), roe: n(f.roe),
-    debtToEquity: n(f.debt_to_equity), profitMargin: n(f.profit_margin), revenueGrowth: n(f.revenue_growth),
-    dividendYield: n(f.dividend_yield), currentRatio: n(f.current_ratio), quickRatio: n(f.quick_ratio),
-    grossMargin: n(f.gross_margin), operatingMargin: n(f.operating_margin), eps: n(f.eps),
-    beta: n(f.beta), high52w: n(f.high_52w), low52w: n(f.low_52w),
-    marketCap: n(f.market_cap), circulatingSupply: n(f.circulating_supply), totalSupply: n(f.total_supply),
-    maxSupply: n(f.max_supply), ath: n(f.ath), atl: n(f.atl),
-  };
+export interface FieldObservation { source: string; retrieved_at: string; observed_at: string | null }
+export function fieldObservations(value: unknown): Record<string, FieldObservation> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return value as Record<string, FieldObservation>;
 }
 
-async function upsertFundamentals(assetId: string, fields: FundamentalsFields, source: string): Promise<void> {
+/** Shared by scheduled refresh, explicit asset refresh, and AI preparation.
+ * A partial response updates only observed numbers, preserving the provenance
+ * of older fields. Provider failure is recorded and surfaced, never relabelled
+ * as a successful refresh. Fundamentals belong to Asset, not its evaluation. */
+export async function refreshAssetFundamentals(symbol: string, assetId: string, assetClass: string): Promise<void> {
+  if (assetClass !== "equity" && !CRYPTO_ASSET_CLASSES.has(assetClass)) return;
   const now = new Date();
-  await prisma.assetFundamentals.upsert({
-    where: { assetId },
-    create: { assetId, ...fields, source, createdAt: now, updatedAt: now },
-    update: { ...fields, source, updatedAt: now },
-  });
-}
-
-/** Equity chain: Yahoo (unlimited, primary) -> Finnhub (60/min, generous) ->
- * AlphaVantage OVERVIEW (25/day, last resort — only reached when both
- * upstream calls fail). Each stage merges onto the previous partial result
- * rather than overwriting wholesale, so a Yahoo success with a few nulls
- * still benefits from Finnhub filling gaps (e.g. beta/eps/52w range Yahoo's
- * adapter doesn't extract). Yahoo's own beta (already fetched, previously
- * dropped) is included as a fallback under Finnhub's. */
-async function refreshEquityFundamentals(symbol: string, assetId: string): Promise<void> {
-  let merged: Record<string, unknown> = {};
-  let source = "none";
-  try {
-    merged = { ...(await yahoo.getFundamentals(symbol)) };
-    source = "yahoo";
-  } catch (e) {
-    if (!(e instanceof ProviderError)) throw e;
-  }
-  try {
-    const fh = await finnhub.getFundamentals(symbol);
-    merged = { ...fh, ...Object.fromEntries(Object.entries(merged).filter(([, v]) => v != null)) };
-    if (source === "none") source = "finnhub";
-    else source = `${source}+finnhub`;
-  } catch (e) {
-    if (!(e instanceof ProviderError)) throw e;
-  }
-  if (Object.values(merged).every((v) => v == null)) {
+  const existing = await prisma.assetFundamentals.findUnique({ where: { assetId } });
+  const metadata = fieldObservations(existing?.fieldMetadata);
+  const values: Record<string, number> = {};
+  const sources = new Set<string>();
+  let name: string | null = null;
+  let sector: string | null = null;
+  let industry: string | null = null;
+  async function collect(source: string, fetcher: () => Promise<Record<string, unknown>>) {
     try {
-      merged = await alphavantage.getFundamentals(symbol);
-      source = "alphavantage";
-    } catch (e) {
-      if (!(e instanceof ProviderError)) throw e;
+      const raw = await fetcher();
+      let supplied = false;
+      for (const [key, column] of Object.entries(FUNDAMENTAL_FIELDS)) {
+        const value = raw[key];
+        if (fundamentalApplicable(key, assetClass) && typeof value === "number" && Number.isFinite(value) && values[column] === undefined) {
+          values[column] = value;
+          metadata[column] = { source, retrieved_at: now.toISOString(), observed_at: null };
+          supplied = true;
+        }
+      }
+      if (supplied) sources.add(source);
+      if (typeof raw.name === "string" && !name) name = raw.name;
+      if (typeof raw.sector === "string" && !sector) sector = raw.sector;
+      if (typeof raw.industry === "string" && !industry) industry = raw.industry;
+    } catch (err) {
+      if (!(err instanceof ProviderError)) throw err;
     }
   }
-  if (Object.values(merged).every((v) => v == null)) return; // total failure, swallow like before
-
-  try {
-    await upsertFundamentals(assetId, toFields(merged), source);
-  } catch (e) {
-    if (!isFkViolation(e)) throw e;
-    // Swallowed — no AssetSnapshot row yet for this asset, same "keep serving existing data" behavior.
-  }
-}
-
-async function refreshCryptoFundamentals(symbol: string, assetId: string): Promise<void> {
-  try {
-    const f = await coingecko.getFundamentals(symbol);
-    await upsertFundamentals(assetId, toFields(f), "coingecko");
-  } catch (e) {
-    if (!(e instanceof ProviderError) && !isFkViolation(e)) throw e;
-    // Swallowed, matches existing "keep serving existing data" behavior.
-  }
-}
-
-/** Port of AssetsService._refresh_fundamentals, extended with a real
- * per-asset-class routing decision (previously Yahoo-only regardless of
- * class). CoinGecko is on-demand only (2 calls/60s budget) — never called
- * from a loop/job, only from this explicit ?refresh=true path. */
-async function refreshFundamentals(symbol: string, assetId: string): Promise<void> {
-  const asset = await prisma.asset.findUnique({ where: { id: assetId }, select: { assetClass: true } });
-  if (asset && CRYPTO_ASSET_CLASSES.has(asset.assetClass)) {
-    await refreshCryptoFundamentals(symbol, assetId);
+  if (CRYPTO_ASSET_CLASSES.has(assetClass)) {
+    await collect("coingecko", () => coingecko.getFundamentals(symbol));
   } else {
-    await refreshEquityFundamentals(symbol, assetId);
+    await collect("yahoo", () => yahoo.getFundamentals(symbol));
+    const incomplete = () => Object.entries(FUNDAMENTAL_FIELDS).some(([key, col]) => fundamentalApplicable(key, assetClass) && values[col] === undefined);
+    if (incomplete()) await collect("finnhub", () => finnhub.getFundamentals(symbol));
+    if (Object.keys(values).length === 0) await collect("alphavantage", () => alphavantage.getFundamentals(symbol));
   }
+  const error = Object.keys(values).length === 0 ? "No supported fundamentals returned by available providers" : null;
+  await prisma.assetFundamentals.upsert({
+    where: { assetId },
+    create: { assetId, ...values, source: [...sources].join("+") || null, fieldMetadata: metadata as unknown as Prisma.InputJsonValue, lastRefreshAt: now, lastRefreshError: error, createdAt: now, updatedAt: now },
+    update: { ...values, ...(sources.size ? { source: [...sources].join("+") } : {}), fieldMetadata: metadata as unknown as Prisma.InputJsonValue, lastRefreshAt: now, lastRefreshError: error, ...(error ? {} : { updatedAt: now }) },
+  });
+  if (name || sector || industry) {
+    const asset = await prisma.asset.findUniqueOrThrow({ where: { id: assetId } });
+    const prior = asset.metadata && typeof asset.metadata === "object" && !Array.isArray(asset.metadata) ? asset.metadata : {};
+    await prisma.asset.update({ where: { id: assetId }, data: { ...(name && [asset.symbol, asset.symbol.replace(/\.(NS|BO)$/, "")].includes(asset.name) ? {name} : {}), metadata: { ...prior, ...(sector ? { sector } : {}), ...(industry ? { industry } : {}) } } });
+  }
+  if (error) throw new ProviderError(`${symbol}: ${error}`);
 }
 
 /** Port of AssetsService.get_fundamentals. Reads asset_snapshot + asset_scores
@@ -123,25 +95,23 @@ async function refreshFundamentals(symbol: string, assetId: string): Promise<voi
  * vol_30d and graham_number stay hardcoded null (no backing source anywhere
  * in Aureon today). */
 export async function getFundamentals(symbolRaw: string, refresh = false): Promise<Record<string, unknown>> {
-  const symbol = symbolRaw.toUpperCase().trim();
-  const quote = await prisma.latestQuote.findUnique({ where: { symbol } });
-  if (!quote) throw new NotFoundError("Asset not found");
+  const asset = await resolveAssetIdentity(symbolRaw);
+  const symbol = asset.symbol;
+  const assetId = asset.id;
 
-  if (refresh && quote.assetId) {
-    await refreshFundamentals(symbol, quote.assetId);
-  }
+  if (refresh) await refreshAssetFundamentals(symbol, assetId, asset.assetClass);
 
-  const snap = quote.assetId ? await prisma.assetSnapshot.findUnique({ where: { assetId: quote.assetId } }) : null;
-  const score = quote.assetId
-    ? await prisma.assetScore.findFirst({ where: { assetId: quote.assetId }, orderBy: { generatedAt: "desc" } })
+  const snap = assetId ? await prisma.assetSnapshot.findUnique({ where: { assetId } }) : null;
+  const score = assetId
+    ? await prisma.assetScore.findFirst({ where: { assetId }, orderBy: { generatedAt: "desc" } })
     : null;
-  const fund = quote.assetId ? await prisma.assetFundamentals.findUnique({ where: { assetId: quote.assetId } }) : null;
+  const fund = assetId ? await prisma.assetFundamentals.findUnique({ where: { assetId } }) : null;
 
   const peRatio =
     fund?.trailingPe != null ? Number(fund.trailingPe) : snap?.peRatio != null ? Number(snap.peRatio) : null;
 
   let dataSource: string | null;
-  if (fund !== null) dataSource = "live";
+  if (fund !== null) dataSource = fund.lastRefreshError ? "partial" : "stored";
   else if (snap !== null || score !== null) dataSource = "partial";
   else dataSource = null;
 
@@ -174,5 +144,16 @@ export async function getFundamentals(symbolRaw: string, refresh = false): Promi
     ath: fund?.ath != null ? Number(fund.ath) : null,
     atl: fund?.atl != null ? Number(fund.atl) : null,
     data_source: dataSource,
+    provider: fund?.source ?? null,
+    updated_at: fund?.updatedAt.toISOString() ?? null,
+    last_refresh_at: fund?.lastRefreshAt?.toISOString() ?? null,
+    last_refresh_error: fund?.lastRefreshError ?? null,
+    coverage: Object.fromEntries(Object.entries(FUNDAMENTAL_FIELDS).map(([key, column]) => {
+      const obs = fieldObservations(fund?.fieldMetadata)[column];
+      const present = fund?.[column] != null;
+      const date = obs?.retrieved_at ?? fund?.updatedAt.toISOString() ?? null;
+      const stale = !obs || !date || Date.now() - new Date(date).getTime() > 86400000 || !!fund?.lastRefreshError;
+      return [key, { state: !fundamentalApplicable(key, asset.assetClass) ? "not_applicable" : !present ? (fund?.lastRefreshError ? "error" : "missing") : stale ? "stale" : "available", source: obs?.source ?? fund?.source ?? null, retrieved_at: date, observed_at: obs?.observed_at ?? null }];
+    })),
   };
 }

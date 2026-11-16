@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { prisma } from "../../prisma";
 import { getSingleAssetTake } from "./aiService";
 import { ProviderError } from "../errors";
-import { setProviderKey, removeProviderKey } from "../settings/providers";
+import { setProviderKey } from "../settings/providers";
 
 // Regression coverage for the malformed-JSON-from-Gemini incident: a real
 // generate_briefing call (2026-09-11) failed with "JSON Parse error:
@@ -20,11 +21,16 @@ function geminiResponse(text: string) {
 
 describe("executeCompletionJson retry (via getSingleAssetTake)", () => {
   beforeEach(async () => {
+    const now = new Date();
+    await prisma.asset.create({ data: { id: "caad0000-0000-4000-8000-000000000001", symbol: "NOPE", name: "Test asset", assetClass: "equity", createdAt: now, updatedAt: now } });
     await setProviderKey("gemini", "api_key", "test-key", null);
+    await prisma.providerConfig.update({where: {providerName: "gemini"}, data: {enabled: true, status: "ACTIVE"}});
   });
 
   afterEach(async () => {
-    await removeProviderKey("gemini", "api_key", "00000000-0000-0000-0000-000000000000");
+    await prisma.asset.deleteMany({where: {symbol: "NOPE"}});
+    await setProviderKey("gemini", "api_key", "", null);
+    await prisma.providerConfig.update({where: {providerName: "gemini"}, data: {enabled: false}});
     vi.unstubAllGlobals();
   });
 

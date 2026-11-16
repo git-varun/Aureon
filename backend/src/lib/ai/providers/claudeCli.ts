@@ -1,0 +1,56 @@
+import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+import { ConfigurationError, ProviderError, RateLimitError } from "../../errors";
+import type { FetchUsage } from "./gemini";
+
+/** Invokes the supported Claude Code interface with the user's normal login.
+ * Data goes over stdin, never through a shell or command-line interpolation. */
+export function claudeCliFetch(prompt: string, jsonMode: boolean, schema?: Record<string, unknown>): Promise<[string, FetchUsage]> {
+  return new Promise((resolve, reject) => {
+    const args = ["-p", "--safe-mode", "--tools", "", "--disallowedTools", "mcp__*", "--strict-mcp-config", "--no-session-persistence", "--output-format", "json"];
+    if (process.env.CLAUDE_MODEL) args.push("--model", process.env.CLAUDE_MODEL);
+    if (jsonMode && schema) args.push("--json-schema", JSON.stringify(schema));
+    const child = spawn(process.env.CLAUDE_CLI_PATH || "claude", args, { cwd: tmpdir(), stdio: ["pipe", "pipe", "pipe"], env: { ...process.env } });
+    let output = "";
+    let diagnostic = "";
+    let settled = false;
+    const timeout = Number(process.env.CLAUDE_TIMEOUT_MS || 120000);
+    const finish = (err?: Error, result?: [string, FetchUsage]) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (err) { child.kill("SIGKILL"); reject(err); }
+      else resolve(result!);
+    };
+    const timer = setTimeout(() => finish(new ProviderError("Claude analysis timed out. Retry the analysis.")), Number.isFinite(timeout) && timeout > 0 ? timeout : 120000);
+    child.on("error", () => finish(new ConfigurationError("Claude CLI could not start. Set CLAUDE_CLI_PATH and run claude auth login on the AI worker host.")));
+    child.stdout.on("data", (chunk: Buffer) => {
+      output += chunk.toString();
+      if (Buffer.byteLength(output) > 2 * 1024 * 1024) finish(new ProviderError("Claude response exceeded the output limit"));
+    });
+    // Keep a bounded diagnostic only for classification; never return raw
+    // stderr or authentication material to the API or logs.
+    child.stderr.on("data", (chunk: Buffer) => { diagnostic = (diagnostic + chunk.toString()).slice(-4096); });
+    child.stdin.on("error", () => finish(new ProviderError("Claude closed its input before accepting the analysis")));
+    child.on("close", (code) => {
+      if (settled) return;
+      try {
+        const response = JSON.parse(output);
+        if (code !== 0 || response.is_error) {
+          const message = String(response.result ?? "");
+          if (/rate.?limit|usage.?limit|hit your limit/i.test(message)) { finish(new RateLimitError("Claude usage limit reached. Retry when your allowance is available.")); return; }
+          if (/not logged|authentication|login|unauthorized/i.test(message)) { finish(new ConfigurationError("Claude login is unavailable. Run claude auth login on the AI worker host.")); return; }
+          throw new Error();
+        }
+        const text = jsonMode && schema ? JSON.stringify(response.structured_output) : response.result;
+        if (typeof text !== "string" || !text.trim()) throw new Error();
+        finish(undefined, [text, { ...(Object.keys(response.modelUsage ?? {}).length ? {model: Object.keys(response.modelUsage).join(", ")} : {}), prompt_tokens: response.usage?.input_tokens ?? null, completion_tokens: response.usage?.output_tokens ?? null, total_tokens: response.usage ? (response.usage.input_tokens ?? 0) + (response.usage.output_tokens ?? 0) : null }]);
+      } catch {
+        finish(new ProviderError(diagnostic.includes("--json-schema is not a valid JSON Schema")
+          ? "Claude CLI rejected the analysis schema. Check the CLI version and supported JSON Schema draft."
+          : "Claude analysis failed or returned invalid output. Check the worker's Claude login, usage limits, and selected model."));
+      }
+    });
+    child.stdin.end(prompt);
+  });
+}

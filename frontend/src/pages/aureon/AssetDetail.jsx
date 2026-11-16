@@ -4,6 +4,8 @@
    Header actions: Generate Signal, Refresh Market Data, Trigger Historical Backfill.
    Backend rules: never fabricate data; all missing fields render as "—". */
 import React, {useCallback, useEffect, useState} from 'react';
+import {useQuery, useMutation, useQueryClient} from '@tanstack/react-query';
+import {toast} from 'react-hot-toast';
 import {useNavigate, useParams} from 'react-router-dom';
 import {useApp} from '@/components/aureon/store';
 import {CostBasisBadge, Empty, EpfEstimateBadge, Eyebrow, PriceChart, TierChip} from '@/components/aureon/ui';
@@ -12,6 +14,7 @@ import {apiService} from '@/api/apiService';
 import {isFutures, plOf, plPctOf, valueOf, valueOfBase} from '@/components/aureon/utils';
 import {useAureonData} from '@/hooks/useAureonData';
 import {useV4} from '@/contexts/V4Context';
+import {useAssetAnalysis} from '@/hooks/useAssetAnalysis';
 import {useFmtMoney} from '@/hooks/useFmtMoney';
 
 /* ── State helpers (Markets.jsx pattern — never sync setState in effect body) ── */
@@ -198,29 +201,19 @@ function QuoteSection({ticker, price}) {
 const FUNDAMENTALS_UNSUPPORTED = new Set(['vol_30d', 'graham_number']);
 
 /* ── FundamentalsSection ─────────────────────────────────────── */
-function FundamentalsSection({ticker, refreshedData}) {
-    const [state, setState] = useState(mkL());
-    const [attempt, setAttempt] = useState(0);
-
-    useEffect(() => {
-        apiService.getAssetFundamentals(ticker)
-            .then(d => setState(d ? mkD(d) : mkD({})))
-            .catch(e => setState(mkE(e)));
-    }, [ticker, attempt]);
-
-    // Crypto path: header's "Refresh Market Data" button fetches with
-    // refresh=true itself (so its own loading/success state reflects the
-    // real CoinGecko call) and hands the result down here rather than this
-    // section re-fetching — avoids spending a second call against
-    // CoinGecko's 2-calls/60s budget for the same click.
-    useEffect(() => {
-        if (refreshedData) setState(mkD(refreshedData)); // eslint-disable-line react-hooks/set-state-in-effect
-    }, [refreshedData]);
-
-    const retry = useCallback(() => setAttempt(a => a + 1), []);
-    const d = state.data;
-    const hasData = d && [d.pe_ratio, d.market_cap, d.rsi, d.momentum_score, d.pb_ratio, d.roe, d.de_ratio, d.dividend_yield].some(v => v != null);
-    const status = state.loading ? 'loading' : state.error ? 'error' : !hasData ? 'empty' : 'ok';
+function FundamentalsSection({ticker, onRefreshed}) {
+    const qc = useQueryClient();
+    const key = ['asset-fundamentals', ticker];
+    const query = useQuery({queryKey: key, queryFn: () => apiService.getAssetFundamentals(ticker)});
+    const refresh = useMutation({
+        mutationFn: () => apiService.refreshAssetData(ticker),
+        onSuccess: response => { qc.setQueryData(key, response.fundamentals); qc.invalidateQueries({queryKey: ['asset-analysis', ticker]}); onRefreshed?.(); },
+    });
+    const d = query.data;
+    const retry = query.refetch;
+    const status = query.isPending ? 'loading' : query.error ? 'error' : 'ok';
+    const coverage = d?.coverage || {};
+    const fieldKeys = ['trailing_pe', 'price_to_book', 'roe', 'debt_to_equity', 'eps', 'dividend_yield', 'beta', 'vol_30d', 'high_52w', 'low_52w', 'graham_number', 'market_cap', 'rsi', 'momentum_score', 'volatility_score', 'sentiment_score', 'quality_score', 'valuation_score', 'current_ratio', 'quick_ratio', 'gross_margin', 'operating_margin'];
 
     const fmcap = (n) => {
         if (n == null) return '—';
@@ -270,11 +263,18 @@ function FundamentalsSection({ticker, refreshedData}) {
 
     return (
         <SectionCard id="section-fundamentals" eyebrow="Financials" title="Fundamentals" status={status} retry={retry}>
+            <div style={{marginBottom: 16}}>
+                <button onClick={() => refresh.mutate()} disabled={refresh.isPending}>{refresh.isPending ? 'Refreshing asset data…' : 'Refresh missing data'}</button>
+                {(refresh.error || d?.last_refresh_error) && <p role="alert">{refresh.error?.message || d.last_refresh_error}</p>}
+                {refresh.data?.steps && <div role="status" style={{fontSize: 12, marginTop: 8}}>{Object.entries(refresh.data.steps).map(([part, outcome]) => <div key={part}>{part}: {outcome.status}{outcome.error ? ` — ${outcome.error}` : ''}</div>)}</div>}
+                <p style={{fontSize: 12, color: 'var(--ink-30)'}}>Provider: {d?.provider || 'Unavailable'} · Last attempt: {d?.last_refresh_at ? new Date(d.last_refresh_at).toLocaleString() : 'Not refreshed'}</p>
+            </div>
             <div style={{display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '18px 28px'}}>
-                {cells.map(([k, v]) => (
+                {cells.map(([k, v], index) => (
                     <div key={k}>
                         <div style={{fontSize: 10, letterSpacing: '0.13em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600}}>{k}</div>
-                        <div style={{fontFamily: 'var(--font-mono)', fontSize: 19, fontWeight: 500, color: v === '—' ? 'var(--ink-40)' : 'var(--ink-00)', marginTop: 5, letterSpacing: '-0.015em'}}>{v}</div>
+                        <div style={{fontFamily: 'var(--font-mono)', fontSize: 19, fontWeight: 500, color: v === '—' ? 'var(--ink-40)' : 'var(--ink-00)', marginTop: 5, letterSpacing: '-0.015em'}}>{coverage[fieldKeys[index]]?.state === 'not_applicable' ? 'Not applicable' : v}</div>
+                        {coverage[fieldKeys[index]] && <div style={{fontSize: 10.5, color: 'var(--ink-30)', marginTop: 4}}>{coverage[fieldKeys[index]].state} · {coverage[fieldKeys[index]].source || 'No source'}{coverage[fieldKeys[index]].retrieved_at ? ` · retrieved ${new Date(coverage[fieldKeys[index]].retrieved_at).toLocaleString()}` : ''}</div>}
                     </div>
                 ))}
             </div>
@@ -336,7 +336,7 @@ function TechnicalSection({ticker, allRecs, onNavigateRecs}) {
     const handleGenerate = useCallback(() => {
         if (generating) return;
         setGenerating(true);
-        apiService.runSingleAI(ticker)
+        apiService.getAssetSignal(ticker)
             .then(() => setAttempt(a => a + 1))
             .catch(() => setAttempt(a => a + 1))
             .finally(() => setGenerating(false));
@@ -592,69 +592,33 @@ function AnalystSection({ticker}) {
 }
 
 /* ── AITakeSection ────────────────────────────────────────────── */
-function AITakeSection({ticker, rec, active, apply, openModal, aiRuns}) {
-    const [state, setState] = useState(mkL());
-    const [attempt, setAttempt] = useState(0);
-
-    useEffect(() => {
-        apiService.getAITake(ticker)
-            .then(d => setState(mkD(d)))
-            .catch(e => setState(mkE(e)));
-    }, [ticker, attempt]);
-
-    const retry = useCallback(() => setAttempt(a => a + 1), []);
-    const isEmpty = !state.data?.take;
-    const status = state.loading ? 'loading' : state.error ? 'error' : isEmpty ? 'empty' : 'ok';
-
-    const fmtT = (d) => new Date(d).toLocaleTimeString('en-US', {hour: '2-digit', minute: '2-digit'});
-
+function AITakeSection({ticker, rec, active, apply, openModal}) {
+    const analysis = useAssetAnalysis(ticker);
+    const d = analysis.data;
     return (
-        <SectionCard id="section-ai" eyebrow="Aureon AI" title="AI Analysis" status={status} retry={retry}>
-            {/* AI take text */}
-            <div style={{marginBottom: rec ? 16 : 0}}>
-                <div style={{fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, marginBottom: 10}}>Analysis</div>
-                <p style={{fontSize: 13.5, color: 'var(--ink-10)', lineHeight: 1.65, letterSpacing: '-0.005em', margin: 0}}>
-                    {state.data?.take}
-                </p>
+        <section id="section-ai" className="layer-1" style={{padding: 22, marginBottom: 20}}>
+            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12}}>
+                <h2 style={{margin: 0}}>AI Analysis</h2>
+                <button className="du3-cta primary" onClick={analysis.run} disabled={analysis.pending}>
+                    {analysis.pending ? 'Analyzing…' : 'Run AI analysis'}
+                </button>
             </div>
-
-            {/* Active recommendation */}
-            {rec && (
-                <div style={{marginTop: 16, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.06)'}}>
-                    <div style={{fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, marginBottom: 10}}>Active recommendation</div>
-                    <DecisionUnit
-                        rec={rec} activeIds={active}
-                        onCommit={apply} onUndo={() => {}} onResolveConflict={() => {}}
-                        openModal={openModal}
-                    />
+            {analysis.pending && <p role="status">Analysis {analysis.status === 'running' ? 'running' : 'queued'}. You can leave this page and return.</p>}
+            {analysis.error && <p role="alert" style={{color: 'var(--crimson-500)'}}>{analysis.error.message}</p>}
+            {analysis.loading && <p>Loading saved analysis…</p>}
+            {!analysis.loading && !d && !analysis.pending && <p>No saved analysis yet. Run analysis using the available asset data.</p>}
+            {d && <>
+                <p style={{lineHeight: 1.7, whiteSpace: 'pre-wrap'}}>{d.take}</p>
+                <div style={{fontSize: 12, color: 'var(--ink-30)'}}>
+                    {d.recommended_action ? `Research view: ${d.recommended_action}` : 'Insufficient evidence for a directional recommendation'}
+                    {d.generated_at && ` · ${new Date(d.generated_at).toLocaleString()}`} {d.model && ` · ${d.model}`}
                 </div>
-            )}
-
-            {/* Session AI runs */}
-            {aiRuns && aiRuns.length > 0 && (
-                <div style={{marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(255,255,255,0.05)'}}>
-                    <div style={{fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, marginBottom: 9}}>
-                        Session runs · {aiRuns.length}
-                    </div>
-                    <div style={{display: 'flex', flexDirection: 'column', gap: 7}}>
-                        {aiRuns.slice().reverse().map((r) => (
-                            <div key={r.id} style={{padding: '10px 12px', borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'flex-start', gap: 10}}>
-                                <span style={{padding: '2px 8px', borderRadius: 4, fontSize: 9.5, fontFamily: 'var(--font-mono)', color: r.color, letterSpacing: '0.10em', textTransform: 'uppercase', fontWeight: 600, background: r.bg || 'rgba(255,255,255,0.04)', border: '1px solid ' + (r.border || 'rgba(255,255,255,0.10)'), flexShrink: 0}}>{r.tone}</span>
-                                <div style={{flex: 1, minWidth: 0, fontSize: 12.5, color: 'var(--ink-10)', lineHeight: 1.5}}>{r.text}</div>
-                                {r.confidence != null && <span style={{fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--ink-40)', flexShrink: 0, whiteSpace: 'nowrap'}}>{Math.round(r.confidence * 100)}%</span>}
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            )}
-
-            {/* Generated at */}
-            {state.data?.generated_at && (
-                <div style={{marginTop: 10, fontSize: 10.5, color: 'var(--ink-40)', fontFamily: 'var(--font-mono)'}}>
-                    Generated {fmtT(state.data.generated_at)}
-                </div>
-            )}
-        </SectionCard>
+                {!!d.missing_data?.length && <details style={{marginTop: 12}}><summary>Data gaps ({d.missing_data.length})</summary><ul>{d.missing_data.map(item => <li key={item}>{item}</li>)}</ul></details>}
+                {!!d.evidence_refs?.length && <div style={{fontSize: 12, marginTop: 8}}>Evidence: {d.evidence_refs.join(', ')}</div>}
+            </>}
+            {analysis.history.length > 1 && <details style={{marginTop: 14}}><summary>Saved analysis history ({analysis.history.length})</summary>{analysis.history.slice(1).map(entry => <div key={entry.generation_id} style={{marginTop: 12}}><small>{new Date(entry.generated_at).toLocaleString()}</small><p>{entry.take}</p></div>)}</details>}
+            {rec && <div style={{marginTop: 16}}><DecisionUnit rec={rec} activeIds={active} onCommit={apply} onUndo={() => {}} onResolveConflict={() => {}} openModal={openModal} /></div>}
+        </section>
     );
 }
 
@@ -779,19 +743,20 @@ const PERIOD_DAYS = {'1D': 1, '1W': 7, '1M': 30, '3M': 90, '1Y': 365, 'ALL': 182
 export default function AssetDetail() {
     const fmt = useFmtMoney();
     const {ticker} = useParams();
+    const headerAnalysis = useAssetAnalysis(ticker);
+    const qc = useQueryClient();
     const navigate = useNavigate();
     const {allRecs, active, apply} = useApp();
     const {holdings, classLabel, netWorth, loading: holdingsLoading} = useAureonData();
     const v4 = useV4();
-    const aiRuns = (v4?.aiRuns && v4.aiRuns[ticker]) || [];
     const [modal, setModal] = useState(null);
     const [period, setPeriod] = useState('1M');
     const [chartSeries, setChartSeries] = useState(null);
     const [assetState, setAssetState] = useState(mkL());
-    const [cryptoFundamentals, setCryptoFundamentals] = useState(null);
     const [refreshing, setRefreshing] = useState(false);
+    const [refreshRevision, setRefreshRevision] = useState(0);
     const [backfilling, setBackfilling] = useState(false);
-    const [generating, setGenerating] = useState(false);
+    const generating = headerAnalysis.pending;
 
     const h = holdings.find(x => x.ticker === ticker);
 
@@ -800,7 +765,7 @@ export default function AssetDetail() {
         apiService.fetchAureonAsset(ticker)
             .then(d => setAssetState(d ? mkD(d) : mkE('Asset not found')))
             .catch(e => setAssetState(mkE(e)));
-    }, [ticker]);
+    }, [ticker, refreshRevision]);
 
     const currency = h?.currency || assetState.data?.currency || 'USD';
 
@@ -809,7 +774,7 @@ export default function AssetDetail() {
         apiService.fetchChartData(ticker, PERIOD_DAYS[period] ?? 30)
             .then(d => setChartSeries(d?.length ? d.map(c => c.close) : null))
             .catch(() => {});
-    }, [ticker, period]);
+    }, [ticker, period, refreshRevision]);
 
     /* Derive display asset: prefer portfolio holding, then API data */
     const raw = assetState.data;
@@ -870,29 +835,19 @@ export default function AssetDetail() {
     const rec    = allRecs.find(r => r.scope?.kind === 'asset' && r.scope.ref === ticker && active.includes(r.id));
     const openModal = (r, onConfirm) => setModal({rec: r, onConfirm});
 
-    const handleGenerateSignal = () => {
-        if (generating) return;
-        setGenerating(true);
-        apiService.runSingleAI(ticker)
-            .catch(() => {})
-            .finally(() => setGenerating(false));
-    };
-
-    // Crypto (and stablecoin) assets have no bulk price/fundamentals sweep —
-    // CoinGecko is on-demand only (2 calls/60s budget). Repurpose the same
-    // "Refresh Market Data" button to call this asset's fundamentals
-    // endpoint with refresh=true instead of the equity path's global sweep.
-    const isCryptoAsset = displayAsset.class === 'crypto' || displayAsset.class === 'stablecoin';
-
+    const handleGenerateSignal = headerAnalysis.run;
     const handleRefresh = () => {
         if (refreshing) return;
         setRefreshing(true);
-        const req = isCryptoAsset
-            ? apiService.getAssetFundamentals(ticker, true).then(d => setCryptoFundamentals({ticker, data: d || {}}))
-            : apiService.refreshMarket();
-        req
-            .catch(() => {})
-            .finally(() => setRefreshing(false));
+        apiService.refreshAssetData(ticker).then(response => {
+            qc.setQueryData(['asset-fundamentals', ticker], response.fundamentals);
+            qc.invalidateQueries({queryKey: ['portfolio']});
+            setRefreshRevision(r => r + 1);
+            qc.invalidateQueries({queryKey: ['asset-analysis', ticker]});
+            const failures = Object.entries(response.steps).filter(([, result]) => result.status === 'error' || result.status === 'unavailable');
+            if (failures.length) toast.error(`Some asset data remains unavailable: ${failures.map(([name]) => name).join(', ')}`);
+            else toast.success('Asset data refreshed');
+        }).catch(err => toast.error(err.message)).finally(() => setRefreshing(false));
     };
 
     const handleBackfill = () => {
@@ -909,7 +864,7 @@ export default function AssetDetail() {
             <button disabled={generating} onClick={handleGenerateSignal}
                 style={{display: 'inline-flex', alignItems: 'center', gap: 7, height: 32, padding: '0 14px', borderRadius: 7, width: '100%', justifyContent: 'flex-start', background: generating ? 'transparent' : 'rgba(201,168,106,0.08)', border: '1px solid rgba(201,168,106,0.22)', color: generating ? 'var(--ink-40)' : 'var(--aurum-100)', fontSize: 12.5, fontFamily: 'var(--font-ui)', cursor: generating ? 'default' : 'pointer', fontWeight: 500}}>
                 {generating ? <IcoSpin sz={12}/> : <IcoZap sz={13}/>}
-                {generating ? 'Generating…' : 'Generate Signal'}
+                {generating ? 'Analyzing…' : 'Run AI analysis'}
             </button>
             <button disabled={refreshing} onClick={handleRefresh}
                 style={{display: 'inline-flex', alignItems: 'center', gap: 7, height: 32, padding: '0 14px', borderRadius: 7, width: '100%', justifyContent: 'flex-start', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.10)', color: refreshing ? 'var(--ink-40)' : 'var(--ink-20)', fontSize: 12.5, fontFamily: 'var(--font-ui)', cursor: refreshing ? 'default' : 'pointer', fontWeight: 500}}>
@@ -1030,16 +985,15 @@ export default function AssetDetail() {
             <div style={{height: 1, background: 'rgba(255,255,255,0.04)', marginBottom: 20}}/>
 
             {/* ── Independent section cards (key=ticker forces remount on navigation) ── */}
-            <QuoteSection key={'q-' + ticker} ticker={ticker} price={displayAsset.price}/>
-            <FundamentalsSection key={'f-' + ticker} ticker={ticker}
-                                 refreshedData={cryptoFundamentals?.ticker === ticker ? cryptoFundamentals.data : null}/>
+            <QuoteSection key={'q-' + ticker + refreshRevision} ticker={ticker} price={displayAsset.price}/>
+            <FundamentalsSection key={'f-' + ticker} ticker={ticker} onRefreshed={() => { setRefreshRevision(r => r + 1); qc.invalidateQueries({queryKey: ['portfolio']}); }}/>
             <TechnicalSection
-                key={'t-' + ticker}
+                key={'t-' + ticker + refreshRevision}
                 ticker={ticker}
                 allRecs={allRecs}
                 onNavigateRecs={() => navigate('/recommendations')}
             />
-            <AnalystSection key={'an-' + ticker} ticker={ticker}/>
+            <AnalystSection key={'an-' + ticker + refreshRevision} ticker={ticker}/>
             <AITakeSection
                 key={'ai-' + ticker}
                 ticker={ticker}
@@ -1047,9 +1001,8 @@ export default function AssetDetail() {
                 active={active}
                 apply={apply}
                 openModal={openModal}
-                aiRuns={aiRuns}
             />
-            <NewsSection key={'n-' + ticker} ticker={ticker}/>
+            <NewsSection key={'n-' + ticker + refreshRevision} ticker={ticker}/>
             <ThemesSection key={'th-' + ticker} ticker={ticker} navigate={navigate}/>
 
             <div style={{height: 40}}/>

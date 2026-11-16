@@ -17960,6 +17960,8 @@ export namespace Prisma {
     source: string | null
     createdAt: Date | null
     updatedAt: Date | null
+    lastRefreshAt: Date | null
+    lastRefreshError: string | null
   }
 
   export type AssetFundamentalsMaxAggregateOutputType = {
@@ -17988,6 +17990,8 @@ export namespace Prisma {
     source: string | null
     createdAt: Date | null
     updatedAt: Date | null
+    lastRefreshAt: Date | null
+    lastRefreshError: string | null
   }
 
   export type AssetFundamentalsCountAggregateOutputType = {
@@ -18016,6 +18020,9 @@ export namespace Prisma {
     source: number
     createdAt: number
     updatedAt: number
+    fieldMetadata: number
+    lastRefreshAt: number
+    lastRefreshError: number
     _all: number
   }
 
@@ -18094,6 +18101,8 @@ export namespace Prisma {
     source?: true
     createdAt?: true
     updatedAt?: true
+    lastRefreshAt?: true
+    lastRefreshError?: true
   }
 
   export type AssetFundamentalsMaxAggregateInputType = {
@@ -18122,6 +18131,8 @@ export namespace Prisma {
     source?: true
     createdAt?: true
     updatedAt?: true
+    lastRefreshAt?: true
+    lastRefreshError?: true
   }
 
   export type AssetFundamentalsCountAggregateInputType = {
@@ -18150,6 +18161,9 @@ export namespace Prisma {
     source?: true
     createdAt?: true
     updatedAt?: true
+    fieldMetadata?: true
+    lastRefreshAt?: true
+    lastRefreshError?: true
     _all?: true
   }
 
@@ -18265,6 +18279,9 @@ export namespace Prisma {
     source: string | null
     createdAt: Date
     updatedAt: Date
+    fieldMetadata: JsonValue
+    lastRefreshAt: Date | null
+    lastRefreshError: string | null
     _count: AssetFundamentalsCountAggregateOutputType | null
     _avg: AssetFundamentalsAvgAggregateOutputType | null
     _sum: AssetFundamentalsSumAggregateOutputType | null
@@ -18312,7 +18329,10 @@ export namespace Prisma {
     source?: boolean
     createdAt?: boolean
     updatedAt?: boolean
-    assetSnapshot?: boolean | AssetSnapshotDefaultArgs<ExtArgs>
+    fieldMetadata?: boolean
+    lastRefreshAt?: boolean
+    lastRefreshError?: boolean
+    asset?: boolean | AssetDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["assetFundamentals"]>
 
   export type AssetFundamentalsSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -18341,7 +18361,10 @@ export namespace Prisma {
     source?: boolean
     createdAt?: boolean
     updatedAt?: boolean
-    assetSnapshot?: boolean | AssetSnapshotDefaultArgs<ExtArgs>
+    fieldMetadata?: boolean
+    lastRefreshAt?: boolean
+    lastRefreshError?: boolean
+    asset?: boolean | AssetDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["assetFundamentals"]>
 
   export type AssetFundamentalsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -18370,7 +18393,10 @@ export namespace Prisma {
     source?: boolean
     createdAt?: boolean
     updatedAt?: boolean
-    assetSnapshot?: boolean | AssetSnapshotDefaultArgs<ExtArgs>
+    fieldMetadata?: boolean
+    lastRefreshAt?: boolean
+    lastRefreshError?: boolean
+    asset?: boolean | AssetDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["assetFundamentals"]>
 
   export type AssetFundamentalsSelectScalar = {
@@ -18399,23 +18425,26 @@ export namespace Prisma {
     source?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    fieldMetadata?: boolean
+    lastRefreshAt?: boolean
+    lastRefreshError?: boolean
   }
 
-  export type AssetFundamentalsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"assetId" | "trailingPe" | "priceToBook" | "roe" | "debtToEquity" | "profitMargin" | "revenueGrowth" | "dividendYield" | "currentRatio" | "quickRatio" | "grossMargin" | "operatingMargin" | "eps" | "beta" | "high52w" | "low52w" | "marketCap" | "circulatingSupply" | "totalSupply" | "maxSupply" | "ath" | "atl" | "source" | "createdAt" | "updatedAt", ExtArgs["result"]["assetFundamentals"]>
+  export type AssetFundamentalsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"assetId" | "trailingPe" | "priceToBook" | "roe" | "debtToEquity" | "profitMargin" | "revenueGrowth" | "dividendYield" | "currentRatio" | "quickRatio" | "grossMargin" | "operatingMargin" | "eps" | "beta" | "high52w" | "low52w" | "marketCap" | "circulatingSupply" | "totalSupply" | "maxSupply" | "ath" | "atl" | "source" | "createdAt" | "updatedAt" | "fieldMetadata" | "lastRefreshAt" | "lastRefreshError", ExtArgs["result"]["assetFundamentals"]>
   export type AssetFundamentalsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    assetSnapshot?: boolean | AssetSnapshotDefaultArgs<ExtArgs>
+    asset?: boolean | AssetDefaultArgs<ExtArgs>
   }
   export type AssetFundamentalsIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    assetSnapshot?: boolean | AssetSnapshotDefaultArgs<ExtArgs>
+    asset?: boolean | AssetDefaultArgs<ExtArgs>
   }
   export type AssetFundamentalsIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    assetSnapshot?: boolean | AssetSnapshotDefaultArgs<ExtArgs>
+    asset?: boolean | AssetDefaultArgs<ExtArgs>
   }
 
   export type $AssetFundamentalsPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "AssetFundamentals"
     objects: {
-      assetSnapshot: Prisma.$AssetSnapshotPayload<ExtArgs>
+      asset: Prisma.$AssetPayload<ExtArgs>
     }
     scalars: $Extensions.GetPayloadResult<{
       assetId: string
@@ -18443,6 +18472,9 @@ export namespace Prisma {
       source: string | null
       createdAt: Date
       updatedAt: Date
+      fieldMetadata: Prisma.JsonValue
+      lastRefreshAt: Date | null
+      lastRefreshError: string | null
     }, ExtArgs["result"]["assetFundamentals"]>
     composites: {}
   }
@@ -18837,7 +18869,7 @@ export namespace Prisma {
    */
   export interface Prisma__AssetFundamentalsClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
-    assetSnapshot<T extends AssetSnapshotDefaultArgs<ExtArgs> = {}>(args?: Subset<T, AssetSnapshotDefaultArgs<ExtArgs>>): Prisma__AssetSnapshotClient<$Result.GetResult<Prisma.$AssetSnapshotPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    asset<T extends AssetDefaultArgs<ExtArgs> = {}>(args?: Subset<T, AssetDefaultArgs<ExtArgs>>): Prisma__AssetClient<$Result.GetResult<Prisma.$AssetPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -18892,6 +18924,9 @@ export namespace Prisma {
     readonly source: FieldRef<"AssetFundamentals", 'String'>
     readonly createdAt: FieldRef<"AssetFundamentals", 'DateTime'>
     readonly updatedAt: FieldRef<"AssetFundamentals", 'DateTime'>
+    readonly fieldMetadata: FieldRef<"AssetFundamentals", 'Json'>
+    readonly lastRefreshAt: FieldRef<"AssetFundamentals", 'DateTime'>
+    readonly lastRefreshError: FieldRef<"AssetFundamentals", 'String'>
   }
     
 
@@ -20744,7 +20779,6 @@ export namespace Prisma {
     assetScores?: boolean | AssetSnapshot$assetScoresArgs<ExtArgs>
     featureSnapshots?: boolean | AssetSnapshot$featureSnapshotsArgs<ExtArgs>
     assetFeatures?: boolean | AssetSnapshot$assetFeaturesArgs<ExtArgs>
-    assetFundamentals?: boolean | AssetSnapshot$assetFundamentalsArgs<ExtArgs>
     assetHealth?: boolean | AssetSnapshot$assetHealthArgs<ExtArgs>
     positions?: boolean | AssetSnapshot$positionsArgs<ExtArgs>
     transactions?: boolean | AssetSnapshot$transactionsArgs<ExtArgs>
@@ -20799,7 +20833,6 @@ export namespace Prisma {
     assetScores?: boolean | AssetSnapshot$assetScoresArgs<ExtArgs>
     featureSnapshots?: boolean | AssetSnapshot$featureSnapshotsArgs<ExtArgs>
     assetFeatures?: boolean | AssetSnapshot$assetFeaturesArgs<ExtArgs>
-    assetFundamentals?: boolean | AssetSnapshot$assetFundamentalsArgs<ExtArgs>
     assetHealth?: boolean | AssetSnapshot$assetHealthArgs<ExtArgs>
     positions?: boolean | AssetSnapshot$positionsArgs<ExtArgs>
     transactions?: boolean | AssetSnapshot$transactionsArgs<ExtArgs>
@@ -20815,7 +20848,6 @@ export namespace Prisma {
       assetScores: Prisma.$AssetScorePayload<ExtArgs>[]
       featureSnapshots: Prisma.$feature_snapshotsPayload<ExtArgs>[]
       assetFeatures: Prisma.$asset_featuresPayload<ExtArgs> | null
-      assetFundamentals: Prisma.$AssetFundamentalsPayload<ExtArgs> | null
       assetHealth: Prisma.$asset_healthPayload<ExtArgs>[]
       positions: Prisma.$PositionPayload<ExtArgs>[]
       transactions: Prisma.$TransactionPayload<ExtArgs>[]
@@ -21230,7 +21262,6 @@ export namespace Prisma {
     assetScores<T extends AssetSnapshot$assetScoresArgs<ExtArgs> = {}>(args?: Subset<T, AssetSnapshot$assetScoresArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AssetScorePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     featureSnapshots<T extends AssetSnapshot$featureSnapshotsArgs<ExtArgs> = {}>(args?: Subset<T, AssetSnapshot$featureSnapshotsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$feature_snapshotsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     assetFeatures<T extends AssetSnapshot$assetFeaturesArgs<ExtArgs> = {}>(args?: Subset<T, AssetSnapshot$assetFeaturesArgs<ExtArgs>>): Prisma__asset_featuresClient<$Result.GetResult<Prisma.$asset_featuresPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
-    assetFundamentals<T extends AssetSnapshot$assetFundamentalsArgs<ExtArgs> = {}>(args?: Subset<T, AssetSnapshot$assetFundamentalsArgs<ExtArgs>>): Prisma__AssetFundamentalsClient<$Result.GetResult<Prisma.$AssetFundamentalsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     assetHealth<T extends AssetSnapshot$assetHealthArgs<ExtArgs> = {}>(args?: Subset<T, AssetSnapshot$assetHealthArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$asset_healthPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     positions<T extends AssetSnapshot$positionsArgs<ExtArgs> = {}>(args?: Subset<T, AssetSnapshot$positionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PositionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     transactions<T extends AssetSnapshot$transactionsArgs<ExtArgs> = {}>(args?: Subset<T, AssetSnapshot$transactionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$TransactionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -21730,25 +21761,6 @@ export namespace Prisma {
   }
 
   /**
-   * AssetSnapshot.assetFundamentals
-   */
-  export type AssetSnapshot$assetFundamentalsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
-    /**
-     * Select specific fields to fetch from the AssetFundamentals
-     */
-    select?: AssetFundamentalsSelect<ExtArgs> | null
-    /**
-     * Omit specific fields from the AssetFundamentals
-     */
-    omit?: AssetFundamentalsOmit<ExtArgs> | null
-    /**
-     * Choose, which related nodes to fetch as well
-     */
-    include?: AssetFundamentalsInclude<ExtArgs> | null
-    where?: AssetFundamentalsWhereInput
-  }
-
-  /**
    * AssetSnapshot.assetHealth
    */
   export type AssetSnapshot$assetHealthArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -22104,6 +22116,7 @@ export namespace Prisma {
     priceHistory?: boolean | Asset$priceHistoryArgs<ExtArgs>
     asset_sentiment_snapshots?: boolean | Asset$asset_sentiment_snapshotsArgs<ExtArgs>
     news_assets?: boolean | Asset$news_assetsArgs<ExtArgs>
+    fundamentals?: boolean | Asset$fundamentalsArgs<ExtArgs>
     _count?: boolean | AssetCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["asset"]>
 
@@ -22154,6 +22167,7 @@ export namespace Prisma {
     priceHistory?: boolean | Asset$priceHistoryArgs<ExtArgs>
     asset_sentiment_snapshots?: boolean | Asset$asset_sentiment_snapshotsArgs<ExtArgs>
     news_assets?: boolean | Asset$news_assetsArgs<ExtArgs>
+    fundamentals?: boolean | Asset$fundamentalsArgs<ExtArgs>
     _count?: boolean | AssetCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type AssetIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
@@ -22165,6 +22179,7 @@ export namespace Prisma {
       priceHistory: Prisma.$PriceHistoryPayload<ExtArgs>[]
       asset_sentiment_snapshots: Prisma.$asset_sentiment_snapshotsPayload<ExtArgs>[]
       news_assets: Prisma.$news_assetsPayload<ExtArgs>[]
+      fundamentals: Prisma.$AssetFundamentalsPayload<ExtArgs> | null
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -22575,6 +22590,7 @@ export namespace Prisma {
     priceHistory<T extends Asset$priceHistoryArgs<ExtArgs> = {}>(args?: Subset<T, Asset$priceHistoryArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PriceHistoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     asset_sentiment_snapshots<T extends Asset$asset_sentiment_snapshotsArgs<ExtArgs> = {}>(args?: Subset<T, Asset$asset_sentiment_snapshotsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$asset_sentiment_snapshotsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     news_assets<T extends Asset$news_assetsArgs<ExtArgs> = {}>(args?: Subset<T, Asset$news_assetsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$news_assetsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    fundamentals<T extends Asset$fundamentalsArgs<ExtArgs> = {}>(args?: Subset<T, Asset$fundamentalsArgs<ExtArgs>>): Prisma__AssetFundamentalsClient<$Result.GetResult<Prisma.$AssetFundamentalsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -23072,6 +23088,25 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: News_assetsScalarFieldEnum | News_assetsScalarFieldEnum[]
+  }
+
+  /**
+   * Asset.fundamentals
+   */
+  export type Asset$fundamentalsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AssetFundamentals
+     */
+    select?: AssetFundamentalsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AssetFundamentals
+     */
+    omit?: AssetFundamentalsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AssetFundamentalsInclude<ExtArgs> | null
+    where?: AssetFundamentalsWhereInput
   }
 
   /**
@@ -57446,7 +57481,10 @@ export namespace Prisma {
     atl: 'atl',
     source: 'source',
     createdAt: 'createdAt',
-    updatedAt: 'updatedAt'
+    updatedAt: 'updatedAt',
+    fieldMetadata: 'fieldMetadata',
+    lastRefreshAt: 'lastRefreshAt',
+    lastRefreshError: 'lastRefreshError'
   };
 
   export type AssetFundamentalsScalarFieldEnum = (typeof AssetFundamentalsScalarFieldEnum)[keyof typeof AssetFundamentalsScalarFieldEnum]
@@ -59019,7 +59057,10 @@ export namespace Prisma {
     source?: StringNullableFilter<"AssetFundamentals"> | string | null
     createdAt?: DateTimeFilter<"AssetFundamentals"> | Date | string
     updatedAt?: DateTimeFilter<"AssetFundamentals"> | Date | string
-    assetSnapshot?: XOR<AssetSnapshotScalarRelationFilter, AssetSnapshotWhereInput>
+    fieldMetadata?: JsonFilter<"AssetFundamentals">
+    lastRefreshAt?: DateTimeNullableFilter<"AssetFundamentals"> | Date | string | null
+    lastRefreshError?: StringNullableFilter<"AssetFundamentals"> | string | null
+    asset?: XOR<AssetScalarRelationFilter, AssetWhereInput>
   }
 
   export type AssetFundamentalsOrderByWithRelationInput = {
@@ -59048,7 +59089,10 @@ export namespace Prisma {
     source?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
-    assetSnapshot?: AssetSnapshotOrderByWithRelationInput
+    fieldMetadata?: SortOrder
+    lastRefreshAt?: SortOrderInput | SortOrder
+    lastRefreshError?: SortOrderInput | SortOrder
+    asset?: AssetOrderByWithRelationInput
   }
 
   export type AssetFundamentalsWhereUniqueInput = Prisma.AtLeast<{
@@ -59080,7 +59124,10 @@ export namespace Prisma {
     source?: StringNullableFilter<"AssetFundamentals"> | string | null
     createdAt?: DateTimeFilter<"AssetFundamentals"> | Date | string
     updatedAt?: DateTimeFilter<"AssetFundamentals"> | Date | string
-    assetSnapshot?: XOR<AssetSnapshotScalarRelationFilter, AssetSnapshotWhereInput>
+    fieldMetadata?: JsonFilter<"AssetFundamentals">
+    lastRefreshAt?: DateTimeNullableFilter<"AssetFundamentals"> | Date | string | null
+    lastRefreshError?: StringNullableFilter<"AssetFundamentals"> | string | null
+    asset?: XOR<AssetScalarRelationFilter, AssetWhereInput>
   }, "assetId">
 
   export type AssetFundamentalsOrderByWithAggregationInput = {
@@ -59109,6 +59156,9 @@ export namespace Prisma {
     source?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    fieldMetadata?: SortOrder
+    lastRefreshAt?: SortOrderInput | SortOrder
+    lastRefreshError?: SortOrderInput | SortOrder
     _count?: AssetFundamentalsCountOrderByAggregateInput
     _avg?: AssetFundamentalsAvgOrderByAggregateInput
     _max?: AssetFundamentalsMaxOrderByAggregateInput
@@ -59145,6 +59195,9 @@ export namespace Prisma {
     source?: StringNullableWithAggregatesFilter<"AssetFundamentals"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"AssetFundamentals"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"AssetFundamentals"> | Date | string
+    fieldMetadata?: JsonWithAggregatesFilter<"AssetFundamentals">
+    lastRefreshAt?: DateTimeNullableWithAggregatesFilter<"AssetFundamentals"> | Date | string | null
+    lastRefreshError?: StringNullableWithAggregatesFilter<"AssetFundamentals"> | string | null
   }
 
   export type asset_healthWhereInput = {
@@ -59248,7 +59301,6 @@ export namespace Prisma {
     assetScores?: AssetScoreListRelationFilter
     featureSnapshots?: Feature_snapshotsListRelationFilter
     assetFeatures?: XOR<Asset_featuresNullableScalarRelationFilter, asset_featuresWhereInput> | null
-    assetFundamentals?: XOR<AssetFundamentalsNullableScalarRelationFilter, AssetFundamentalsWhereInput> | null
     assetHealth?: Asset_healthListRelationFilter
     positions?: PositionListRelationFilter
     transactions?: TransactionListRelationFilter
@@ -59270,7 +59322,6 @@ export namespace Prisma {
     assetScores?: AssetScoreOrderByRelationAggregateInput
     featureSnapshots?: feature_snapshotsOrderByRelationAggregateInput
     assetFeatures?: asset_featuresOrderByWithRelationInput
-    assetFundamentals?: AssetFundamentalsOrderByWithRelationInput
     assetHealth?: asset_healthOrderByRelationAggregateInput
     positions?: PositionOrderByRelationAggregateInput
     transactions?: TransactionOrderByRelationAggregateInput
@@ -59295,7 +59346,6 @@ export namespace Prisma {
     assetScores?: AssetScoreListRelationFilter
     featureSnapshots?: Feature_snapshotsListRelationFilter
     assetFeatures?: XOR<Asset_featuresNullableScalarRelationFilter, asset_featuresWhereInput> | null
-    assetFundamentals?: XOR<AssetFundamentalsNullableScalarRelationFilter, AssetFundamentalsWhereInput> | null
     assetHealth?: Asset_healthListRelationFilter
     positions?: PositionListRelationFilter
     transactions?: TransactionListRelationFilter
@@ -59356,6 +59406,7 @@ export namespace Prisma {
     priceHistory?: PriceHistoryListRelationFilter
     asset_sentiment_snapshots?: Asset_sentiment_snapshotsListRelationFilter
     news_assets?: News_assetsListRelationFilter
+    fundamentals?: XOR<AssetFundamentalsNullableScalarRelationFilter, AssetFundamentalsWhereInput> | null
   }
 
   export type AssetOrderByWithRelationInput = {
@@ -59373,6 +59424,7 @@ export namespace Prisma {
     priceHistory?: PriceHistoryOrderByRelationAggregateInput
     asset_sentiment_snapshots?: asset_sentiment_snapshotsOrderByRelationAggregateInput
     news_assets?: news_assetsOrderByRelationAggregateInput
+    fundamentals?: AssetFundamentalsOrderByWithRelationInput
   }
 
   export type AssetWhereUniqueInput = Prisma.AtLeast<{
@@ -59393,6 +59445,7 @@ export namespace Prisma {
     priceHistory?: PriceHistoryListRelationFilter
     asset_sentiment_snapshots?: Asset_sentiment_snapshotsListRelationFilter
     news_assets?: News_assetsListRelationFilter
+    fundamentals?: XOR<AssetFundamentalsNullableScalarRelationFilter, AssetFundamentalsWhereInput> | null
   }, "id" | "symbol">
 
   export type AssetOrderByWithAggregationInput = {
@@ -62629,7 +62682,10 @@ export namespace Prisma {
     source?: string | null
     createdAt: Date | string
     updatedAt: Date | string
-    assetSnapshot: AssetSnapshotCreateNestedOneWithoutAssetFundamentalsInput
+    fieldMetadata?: JsonNullValueInput | InputJsonValue
+    lastRefreshAt?: Date | string | null
+    lastRefreshError?: string | null
+    asset: AssetCreateNestedOneWithoutFundamentalsInput
   }
 
   export type AssetFundamentalsUncheckedCreateInput = {
@@ -62658,6 +62714,9 @@ export namespace Prisma {
     source?: string | null
     createdAt: Date | string
     updatedAt: Date | string
+    fieldMetadata?: JsonNullValueInput | InputJsonValue
+    lastRefreshAt?: Date | string | null
+    lastRefreshError?: string | null
   }
 
   export type AssetFundamentalsUpdateInput = {
@@ -62685,7 +62744,10 @@ export namespace Prisma {
     source?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
-    assetSnapshot?: AssetSnapshotUpdateOneRequiredWithoutAssetFundamentalsNestedInput
+    fieldMetadata?: JsonNullValueInput | InputJsonValue
+    lastRefreshAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastRefreshError?: NullableStringFieldUpdateOperationsInput | string | null
+    asset?: AssetUpdateOneRequiredWithoutFundamentalsNestedInput
   }
 
   export type AssetFundamentalsUncheckedUpdateInput = {
@@ -62714,6 +62776,9 @@ export namespace Prisma {
     source?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    fieldMetadata?: JsonNullValueInput | InputJsonValue
+    lastRefreshAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastRefreshError?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type AssetFundamentalsCreateManyInput = {
@@ -62742,6 +62807,9 @@ export namespace Prisma {
     source?: string | null
     createdAt: Date | string
     updatedAt: Date | string
+    fieldMetadata?: JsonNullValueInput | InputJsonValue
+    lastRefreshAt?: Date | string | null
+    lastRefreshError?: string | null
   }
 
   export type AssetFundamentalsUpdateManyMutationInput = {
@@ -62769,6 +62837,9 @@ export namespace Prisma {
     source?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    fieldMetadata?: JsonNullValueInput | InputJsonValue
+    lastRefreshAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastRefreshError?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type AssetFundamentalsUncheckedUpdateManyInput = {
@@ -62797,6 +62868,9 @@ export namespace Prisma {
     source?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    fieldMetadata?: JsonNullValueInput | InputJsonValue
+    lastRefreshAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastRefreshError?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type asset_healthCreateInput = {
@@ -62904,7 +62978,6 @@ export namespace Prisma {
     assetScores?: AssetScoreCreateNestedManyWithoutAssetSnapshotInput
     featureSnapshots?: feature_snapshotsCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthCreateNestedManyWithoutAssetSnapshotInput
     positions?: PositionCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionCreateNestedManyWithoutAssetSnapshotInput
@@ -62926,7 +62999,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUncheckedCreateNestedManyWithoutAssetSnapshotInput
     featureSnapshots?: feature_snapshotsUncheckedCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresUncheckedCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsUncheckedCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthUncheckedCreateNestedManyWithoutAssetSnapshotInput
     positions?: PositionUncheckedCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionUncheckedCreateNestedManyWithoutAssetSnapshotInput
@@ -62948,7 +63020,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUpdateManyWithoutAssetSnapshotNestedInput
     featureSnapshots?: feature_snapshotsUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUpdateManyWithoutAssetSnapshotNestedInput
     positions?: PositionUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUpdateManyWithoutAssetSnapshotNestedInput
@@ -62970,7 +63041,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     featureSnapshots?: feature_snapshotsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUncheckedUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUncheckedUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     positions?: PositionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
@@ -63034,6 +63104,7 @@ export namespace Prisma {
     priceHistory?: PriceHistoryCreateNestedManyWithoutAssetInput
     asset_sentiment_snapshots?: asset_sentiment_snapshotsCreateNestedManyWithoutAssetInput
     news_assets?: news_assetsCreateNestedManyWithoutAssetInput
+    fundamentals?: AssetFundamentalsCreateNestedOneWithoutAssetInput
   }
 
   export type AssetUncheckedCreateInput = {
@@ -63051,6 +63122,7 @@ export namespace Prisma {
     priceHistory?: PriceHistoryUncheckedCreateNestedManyWithoutAssetInput
     asset_sentiment_snapshots?: asset_sentiment_snapshotsUncheckedCreateNestedManyWithoutAssetInput
     news_assets?: news_assetsUncheckedCreateNestedManyWithoutAssetInput
+    fundamentals?: AssetFundamentalsUncheckedCreateNestedOneWithoutAssetInput
   }
 
   export type AssetUpdateInput = {
@@ -63068,6 +63140,7 @@ export namespace Prisma {
     priceHistory?: PriceHistoryUpdateManyWithoutAssetNestedInput
     asset_sentiment_snapshots?: asset_sentiment_snapshotsUpdateManyWithoutAssetNestedInput
     news_assets?: news_assetsUpdateManyWithoutAssetNestedInput
+    fundamentals?: AssetFundamentalsUpdateOneWithoutAssetNestedInput
   }
 
   export type AssetUncheckedUpdateInput = {
@@ -63085,6 +63158,7 @@ export namespace Prisma {
     priceHistory?: PriceHistoryUncheckedUpdateManyWithoutAssetNestedInput
     asset_sentiment_snapshots?: asset_sentiment_snapshotsUncheckedUpdateManyWithoutAssetNestedInput
     news_assets?: news_assetsUncheckedUpdateManyWithoutAssetNestedInput
+    fundamentals?: AssetFundamentalsUncheckedUpdateOneWithoutAssetNestedInput
   }
 
   export type AssetCreateManyInput = {
@@ -66429,6 +66503,11 @@ export namespace Prisma {
     sentiment_score?: SortOrder
   }
 
+  export type AssetScalarRelationFilter = {
+    is?: AssetWhereInput
+    isNot?: AssetWhereInput
+  }
+
   export type AssetFundamentalsCountOrderByAggregateInput = {
     assetId?: SortOrder
     trailingPe?: SortOrder
@@ -66455,6 +66534,9 @@ export namespace Prisma {
     source?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    fieldMetadata?: SortOrder
+    lastRefreshAt?: SortOrder
+    lastRefreshError?: SortOrder
   }
 
   export type AssetFundamentalsAvgOrderByAggregateInput = {
@@ -66507,6 +66589,8 @@ export namespace Prisma {
     source?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    lastRefreshAt?: SortOrder
+    lastRefreshError?: SortOrder
   }
 
   export type AssetFundamentalsMinOrderByAggregateInput = {
@@ -66535,6 +66619,8 @@ export namespace Prisma {
     source?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    lastRefreshAt?: SortOrder
+    lastRefreshError?: SortOrder
   }
 
   export type AssetFundamentalsSumOrderByAggregateInput = {
@@ -66634,11 +66720,6 @@ export namespace Prisma {
   export type Asset_featuresNullableScalarRelationFilter = {
     is?: asset_featuresWhereInput | null
     isNot?: asset_featuresWhereInput | null
-  }
-
-  export type AssetFundamentalsNullableScalarRelationFilter = {
-    is?: AssetFundamentalsWhereInput | null
-    isNot?: AssetFundamentalsWhereInput | null
   }
 
   export type Asset_healthListRelationFilter = {
@@ -66765,6 +66846,11 @@ export namespace Prisma {
     every?: news_assetsWhereInput
     some?: news_assetsWhereInput
     none?: news_assetsWhereInput
+  }
+
+  export type AssetFundamentalsNullableScalarRelationFilter = {
+    is?: AssetFundamentalsWhereInput | null
+    isNot?: AssetFundamentalsWhereInput | null
   }
 
   export type PriceHistoryOrderByRelationAggregateInput = {
@@ -66941,11 +67027,6 @@ export namespace Prisma {
 
   export type market_themesSumOrderByAggregateInput = {
     ret1m?: SortOrder
-  }
-
-  export type AssetScalarRelationFilter = {
-    is?: AssetWhereInput
-    isNot?: AssetWhereInput
   }
 
   export type PriceHistoryCountOrderByAggregateInput = {
@@ -68621,18 +68702,18 @@ export namespace Prisma {
     update?: XOR<XOR<AssetSnapshotUpdateToOneWithWhereWithoutAssetFeaturesInput, AssetSnapshotUpdateWithoutAssetFeaturesInput>, AssetSnapshotUncheckedUpdateWithoutAssetFeaturesInput>
   }
 
-  export type AssetSnapshotCreateNestedOneWithoutAssetFundamentalsInput = {
-    create?: XOR<AssetSnapshotCreateWithoutAssetFundamentalsInput, AssetSnapshotUncheckedCreateWithoutAssetFundamentalsInput>
-    connectOrCreate?: AssetSnapshotCreateOrConnectWithoutAssetFundamentalsInput
-    connect?: AssetSnapshotWhereUniqueInput
+  export type AssetCreateNestedOneWithoutFundamentalsInput = {
+    create?: XOR<AssetCreateWithoutFundamentalsInput, AssetUncheckedCreateWithoutFundamentalsInput>
+    connectOrCreate?: AssetCreateOrConnectWithoutFundamentalsInput
+    connect?: AssetWhereUniqueInput
   }
 
-  export type AssetSnapshotUpdateOneRequiredWithoutAssetFundamentalsNestedInput = {
-    create?: XOR<AssetSnapshotCreateWithoutAssetFundamentalsInput, AssetSnapshotUncheckedCreateWithoutAssetFundamentalsInput>
-    connectOrCreate?: AssetSnapshotCreateOrConnectWithoutAssetFundamentalsInput
-    upsert?: AssetSnapshotUpsertWithoutAssetFundamentalsInput
-    connect?: AssetSnapshotWhereUniqueInput
-    update?: XOR<XOR<AssetSnapshotUpdateToOneWithWhereWithoutAssetFundamentalsInput, AssetSnapshotUpdateWithoutAssetFundamentalsInput>, AssetSnapshotUncheckedUpdateWithoutAssetFundamentalsInput>
+  export type AssetUpdateOneRequiredWithoutFundamentalsNestedInput = {
+    create?: XOR<AssetCreateWithoutFundamentalsInput, AssetUncheckedCreateWithoutFundamentalsInput>
+    connectOrCreate?: AssetCreateOrConnectWithoutFundamentalsInput
+    upsert?: AssetUpsertWithoutFundamentalsInput
+    connect?: AssetWhereUniqueInput
+    update?: XOR<XOR<AssetUpdateToOneWithWhereWithoutFundamentalsInput, AssetUpdateWithoutFundamentalsInput>, AssetUncheckedUpdateWithoutFundamentalsInput>
   }
 
   export type AssetSnapshotCreateNestedOneWithoutAssetHealthInput = {
@@ -68667,12 +68748,6 @@ export namespace Prisma {
     create?: XOR<asset_featuresCreateWithoutAssetSnapshotInput, asset_featuresUncheckedCreateWithoutAssetSnapshotInput>
     connectOrCreate?: asset_featuresCreateOrConnectWithoutAssetSnapshotInput
     connect?: asset_featuresWhereUniqueInput
-  }
-
-  export type AssetFundamentalsCreateNestedOneWithoutAssetSnapshotInput = {
-    create?: XOR<AssetFundamentalsCreateWithoutAssetSnapshotInput, AssetFundamentalsUncheckedCreateWithoutAssetSnapshotInput>
-    connectOrCreate?: AssetFundamentalsCreateOrConnectWithoutAssetSnapshotInput
-    connect?: AssetFundamentalsWhereUniqueInput
   }
 
   export type asset_healthCreateNestedManyWithoutAssetSnapshotInput = {
@@ -68721,12 +68796,6 @@ export namespace Prisma {
     create?: XOR<asset_featuresCreateWithoutAssetSnapshotInput, asset_featuresUncheckedCreateWithoutAssetSnapshotInput>
     connectOrCreate?: asset_featuresCreateOrConnectWithoutAssetSnapshotInput
     connect?: asset_featuresWhereUniqueInput
-  }
-
-  export type AssetFundamentalsUncheckedCreateNestedOneWithoutAssetSnapshotInput = {
-    create?: XOR<AssetFundamentalsCreateWithoutAssetSnapshotInput, AssetFundamentalsUncheckedCreateWithoutAssetSnapshotInput>
-    connectOrCreate?: AssetFundamentalsCreateOrConnectWithoutAssetSnapshotInput
-    connect?: AssetFundamentalsWhereUniqueInput
   }
 
   export type asset_healthUncheckedCreateNestedManyWithoutAssetSnapshotInput = {
@@ -68793,16 +68862,6 @@ export namespace Prisma {
     delete?: asset_featuresWhereInput | boolean
     connect?: asset_featuresWhereUniqueInput
     update?: XOR<XOR<asset_featuresUpdateToOneWithWhereWithoutAssetSnapshotInput, asset_featuresUpdateWithoutAssetSnapshotInput>, asset_featuresUncheckedUpdateWithoutAssetSnapshotInput>
-  }
-
-  export type AssetFundamentalsUpdateOneWithoutAssetSnapshotNestedInput = {
-    create?: XOR<AssetFundamentalsCreateWithoutAssetSnapshotInput, AssetFundamentalsUncheckedCreateWithoutAssetSnapshotInput>
-    connectOrCreate?: AssetFundamentalsCreateOrConnectWithoutAssetSnapshotInput
-    upsert?: AssetFundamentalsUpsertWithoutAssetSnapshotInput
-    disconnect?: AssetFundamentalsWhereInput | boolean
-    delete?: AssetFundamentalsWhereInput | boolean
-    connect?: AssetFundamentalsWhereUniqueInput
-    update?: XOR<XOR<AssetFundamentalsUpdateToOneWithWhereWithoutAssetSnapshotInput, AssetFundamentalsUpdateWithoutAssetSnapshotInput>, AssetFundamentalsUncheckedUpdateWithoutAssetSnapshotInput>
   }
 
   export type asset_healthUpdateManyWithoutAssetSnapshotNestedInput = {
@@ -68899,16 +68958,6 @@ export namespace Prisma {
     update?: XOR<XOR<asset_featuresUpdateToOneWithWhereWithoutAssetSnapshotInput, asset_featuresUpdateWithoutAssetSnapshotInput>, asset_featuresUncheckedUpdateWithoutAssetSnapshotInput>
   }
 
-  export type AssetFundamentalsUncheckedUpdateOneWithoutAssetSnapshotNestedInput = {
-    create?: XOR<AssetFundamentalsCreateWithoutAssetSnapshotInput, AssetFundamentalsUncheckedCreateWithoutAssetSnapshotInput>
-    connectOrCreate?: AssetFundamentalsCreateOrConnectWithoutAssetSnapshotInput
-    upsert?: AssetFundamentalsUpsertWithoutAssetSnapshotInput
-    disconnect?: AssetFundamentalsWhereInput | boolean
-    delete?: AssetFundamentalsWhereInput | boolean
-    connect?: AssetFundamentalsWhereUniqueInput
-    update?: XOR<XOR<AssetFundamentalsUpdateToOneWithWhereWithoutAssetSnapshotInput, AssetFundamentalsUpdateWithoutAssetSnapshotInput>, AssetFundamentalsUncheckedUpdateWithoutAssetSnapshotInput>
-  }
-
   export type asset_healthUncheckedUpdateManyWithoutAssetSnapshotNestedInput = {
     create?: XOR<asset_healthCreateWithoutAssetSnapshotInput, asset_healthUncheckedCreateWithoutAssetSnapshotInput> | asset_healthCreateWithoutAssetSnapshotInput[] | asset_healthUncheckedCreateWithoutAssetSnapshotInput[]
     connectOrCreate?: asset_healthCreateOrConnectWithoutAssetSnapshotInput | asset_healthCreateOrConnectWithoutAssetSnapshotInput[]
@@ -68986,6 +69035,12 @@ export namespace Prisma {
     connect?: news_assetsWhereUniqueInput | news_assetsWhereUniqueInput[]
   }
 
+  export type AssetFundamentalsCreateNestedOneWithoutAssetInput = {
+    create?: XOR<AssetFundamentalsCreateWithoutAssetInput, AssetFundamentalsUncheckedCreateWithoutAssetInput>
+    connectOrCreate?: AssetFundamentalsCreateOrConnectWithoutAssetInput
+    connect?: AssetFundamentalsWhereUniqueInput
+  }
+
   export type PriceHistoryUncheckedCreateNestedManyWithoutAssetInput = {
     create?: XOR<PriceHistoryCreateWithoutAssetInput, PriceHistoryUncheckedCreateWithoutAssetInput> | PriceHistoryCreateWithoutAssetInput[] | PriceHistoryUncheckedCreateWithoutAssetInput[]
     connectOrCreate?: PriceHistoryCreateOrConnectWithoutAssetInput | PriceHistoryCreateOrConnectWithoutAssetInput[]
@@ -69005,6 +69060,12 @@ export namespace Prisma {
     connectOrCreate?: news_assetsCreateOrConnectWithoutAssetInput | news_assetsCreateOrConnectWithoutAssetInput[]
     createMany?: news_assetsCreateManyAssetInputEnvelope
     connect?: news_assetsWhereUniqueInput | news_assetsWhereUniqueInput[]
+  }
+
+  export type AssetFundamentalsUncheckedCreateNestedOneWithoutAssetInput = {
+    create?: XOR<AssetFundamentalsCreateWithoutAssetInput, AssetFundamentalsUncheckedCreateWithoutAssetInput>
+    connectOrCreate?: AssetFundamentalsCreateOrConnectWithoutAssetInput
+    connect?: AssetFundamentalsWhereUniqueInput
   }
 
   export type PriceHistoryUpdateManyWithoutAssetNestedInput = {
@@ -69049,6 +69110,16 @@ export namespace Prisma {
     deleteMany?: news_assetsScalarWhereInput | news_assetsScalarWhereInput[]
   }
 
+  export type AssetFundamentalsUpdateOneWithoutAssetNestedInput = {
+    create?: XOR<AssetFundamentalsCreateWithoutAssetInput, AssetFundamentalsUncheckedCreateWithoutAssetInput>
+    connectOrCreate?: AssetFundamentalsCreateOrConnectWithoutAssetInput
+    upsert?: AssetFundamentalsUpsertWithoutAssetInput
+    disconnect?: AssetFundamentalsWhereInput | boolean
+    delete?: AssetFundamentalsWhereInput | boolean
+    connect?: AssetFundamentalsWhereUniqueInput
+    update?: XOR<XOR<AssetFundamentalsUpdateToOneWithWhereWithoutAssetInput, AssetFundamentalsUpdateWithoutAssetInput>, AssetFundamentalsUncheckedUpdateWithoutAssetInput>
+  }
+
   export type PriceHistoryUncheckedUpdateManyWithoutAssetNestedInput = {
     create?: XOR<PriceHistoryCreateWithoutAssetInput, PriceHistoryUncheckedCreateWithoutAssetInput> | PriceHistoryCreateWithoutAssetInput[] | PriceHistoryUncheckedCreateWithoutAssetInput[]
     connectOrCreate?: PriceHistoryCreateOrConnectWithoutAssetInput | PriceHistoryCreateOrConnectWithoutAssetInput[]
@@ -69089,6 +69160,16 @@ export namespace Prisma {
     update?: news_assetsUpdateWithWhereUniqueWithoutAssetInput | news_assetsUpdateWithWhereUniqueWithoutAssetInput[]
     updateMany?: news_assetsUpdateManyWithWhereWithoutAssetInput | news_assetsUpdateManyWithWhereWithoutAssetInput[]
     deleteMany?: news_assetsScalarWhereInput | news_assetsScalarWhereInput[]
+  }
+
+  export type AssetFundamentalsUncheckedUpdateOneWithoutAssetNestedInput = {
+    create?: XOR<AssetFundamentalsCreateWithoutAssetInput, AssetFundamentalsUncheckedCreateWithoutAssetInput>
+    connectOrCreate?: AssetFundamentalsCreateOrConnectWithoutAssetInput
+    upsert?: AssetFundamentalsUpsertWithoutAssetInput
+    disconnect?: AssetFundamentalsWhereInput | boolean
+    delete?: AssetFundamentalsWhereInput | boolean
+    connect?: AssetFundamentalsWhereUniqueInput
+    update?: XOR<XOR<AssetFundamentalsUpdateToOneWithWhereWithoutAssetInput, AssetFundamentalsUpdateWithoutAssetInput>, AssetFundamentalsUncheckedUpdateWithoutAssetInput>
   }
 
   export type DecimalFieldUpdateOperationsInput = {
@@ -71358,7 +71439,6 @@ export namespace Prisma {
     updatedAt: Date | string
     featureSnapshots?: feature_snapshotsCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthCreateNestedManyWithoutAssetSnapshotInput
     positions?: PositionCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionCreateNestedManyWithoutAssetSnapshotInput
@@ -71379,7 +71459,6 @@ export namespace Prisma {
     updatedAt: Date | string
     featureSnapshots?: feature_snapshotsUncheckedCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresUncheckedCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsUncheckedCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthUncheckedCreateNestedManyWithoutAssetSnapshotInput
     positions?: PositionUncheckedCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionUncheckedCreateNestedManyWithoutAssetSnapshotInput
@@ -71416,7 +71495,6 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     featureSnapshots?: feature_snapshotsUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUpdateManyWithoutAssetSnapshotNestedInput
     positions?: PositionUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUpdateManyWithoutAssetSnapshotNestedInput
@@ -71437,7 +71515,6 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     featureSnapshots?: feature_snapshotsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUncheckedUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUncheckedUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     positions?: PositionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
@@ -71458,7 +71535,6 @@ export namespace Prisma {
     updatedAt: Date | string
     assetScores?: AssetScoreCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthCreateNestedManyWithoutAssetSnapshotInput
     positions?: PositionCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionCreateNestedManyWithoutAssetSnapshotInput
@@ -71479,7 +71555,6 @@ export namespace Prisma {
     updatedAt: Date | string
     assetScores?: AssetScoreUncheckedCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresUncheckedCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsUncheckedCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthUncheckedCreateNestedManyWithoutAssetSnapshotInput
     positions?: PositionUncheckedCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionUncheckedCreateNestedManyWithoutAssetSnapshotInput
@@ -71516,7 +71591,6 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     assetScores?: AssetScoreUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUpdateManyWithoutAssetSnapshotNestedInput
     positions?: PositionUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUpdateManyWithoutAssetSnapshotNestedInput
@@ -71537,7 +71611,6 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     assetScores?: AssetScoreUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUncheckedUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUncheckedUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     positions?: PositionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
@@ -71558,7 +71631,6 @@ export namespace Prisma {
     updatedAt: Date | string
     assetScores?: AssetScoreCreateNestedManyWithoutAssetSnapshotInput
     featureSnapshots?: feature_snapshotsCreateNestedManyWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthCreateNestedManyWithoutAssetSnapshotInput
     positions?: PositionCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionCreateNestedManyWithoutAssetSnapshotInput
@@ -71579,7 +71651,6 @@ export namespace Prisma {
     updatedAt: Date | string
     assetScores?: AssetScoreUncheckedCreateNestedManyWithoutAssetSnapshotInput
     featureSnapshots?: feature_snapshotsUncheckedCreateNestedManyWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsUncheckedCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthUncheckedCreateNestedManyWithoutAssetSnapshotInput
     positions?: PositionUncheckedCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionUncheckedCreateNestedManyWithoutAssetSnapshotInput
@@ -71616,7 +71687,6 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     assetScores?: AssetScoreUpdateManyWithoutAssetSnapshotNestedInput
     featureSnapshots?: feature_snapshotsUpdateManyWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUpdateManyWithoutAssetSnapshotNestedInput
     positions?: PositionUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUpdateManyWithoutAssetSnapshotNestedInput
@@ -71637,111 +71707,94 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     assetScores?: AssetScoreUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     featureSnapshots?: feature_snapshotsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUncheckedUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     positions?: PositionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     recommendations?: recommendationsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
   }
 
-  export type AssetSnapshotCreateWithoutAssetFundamentalsInput = {
-    assetId: string
-    price?: Decimal | DecimalJsLike | number | string | null
-    marketCap?: Decimal | DecimalJsLike | number | string | null
-    peRatio?: Decimal | DecimalJsLike | number | string | null
-    rsi?: Decimal | DecimalJsLike | number | string | null
-    momentumScore?: Decimal | DecimalJsLike | number | string | null
-    volatilityScore?: Decimal | DecimalJsLike | number | string | null
-    sentimentScore?: Decimal | DecimalJsLike | number | string | null
-    payload?: NullableJsonNullValueInput | InputJsonValue
+  export type AssetCreateWithoutFundamentalsInput = {
+    id: string
+    symbol: string
+    name: string
+    assetClass: string
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    classification?: NullableJsonNullValueInput | InputJsonValue
     createdAt: Date | string
     updatedAt: Date | string
-    assetScores?: AssetScoreCreateNestedManyWithoutAssetSnapshotInput
-    featureSnapshots?: feature_snapshotsCreateNestedManyWithoutAssetSnapshotInput
-    assetFeatures?: asset_featuresCreateNestedOneWithoutAssetSnapshotInput
-    assetHealth?: asset_healthCreateNestedManyWithoutAssetSnapshotInput
-    positions?: PositionCreateNestedManyWithoutAssetSnapshotInput
-    transactions?: TransactionCreateNestedManyWithoutAssetSnapshotInput
-    recommendations?: recommendationsCreateNestedManyWithoutAssetSnapshotInput
+    tier?: number | null
+    lastNewsFetchAt?: Date | string | null
+    isTracked?: boolean
+    priceHistory?: PriceHistoryCreateNestedManyWithoutAssetInput
+    asset_sentiment_snapshots?: asset_sentiment_snapshotsCreateNestedManyWithoutAssetInput
+    news_assets?: news_assetsCreateNestedManyWithoutAssetInput
   }
 
-  export type AssetSnapshotUncheckedCreateWithoutAssetFundamentalsInput = {
-    assetId: string
-    price?: Decimal | DecimalJsLike | number | string | null
-    marketCap?: Decimal | DecimalJsLike | number | string | null
-    peRatio?: Decimal | DecimalJsLike | number | string | null
-    rsi?: Decimal | DecimalJsLike | number | string | null
-    momentumScore?: Decimal | DecimalJsLike | number | string | null
-    volatilityScore?: Decimal | DecimalJsLike | number | string | null
-    sentimentScore?: Decimal | DecimalJsLike | number | string | null
-    payload?: NullableJsonNullValueInput | InputJsonValue
+  export type AssetUncheckedCreateWithoutFundamentalsInput = {
+    id: string
+    symbol: string
+    name: string
+    assetClass: string
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    classification?: NullableJsonNullValueInput | InputJsonValue
     createdAt: Date | string
     updatedAt: Date | string
-    assetScores?: AssetScoreUncheckedCreateNestedManyWithoutAssetSnapshotInput
-    featureSnapshots?: feature_snapshotsUncheckedCreateNestedManyWithoutAssetSnapshotInput
-    assetFeatures?: asset_featuresUncheckedCreateNestedOneWithoutAssetSnapshotInput
-    assetHealth?: asset_healthUncheckedCreateNestedManyWithoutAssetSnapshotInput
-    positions?: PositionUncheckedCreateNestedManyWithoutAssetSnapshotInput
-    transactions?: TransactionUncheckedCreateNestedManyWithoutAssetSnapshotInput
-    recommendations?: recommendationsUncheckedCreateNestedManyWithoutAssetSnapshotInput
+    tier?: number | null
+    lastNewsFetchAt?: Date | string | null
+    isTracked?: boolean
+    priceHistory?: PriceHistoryUncheckedCreateNestedManyWithoutAssetInput
+    asset_sentiment_snapshots?: asset_sentiment_snapshotsUncheckedCreateNestedManyWithoutAssetInput
+    news_assets?: news_assetsUncheckedCreateNestedManyWithoutAssetInput
   }
 
-  export type AssetSnapshotCreateOrConnectWithoutAssetFundamentalsInput = {
-    where: AssetSnapshotWhereUniqueInput
-    create: XOR<AssetSnapshotCreateWithoutAssetFundamentalsInput, AssetSnapshotUncheckedCreateWithoutAssetFundamentalsInput>
+  export type AssetCreateOrConnectWithoutFundamentalsInput = {
+    where: AssetWhereUniqueInput
+    create: XOR<AssetCreateWithoutFundamentalsInput, AssetUncheckedCreateWithoutFundamentalsInput>
   }
 
-  export type AssetSnapshotUpsertWithoutAssetFundamentalsInput = {
-    update: XOR<AssetSnapshotUpdateWithoutAssetFundamentalsInput, AssetSnapshotUncheckedUpdateWithoutAssetFundamentalsInput>
-    create: XOR<AssetSnapshotCreateWithoutAssetFundamentalsInput, AssetSnapshotUncheckedCreateWithoutAssetFundamentalsInput>
-    where?: AssetSnapshotWhereInput
+  export type AssetUpsertWithoutFundamentalsInput = {
+    update: XOR<AssetUpdateWithoutFundamentalsInput, AssetUncheckedUpdateWithoutFundamentalsInput>
+    create: XOR<AssetCreateWithoutFundamentalsInput, AssetUncheckedCreateWithoutFundamentalsInput>
+    where?: AssetWhereInput
   }
 
-  export type AssetSnapshotUpdateToOneWithWhereWithoutAssetFundamentalsInput = {
-    where?: AssetSnapshotWhereInput
-    data: XOR<AssetSnapshotUpdateWithoutAssetFundamentalsInput, AssetSnapshotUncheckedUpdateWithoutAssetFundamentalsInput>
+  export type AssetUpdateToOneWithWhereWithoutFundamentalsInput = {
+    where?: AssetWhereInput
+    data: XOR<AssetUpdateWithoutFundamentalsInput, AssetUncheckedUpdateWithoutFundamentalsInput>
   }
 
-  export type AssetSnapshotUpdateWithoutAssetFundamentalsInput = {
-    assetId?: StringFieldUpdateOperationsInput | string
-    price?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    marketCap?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    peRatio?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    rsi?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    momentumScore?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    volatilityScore?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    sentimentScore?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    payload?: NullableJsonNullValueInput | InputJsonValue
+  export type AssetUpdateWithoutFundamentalsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    symbol?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    assetClass?: StringFieldUpdateOperationsInput | string
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    classification?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
-    assetScores?: AssetScoreUpdateManyWithoutAssetSnapshotNestedInput
-    featureSnapshots?: feature_snapshotsUpdateManyWithoutAssetSnapshotNestedInput
-    assetFeatures?: asset_featuresUpdateOneWithoutAssetSnapshotNestedInput
-    assetHealth?: asset_healthUpdateManyWithoutAssetSnapshotNestedInput
-    positions?: PositionUpdateManyWithoutAssetSnapshotNestedInput
-    transactions?: TransactionUpdateManyWithoutAssetSnapshotNestedInput
-    recommendations?: recommendationsUpdateManyWithoutAssetSnapshotNestedInput
+    tier?: NullableIntFieldUpdateOperationsInput | number | null
+    lastNewsFetchAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    isTracked?: BoolFieldUpdateOperationsInput | boolean
+    priceHistory?: PriceHistoryUpdateManyWithoutAssetNestedInput
+    asset_sentiment_snapshots?: asset_sentiment_snapshotsUpdateManyWithoutAssetNestedInput
+    news_assets?: news_assetsUpdateManyWithoutAssetNestedInput
   }
 
-  export type AssetSnapshotUncheckedUpdateWithoutAssetFundamentalsInput = {
-    assetId?: StringFieldUpdateOperationsInput | string
-    price?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    marketCap?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    peRatio?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    rsi?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    momentumScore?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    volatilityScore?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    sentimentScore?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    payload?: NullableJsonNullValueInput | InputJsonValue
+  export type AssetUncheckedUpdateWithoutFundamentalsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    symbol?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    assetClass?: StringFieldUpdateOperationsInput | string
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    classification?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
-    assetScores?: AssetScoreUncheckedUpdateManyWithoutAssetSnapshotNestedInput
-    featureSnapshots?: feature_snapshotsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
-    assetFeatures?: asset_featuresUncheckedUpdateOneWithoutAssetSnapshotNestedInput
-    assetHealth?: asset_healthUncheckedUpdateManyWithoutAssetSnapshotNestedInput
-    positions?: PositionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
-    transactions?: TransactionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
-    recommendations?: recommendationsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
+    tier?: NullableIntFieldUpdateOperationsInput | number | null
+    lastNewsFetchAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    isTracked?: BoolFieldUpdateOperationsInput | boolean
+    priceHistory?: PriceHistoryUncheckedUpdateManyWithoutAssetNestedInput
+    asset_sentiment_snapshots?: asset_sentiment_snapshotsUncheckedUpdateManyWithoutAssetNestedInput
+    news_assets?: news_assetsUncheckedUpdateManyWithoutAssetNestedInput
   }
 
   export type AssetSnapshotCreateWithoutAssetHealthInput = {
@@ -71759,7 +71812,6 @@ export namespace Prisma {
     assetScores?: AssetScoreCreateNestedManyWithoutAssetSnapshotInput
     featureSnapshots?: feature_snapshotsCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsCreateNestedOneWithoutAssetSnapshotInput
     positions?: PositionCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionCreateNestedManyWithoutAssetSnapshotInput
     recommendations?: recommendationsCreateNestedManyWithoutAssetSnapshotInput
@@ -71780,7 +71832,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUncheckedCreateNestedManyWithoutAssetSnapshotInput
     featureSnapshots?: feature_snapshotsUncheckedCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresUncheckedCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsUncheckedCreateNestedOneWithoutAssetSnapshotInput
     positions?: PositionUncheckedCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionUncheckedCreateNestedManyWithoutAssetSnapshotInput
     recommendations?: recommendationsUncheckedCreateNestedManyWithoutAssetSnapshotInput
@@ -71817,7 +71868,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUpdateManyWithoutAssetSnapshotNestedInput
     featureSnapshots?: feature_snapshotsUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUpdateOneWithoutAssetSnapshotNestedInput
     positions?: PositionUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUpdateManyWithoutAssetSnapshotNestedInput
     recommendations?: recommendationsUpdateManyWithoutAssetSnapshotNestedInput
@@ -71838,7 +71888,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     featureSnapshots?: feature_snapshotsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUncheckedUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUncheckedUpdateOneWithoutAssetSnapshotNestedInput
     positions?: PositionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     recommendations?: recommendationsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
@@ -71921,65 +71970,6 @@ export namespace Prisma {
   export type asset_featuresCreateOrConnectWithoutAssetSnapshotInput = {
     where: asset_featuresWhereUniqueInput
     create: XOR<asset_featuresCreateWithoutAssetSnapshotInput, asset_featuresUncheckedCreateWithoutAssetSnapshotInput>
-  }
-
-  export type AssetFundamentalsCreateWithoutAssetSnapshotInput = {
-    trailingPe?: Decimal | DecimalJsLike | number | string | null
-    priceToBook?: Decimal | DecimalJsLike | number | string | null
-    roe?: Decimal | DecimalJsLike | number | string | null
-    debtToEquity?: Decimal | DecimalJsLike | number | string | null
-    profitMargin?: Decimal | DecimalJsLike | number | string | null
-    revenueGrowth?: Decimal | DecimalJsLike | number | string | null
-    dividendYield?: Decimal | DecimalJsLike | number | string | null
-    currentRatio?: Decimal | DecimalJsLike | number | string | null
-    quickRatio?: Decimal | DecimalJsLike | number | string | null
-    grossMargin?: Decimal | DecimalJsLike | number | string | null
-    operatingMargin?: Decimal | DecimalJsLike | number | string | null
-    eps?: Decimal | DecimalJsLike | number | string | null
-    beta?: Decimal | DecimalJsLike | number | string | null
-    high52w?: Decimal | DecimalJsLike | number | string | null
-    low52w?: Decimal | DecimalJsLike | number | string | null
-    marketCap?: Decimal | DecimalJsLike | number | string | null
-    circulatingSupply?: Decimal | DecimalJsLike | number | string | null
-    totalSupply?: Decimal | DecimalJsLike | number | string | null
-    maxSupply?: Decimal | DecimalJsLike | number | string | null
-    ath?: Decimal | DecimalJsLike | number | string | null
-    atl?: Decimal | DecimalJsLike | number | string | null
-    source?: string | null
-    createdAt: Date | string
-    updatedAt: Date | string
-  }
-
-  export type AssetFundamentalsUncheckedCreateWithoutAssetSnapshotInput = {
-    trailingPe?: Decimal | DecimalJsLike | number | string | null
-    priceToBook?: Decimal | DecimalJsLike | number | string | null
-    roe?: Decimal | DecimalJsLike | number | string | null
-    debtToEquity?: Decimal | DecimalJsLike | number | string | null
-    profitMargin?: Decimal | DecimalJsLike | number | string | null
-    revenueGrowth?: Decimal | DecimalJsLike | number | string | null
-    dividendYield?: Decimal | DecimalJsLike | number | string | null
-    currentRatio?: Decimal | DecimalJsLike | number | string | null
-    quickRatio?: Decimal | DecimalJsLike | number | string | null
-    grossMargin?: Decimal | DecimalJsLike | number | string | null
-    operatingMargin?: Decimal | DecimalJsLike | number | string | null
-    eps?: Decimal | DecimalJsLike | number | string | null
-    beta?: Decimal | DecimalJsLike | number | string | null
-    high52w?: Decimal | DecimalJsLike | number | string | null
-    low52w?: Decimal | DecimalJsLike | number | string | null
-    marketCap?: Decimal | DecimalJsLike | number | string | null
-    circulatingSupply?: Decimal | DecimalJsLike | number | string | null
-    totalSupply?: Decimal | DecimalJsLike | number | string | null
-    maxSupply?: Decimal | DecimalJsLike | number | string | null
-    ath?: Decimal | DecimalJsLike | number | string | null
-    atl?: Decimal | DecimalJsLike | number | string | null
-    source?: string | null
-    createdAt: Date | string
-    updatedAt: Date | string
-  }
-
-  export type AssetFundamentalsCreateOrConnectWithoutAssetSnapshotInput = {
-    where: AssetFundamentalsWhereUniqueInput
-    create: XOR<AssetFundamentalsCreateWithoutAssetSnapshotInput, AssetFundamentalsUncheckedCreateWithoutAssetSnapshotInput>
   }
 
   export type asset_healthCreateWithoutAssetSnapshotInput = {
@@ -72236,71 +72226,6 @@ export namespace Prisma {
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
-  export type AssetFundamentalsUpsertWithoutAssetSnapshotInput = {
-    update: XOR<AssetFundamentalsUpdateWithoutAssetSnapshotInput, AssetFundamentalsUncheckedUpdateWithoutAssetSnapshotInput>
-    create: XOR<AssetFundamentalsCreateWithoutAssetSnapshotInput, AssetFundamentalsUncheckedCreateWithoutAssetSnapshotInput>
-    where?: AssetFundamentalsWhereInput
-  }
-
-  export type AssetFundamentalsUpdateToOneWithWhereWithoutAssetSnapshotInput = {
-    where?: AssetFundamentalsWhereInput
-    data: XOR<AssetFundamentalsUpdateWithoutAssetSnapshotInput, AssetFundamentalsUncheckedUpdateWithoutAssetSnapshotInput>
-  }
-
-  export type AssetFundamentalsUpdateWithoutAssetSnapshotInput = {
-    trailingPe?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    priceToBook?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    roe?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    debtToEquity?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    profitMargin?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    revenueGrowth?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    dividendYield?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    currentRatio?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    quickRatio?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    grossMargin?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    operatingMargin?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    eps?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    beta?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    high52w?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    low52w?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    marketCap?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    circulatingSupply?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    totalSupply?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    maxSupply?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    ath?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    atl?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    source?: NullableStringFieldUpdateOperationsInput | string | null
-    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
-    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
-  }
-
-  export type AssetFundamentalsUncheckedUpdateWithoutAssetSnapshotInput = {
-    trailingPe?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    priceToBook?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    roe?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    debtToEquity?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    profitMargin?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    revenueGrowth?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    dividendYield?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    currentRatio?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    quickRatio?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    grossMargin?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    operatingMargin?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    eps?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    beta?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    high52w?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    low52w?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    marketCap?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    circulatingSupply?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    totalSupply?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    maxSupply?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    ath?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    atl?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
-    source?: NullableStringFieldUpdateOperationsInput | string | null
-    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
-    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
-  }
-
   export type asset_healthUpsertWithWhereUniqueWithoutAssetSnapshotInput = {
     where: asset_healthWhereUniqueInput
     update: XOR<asset_healthUpdateWithoutAssetSnapshotInput, asset_healthUncheckedUpdateWithoutAssetSnapshotInput>
@@ -72513,6 +72438,71 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type AssetFundamentalsCreateWithoutAssetInput = {
+    trailingPe?: Decimal | DecimalJsLike | number | string | null
+    priceToBook?: Decimal | DecimalJsLike | number | string | null
+    roe?: Decimal | DecimalJsLike | number | string | null
+    debtToEquity?: Decimal | DecimalJsLike | number | string | null
+    profitMargin?: Decimal | DecimalJsLike | number | string | null
+    revenueGrowth?: Decimal | DecimalJsLike | number | string | null
+    dividendYield?: Decimal | DecimalJsLike | number | string | null
+    currentRatio?: Decimal | DecimalJsLike | number | string | null
+    quickRatio?: Decimal | DecimalJsLike | number | string | null
+    grossMargin?: Decimal | DecimalJsLike | number | string | null
+    operatingMargin?: Decimal | DecimalJsLike | number | string | null
+    eps?: Decimal | DecimalJsLike | number | string | null
+    beta?: Decimal | DecimalJsLike | number | string | null
+    high52w?: Decimal | DecimalJsLike | number | string | null
+    low52w?: Decimal | DecimalJsLike | number | string | null
+    marketCap?: Decimal | DecimalJsLike | number | string | null
+    circulatingSupply?: Decimal | DecimalJsLike | number | string | null
+    totalSupply?: Decimal | DecimalJsLike | number | string | null
+    maxSupply?: Decimal | DecimalJsLike | number | string | null
+    ath?: Decimal | DecimalJsLike | number | string | null
+    atl?: Decimal | DecimalJsLike | number | string | null
+    source?: string | null
+    createdAt: Date | string
+    updatedAt: Date | string
+    fieldMetadata?: JsonNullValueInput | InputJsonValue
+    lastRefreshAt?: Date | string | null
+    lastRefreshError?: string | null
+  }
+
+  export type AssetFundamentalsUncheckedCreateWithoutAssetInput = {
+    trailingPe?: Decimal | DecimalJsLike | number | string | null
+    priceToBook?: Decimal | DecimalJsLike | number | string | null
+    roe?: Decimal | DecimalJsLike | number | string | null
+    debtToEquity?: Decimal | DecimalJsLike | number | string | null
+    profitMargin?: Decimal | DecimalJsLike | number | string | null
+    revenueGrowth?: Decimal | DecimalJsLike | number | string | null
+    dividendYield?: Decimal | DecimalJsLike | number | string | null
+    currentRatio?: Decimal | DecimalJsLike | number | string | null
+    quickRatio?: Decimal | DecimalJsLike | number | string | null
+    grossMargin?: Decimal | DecimalJsLike | number | string | null
+    operatingMargin?: Decimal | DecimalJsLike | number | string | null
+    eps?: Decimal | DecimalJsLike | number | string | null
+    beta?: Decimal | DecimalJsLike | number | string | null
+    high52w?: Decimal | DecimalJsLike | number | string | null
+    low52w?: Decimal | DecimalJsLike | number | string | null
+    marketCap?: Decimal | DecimalJsLike | number | string | null
+    circulatingSupply?: Decimal | DecimalJsLike | number | string | null
+    totalSupply?: Decimal | DecimalJsLike | number | string | null
+    maxSupply?: Decimal | DecimalJsLike | number | string | null
+    ath?: Decimal | DecimalJsLike | number | string | null
+    atl?: Decimal | DecimalJsLike | number | string | null
+    source?: string | null
+    createdAt: Date | string
+    updatedAt: Date | string
+    fieldMetadata?: JsonNullValueInput | InputJsonValue
+    lastRefreshAt?: Date | string | null
+    lastRefreshError?: string | null
+  }
+
+  export type AssetFundamentalsCreateOrConnectWithoutAssetInput = {
+    where: AssetFundamentalsWhereUniqueInput
+    create: XOR<AssetFundamentalsCreateWithoutAssetInput, AssetFundamentalsUncheckedCreateWithoutAssetInput>
+  }
+
   export type PriceHistoryUpsertWithWhereUniqueWithoutAssetInput = {
     where: PriceHistoryWhereUniqueInput
     update: XOR<PriceHistoryUpdateWithoutAssetInput, PriceHistoryUncheckedUpdateWithoutAssetInput>
@@ -72593,6 +72583,77 @@ export namespace Prisma {
     NOT?: news_assetsScalarWhereInput | news_assetsScalarWhereInput[]
     news_id?: IntFilter<"news_assets"> | number
     asset_id?: UuidFilter<"news_assets"> | string
+  }
+
+  export type AssetFundamentalsUpsertWithoutAssetInput = {
+    update: XOR<AssetFundamentalsUpdateWithoutAssetInput, AssetFundamentalsUncheckedUpdateWithoutAssetInput>
+    create: XOR<AssetFundamentalsCreateWithoutAssetInput, AssetFundamentalsUncheckedCreateWithoutAssetInput>
+    where?: AssetFundamentalsWhereInput
+  }
+
+  export type AssetFundamentalsUpdateToOneWithWhereWithoutAssetInput = {
+    where?: AssetFundamentalsWhereInput
+    data: XOR<AssetFundamentalsUpdateWithoutAssetInput, AssetFundamentalsUncheckedUpdateWithoutAssetInput>
+  }
+
+  export type AssetFundamentalsUpdateWithoutAssetInput = {
+    trailingPe?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    priceToBook?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    roe?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    debtToEquity?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    profitMargin?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    revenueGrowth?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    dividendYield?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    currentRatio?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    quickRatio?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    grossMargin?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    operatingMargin?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    eps?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    beta?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    high52w?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    low52w?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    marketCap?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    circulatingSupply?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    totalSupply?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    maxSupply?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    ath?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    atl?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    source?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    fieldMetadata?: JsonNullValueInput | InputJsonValue
+    lastRefreshAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastRefreshError?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type AssetFundamentalsUncheckedUpdateWithoutAssetInput = {
+    trailingPe?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    priceToBook?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    roe?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    debtToEquity?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    profitMargin?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    revenueGrowth?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    dividendYield?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    currentRatio?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    quickRatio?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    grossMargin?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    operatingMargin?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    eps?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    beta?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    high52w?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    low52w?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    marketCap?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    circulatingSupply?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    totalSupply?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    maxSupply?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    ath?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    atl?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    source?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    fieldMetadata?: JsonNullValueInput | InputJsonValue
+    lastRefreshAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastRefreshError?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type UserCreateWithoutMarket_themesInput = {
@@ -72697,6 +72758,7 @@ export namespace Prisma {
     isTracked?: boolean
     asset_sentiment_snapshots?: asset_sentiment_snapshotsCreateNestedManyWithoutAssetInput
     news_assets?: news_assetsCreateNestedManyWithoutAssetInput
+    fundamentals?: AssetFundamentalsCreateNestedOneWithoutAssetInput
   }
 
   export type AssetUncheckedCreateWithoutPriceHistoryInput = {
@@ -72713,6 +72775,7 @@ export namespace Prisma {
     isTracked?: boolean
     asset_sentiment_snapshots?: asset_sentiment_snapshotsUncheckedCreateNestedManyWithoutAssetInput
     news_assets?: news_assetsUncheckedCreateNestedManyWithoutAssetInput
+    fundamentals?: AssetFundamentalsUncheckedCreateNestedOneWithoutAssetInput
   }
 
   export type AssetCreateOrConnectWithoutPriceHistoryInput = {
@@ -72745,6 +72808,7 @@ export namespace Prisma {
     isTracked?: BoolFieldUpdateOperationsInput | boolean
     asset_sentiment_snapshots?: asset_sentiment_snapshotsUpdateManyWithoutAssetNestedInput
     news_assets?: news_assetsUpdateManyWithoutAssetNestedInput
+    fundamentals?: AssetFundamentalsUpdateOneWithoutAssetNestedInput
   }
 
   export type AssetUncheckedUpdateWithoutPriceHistoryInput = {
@@ -72761,6 +72825,7 @@ export namespace Prisma {
     isTracked?: BoolFieldUpdateOperationsInput | boolean
     asset_sentiment_snapshots?: asset_sentiment_snapshotsUncheckedUpdateManyWithoutAssetNestedInput
     news_assets?: news_assetsUncheckedUpdateManyWithoutAssetNestedInput
+    fundamentals?: AssetFundamentalsUncheckedUpdateOneWithoutAssetNestedInput
   }
 
   export type AssetCreateWithoutAsset_sentiment_snapshotsInput = {
@@ -72777,6 +72842,7 @@ export namespace Prisma {
     isTracked?: boolean
     priceHistory?: PriceHistoryCreateNestedManyWithoutAssetInput
     news_assets?: news_assetsCreateNestedManyWithoutAssetInput
+    fundamentals?: AssetFundamentalsCreateNestedOneWithoutAssetInput
   }
 
   export type AssetUncheckedCreateWithoutAsset_sentiment_snapshotsInput = {
@@ -72793,6 +72859,7 @@ export namespace Prisma {
     isTracked?: boolean
     priceHistory?: PriceHistoryUncheckedCreateNestedManyWithoutAssetInput
     news_assets?: news_assetsUncheckedCreateNestedManyWithoutAssetInput
+    fundamentals?: AssetFundamentalsUncheckedCreateNestedOneWithoutAssetInput
   }
 
   export type AssetCreateOrConnectWithoutAsset_sentiment_snapshotsInput = {
@@ -72825,6 +72892,7 @@ export namespace Prisma {
     isTracked?: BoolFieldUpdateOperationsInput | boolean
     priceHistory?: PriceHistoryUpdateManyWithoutAssetNestedInput
     news_assets?: news_assetsUpdateManyWithoutAssetNestedInput
+    fundamentals?: AssetFundamentalsUpdateOneWithoutAssetNestedInput
   }
 
   export type AssetUncheckedUpdateWithoutAsset_sentiment_snapshotsInput = {
@@ -72841,6 +72909,7 @@ export namespace Prisma {
     isTracked?: BoolFieldUpdateOperationsInput | boolean
     priceHistory?: PriceHistoryUncheckedUpdateManyWithoutAssetNestedInput
     news_assets?: news_assetsUncheckedUpdateManyWithoutAssetNestedInput
+    fundamentals?: AssetFundamentalsUncheckedUpdateOneWithoutAssetNestedInput
   }
 
   export type news_assetsCreateWithoutNewsInput = {
@@ -72891,6 +72960,7 @@ export namespace Prisma {
     isTracked?: boolean
     priceHistory?: PriceHistoryCreateNestedManyWithoutAssetInput
     asset_sentiment_snapshots?: asset_sentiment_snapshotsCreateNestedManyWithoutAssetInput
+    fundamentals?: AssetFundamentalsCreateNestedOneWithoutAssetInput
   }
 
   export type AssetUncheckedCreateWithoutNews_assetsInput = {
@@ -72907,6 +72977,7 @@ export namespace Prisma {
     isTracked?: boolean
     priceHistory?: PriceHistoryUncheckedCreateNestedManyWithoutAssetInput
     asset_sentiment_snapshots?: asset_sentiment_snapshotsUncheckedCreateNestedManyWithoutAssetInput
+    fundamentals?: AssetFundamentalsUncheckedCreateNestedOneWithoutAssetInput
   }
 
   export type AssetCreateOrConnectWithoutNews_assetsInput = {
@@ -72971,6 +73042,7 @@ export namespace Prisma {
     isTracked?: BoolFieldUpdateOperationsInput | boolean
     priceHistory?: PriceHistoryUpdateManyWithoutAssetNestedInput
     asset_sentiment_snapshots?: asset_sentiment_snapshotsUpdateManyWithoutAssetNestedInput
+    fundamentals?: AssetFundamentalsUpdateOneWithoutAssetNestedInput
   }
 
   export type AssetUncheckedUpdateWithoutNews_assetsInput = {
@@ -72987,6 +73059,7 @@ export namespace Prisma {
     isTracked?: BoolFieldUpdateOperationsInput | boolean
     priceHistory?: PriceHistoryUncheckedUpdateManyWithoutAssetNestedInput
     asset_sentiment_snapshots?: asset_sentiment_snapshotsUncheckedUpdateManyWithoutAssetNestedInput
+    fundamentals?: AssetFundamentalsUncheckedUpdateOneWithoutAssetNestedInput
   }
 
   export type newsUpsertWithoutNews_assetsInput = {
@@ -73782,7 +73855,6 @@ export namespace Prisma {
     assetScores?: AssetScoreCreateNestedManyWithoutAssetSnapshotInput
     featureSnapshots?: feature_snapshotsCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionCreateNestedManyWithoutAssetSnapshotInput
     recommendations?: recommendationsCreateNestedManyWithoutAssetSnapshotInput
@@ -73803,7 +73875,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUncheckedCreateNestedManyWithoutAssetSnapshotInput
     featureSnapshots?: feature_snapshotsUncheckedCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresUncheckedCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsUncheckedCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthUncheckedCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionUncheckedCreateNestedManyWithoutAssetSnapshotInput
     recommendations?: recommendationsUncheckedCreateNestedManyWithoutAssetSnapshotInput
@@ -73873,7 +73944,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUpdateManyWithoutAssetSnapshotNestedInput
     featureSnapshots?: feature_snapshotsUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUpdateManyWithoutAssetSnapshotNestedInput
     recommendations?: recommendationsUpdateManyWithoutAssetSnapshotNestedInput
@@ -73894,7 +73964,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     featureSnapshots?: feature_snapshotsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUncheckedUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUncheckedUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     recommendations?: recommendationsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
@@ -74170,7 +74239,6 @@ export namespace Prisma {
     assetScores?: AssetScoreCreateNestedManyWithoutAssetSnapshotInput
     featureSnapshots?: feature_snapshotsCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthCreateNestedManyWithoutAssetSnapshotInput
     positions?: PositionCreateNestedManyWithoutAssetSnapshotInput
     recommendations?: recommendationsCreateNestedManyWithoutAssetSnapshotInput
@@ -74191,7 +74259,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUncheckedCreateNestedManyWithoutAssetSnapshotInput
     featureSnapshots?: feature_snapshotsUncheckedCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresUncheckedCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsUncheckedCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthUncheckedCreateNestedManyWithoutAssetSnapshotInput
     positions?: PositionUncheckedCreateNestedManyWithoutAssetSnapshotInput
     recommendations?: recommendationsUncheckedCreateNestedManyWithoutAssetSnapshotInput
@@ -74355,7 +74422,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUpdateManyWithoutAssetSnapshotNestedInput
     featureSnapshots?: feature_snapshotsUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUpdateManyWithoutAssetSnapshotNestedInput
     positions?: PositionUpdateManyWithoutAssetSnapshotNestedInput
     recommendations?: recommendationsUpdateManyWithoutAssetSnapshotNestedInput
@@ -74376,7 +74442,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     featureSnapshots?: feature_snapshotsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUncheckedUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUncheckedUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     positions?: PositionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     recommendations?: recommendationsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
@@ -74877,7 +74942,6 @@ export namespace Prisma {
     assetScores?: AssetScoreCreateNestedManyWithoutAssetSnapshotInput
     featureSnapshots?: feature_snapshotsCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthCreateNestedManyWithoutAssetSnapshotInput
     positions?: PositionCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionCreateNestedManyWithoutAssetSnapshotInput
@@ -74898,7 +74962,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUncheckedCreateNestedManyWithoutAssetSnapshotInput
     featureSnapshots?: feature_snapshotsUncheckedCreateNestedManyWithoutAssetSnapshotInput
     assetFeatures?: asset_featuresUncheckedCreateNestedOneWithoutAssetSnapshotInput
-    assetFundamentals?: AssetFundamentalsUncheckedCreateNestedOneWithoutAssetSnapshotInput
     assetHealth?: asset_healthUncheckedCreateNestedManyWithoutAssetSnapshotInput
     positions?: PositionUncheckedCreateNestedManyWithoutAssetSnapshotInput
     transactions?: TransactionUncheckedCreateNestedManyWithoutAssetSnapshotInput
@@ -75003,7 +75066,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUpdateManyWithoutAssetSnapshotNestedInput
     featureSnapshots?: feature_snapshotsUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUpdateManyWithoutAssetSnapshotNestedInput
     positions?: PositionUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUpdateManyWithoutAssetSnapshotNestedInput
@@ -75024,7 +75086,6 @@ export namespace Prisma {
     assetScores?: AssetScoreUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     featureSnapshots?: feature_snapshotsUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     assetFeatures?: asset_featuresUncheckedUpdateOneWithoutAssetSnapshotNestedInput
-    assetFundamentals?: AssetFundamentalsUncheckedUpdateOneWithoutAssetSnapshotNestedInput
     assetHealth?: asset_healthUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     positions?: PositionUncheckedUpdateManyWithoutAssetSnapshotNestedInput
     transactions?: TransactionUncheckedUpdateManyWithoutAssetSnapshotNestedInput

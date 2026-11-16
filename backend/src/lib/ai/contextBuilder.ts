@@ -1,6 +1,6 @@
 import { prisma } from "../../prisma";
 import { Prisma, type AssetFundamentals } from "../../generated/prisma";
-import { resolvePositionPrice } from "../prices";
+import { buildPortfolioEvidence, buildAssetEvidence } from "./assetEvidence";
 import {
   getInvestorHealthScore,
   getPortfolioDiversificationScore,
@@ -145,114 +145,7 @@ export async function buildIntelligenceContext(portfolioIdArg?: string | null, u
 
 /** Port of build_global_context. */
 export async function buildGlobalContext(): Promise<string> {
-  const portfolios = await prisma.portfolio.findMany();
-  const portIds = portfolios.map((p) => p.id);
-
-  const positions = portIds.length > 0 ? await prisma.position.findMany({ where: { portfolioId: { in: portIds } } }) : [];
-
-  const lines: string[] = [
-    "=== PORTFOLIO GLOBAL CONTEXT ===",
-    `Total Portfolios: ${portfolios.length}`,
-    `Total Positions: ${positions.length}`,
-    "",
-    "--- Holdings & Signals ---",
-  ];
-
-  const symbols: string[] = [];
-  for (const pos of positions) {
-    const symbol = pos.symbol;
-    symbols.push(symbol);
-
-    const assetId = pos.assetId;
-
-    const avgCost = pos.avgBuyPrice !== null ? Number(pos.avgBuyPrice) : 0.0;
-    const qty = pos.quantity !== null ? Number(pos.quantity) : 0.0;
-
-    // Reuse the same price-resolution logic the /positions API uses
-    // (resolvePositionPrice) instead of a bare LatestQuote lookup —
-    // manual/cost-basis assets (real estate, ESOP, etc.) never have a
-    // LatestQuote row, and treating that as "price 0" told the AI every
-    // manual asset was down 100%, fabricating liquidation advice.
-    // price_source == "unavailable" (e.g. an unpriced NAV) also has no
-    // real price, so it falls back to cost too rather than reporting a
-    // fake loss.
-    const positionPrice = await resolvePositionPrice(pos);
-    const livePrice = positionPrice.price !== null ? positionPrice.price : avgCost;
-    const pnlPct = avgCost > 0.0 ? ((livePrice - avgCost) / avgCost) * 100.0 : 0.0;
-
-    let rsi = "N/A";
-    let macd = "N/A";
-    let valScore = "N/A";
-    let qualScore = "N/A";
-    let fundamentalsLine = "";
-    if (assetId) {
-      const snap = await prisma.assetSnapshot.findUnique({ where: { assetId } });
-      if (snap) {
-        rsi = snap.rsi !== null ? Number(snap.rsi).toFixed(2) : "N/A";
-        const payload = snap.payload as Record<string, unknown> | null;
-        const macdVal = payload && typeof payload === "object" ? payload.macd : undefined;
-        macd = typeof macdVal === "number" ? macdVal.toFixed(2) : "N/A";
-      }
-
-      const score = await prisma.assetScore.findFirst({ where: { assetId }, orderBy: { generatedAt: "desc" } });
-      if (score) {
-        valScore = score.valuationScore !== null ? Number(score.valuationScore).toFixed(2) : "N/A";
-        qualScore = score.qualityScore !== null ? Number(score.qualityScore).toFixed(2) : "N/A";
-      }
-
-      const fund = await prisma.assetFundamentals.findUnique({ where: { assetId } });
-      fundamentalsLine = formatFundamentalsLine(fund);
-    }
-
-    lines.push(
-      `Asset: ${symbol} | Qty Owned: ${qty} | Avg Cost: ${avgCost.toFixed(2)} | Current Price: ${livePrice.toFixed(2)} (${positionPrice.price_source}) | PnL: ${pnlPct.toFixed(2)}% | ` +
-        `RSI: ${rsi} | MACD: ${macd} | Valuation Score: ${valScore} | Quality Score: ${qualScore}` +
-        (fundamentalsLine ? ` | ${fundamentalsLine}` : ""),
-    );
-  }
-
-  lines.push("");
-  lines.push("--- Recent Transactions ---");
-  if (portIds.length > 0) {
-    const txns = await prisma.transaction.findMany({
-      where: { portfolioId: { in: portIds } },
-      orderBy: { transactionDate: "desc" },
-      take: 10,
-    });
-    for (const t of txns) {
-      lines.push(`${t.transactionDate.toISOString().slice(0, 10)} - ${t.symbol}: ${t.transactionType} ${t.quantity} @ ${Number(t.price).toFixed(2)} (Notes: ${t.notes ?? ""})`);
-    }
-  } else {
-    lines.push("No recent transactions.");
-  }
-
-  lines.push("");
-  lines.push("--- Active Recommendations ---");
-  const recs = await prisma.recommendations.findMany({ where: { status: "active" } });
-  for (const r of recs) {
-    const q = await prisma.latestQuote.findFirst({ where: { assetId: r.asset_id } });
-    lines.push(`Recommendation: ${q?.symbol ?? "Unknown"} -> state: ${r.recommendation_state} (Confidence: ${Number(r.confidence_score).toFixed(2)})`);
-  }
-
-  lines.push("");
-  lines.push("--- Recent News ---");
-  if (symbols.length > 0) {
-    const newsQ = await prisma.news.findMany({
-      where: { OR: symbols.map((s) => ({ symbols: { contains: s } })) },
-      orderBy: { published_at: "desc" },
-      take: 5,
-    });
-    for (const n of newsQ) {
-      lines.push(`Title: ${n.title} | Source: ${n.source} | Sentiment: ${n.sentiment_score !== null ? n.sentiment_score : "N/A"}`);
-    }
-  } else {
-    lines.push("No news items found.");
-  }
-
-  let globalContextStr = lines.join("\n");
-  const intelContext = await buildIntelligenceContext();
-  if (intelContext) globalContextStr += "\n\n" + intelContext;
-  return globalContextStr;
+  return JSON.stringify(await buildPortfolioEvidence());
 }
 
 /** Port of build_qa_context. */
@@ -268,31 +161,8 @@ export async function buildQaContext(contextType: string, contextId: string): Pr
     }
     if (!quote) throw new NotFoundError("Quote not found");
 
-    const feat = quote.assetId ? await prisma.asset_features.findUnique({ where: { asset_id: quote.assetId } }) : null;
-    const snap = quote.assetId ? await prisma.assetSnapshot.findUnique({ where: { assetId: quote.assetId } }) : null;
-    const fund = quote.assetId ? await prisma.assetFundamentals.findUnique({ where: { assetId: quote.assetId } }) : null;
-
-    lines.push("=== SIGNAL CONTEXT ===");
-    lines.push(`Symbol: ${quote.symbol}`);
-    lines.push(`Price: ${quote.price}`);
-
-    let rsi = "N/A";
-    let macd = "N/A";
-    let volatility = "N/A";
-    if (snap) {
-      rsi = snap.rsi !== null ? Number(snap.rsi).toFixed(2) : "N/A";
-      const payload = snap.payload as Record<string, unknown> | null;
-      const macdVal = payload && typeof payload === "object" ? payload.macd : undefined;
-      macd = typeof macdVal === "number" ? macdVal.toFixed(2) : "N/A";
-    }
-    if (feat) {
-      volatility = feat.volatility_score !== null ? Number(feat.volatility_score).toFixed(2) : "N/A";
-    }
-    lines.push(`RSI: ${rsi} | MACD: ${macd} | Volatility: ${volatility}`);
-    const fundamentalsLine = formatFundamentalsLine(fund);
-    if (fundamentalsLine) lines.push(`Fundamentals: ${fundamentalsLine}`);
-
-    includeIntelContext = true;
+    lines.push("=== ASSET EVIDENCE ===");
+    lines.push(JSON.stringify(await buildAssetEvidence(quote.symbol)));
   } else if (contextType === "recommendation") {
     const rec = await prisma.recommendations.findUnique({ where: { id: contextId } });
     if (!rec) throw new NotFoundError("Recommendation not found");
@@ -304,17 +174,17 @@ export async function buildQaContext(contextType: string, contextId: string): Pr
     lines.push(`Symbol: ${quote?.symbol ?? "Unknown"}`);
     lines.push(`State: ${rec.recommendation_state}`);
     lines.push(`Confidence: ${Number(rec.confidence_score).toFixed(2)}`);
+    if (quote) lines.push(JSON.stringify(await buildAssetEvidence(quote.symbol)));
     if (expl) {
       lines.push(`Reasoning: ${expl.reasoning}`);
       lines.push(`Matched Rules: ${JSON.stringify(expl.rules_matched)}`);
     }
-    includeIntelContext = true;
   } else if (contextType === "portfolio") {
     const portfolio = await prisma.portfolio.findUnique({ where: { id: contextId } });
     if (!portfolio) throw new NotFoundError("Portfolio not found");
 
     lines.push("=== PORTFOLIO CONTEXT ===");
-    lines.push(`Portfolio Name: ${portfolio.name}`);
+    lines.push(JSON.stringify(await buildPortfolioEvidence(contextId)));
     portfolioId = portfolio.id;
     includeIntelContext = true;
   }

@@ -12,7 +12,8 @@
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
-    "test:report": "playwright show-report"
+    "test:report": "playwright show-report",
+    "test:asset-ai": "playwright test -c playwright.asset-ai.config.js"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.100.10",

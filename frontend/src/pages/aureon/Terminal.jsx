@@ -1,3 +1,4 @@
+import {useAssetAnalysis} from '@/hooks/useAssetAnalysis';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { apiService } from '@/api/apiService';
@@ -435,7 +436,7 @@ function CenterPanel({ sym, picked, signal, signalState, onGenerateSignal }) {
    RIGHT PANEL
    ═══════════════════════════════════════════════════════════════════════════ */
 
-function AIAnalysisPanel({ sym, aiData, aiStatus, onRun, onRetry }) {
+function AIAnalysisPanel({ sym, aiData, aiStatus, aiError, onRun, onRetry }) {
     const action = aiData?.generatedAt
         ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-mono)', fontSize: 9.5, color: 'var(--ink-40)' }}>
             <Clock sz={9} />{new Date(aiData.generatedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
@@ -464,11 +465,11 @@ function AIAnalysisPanel({ sym, aiData, aiStatus, onRun, onRetry }) {
                 )}
                 {aiStatus === 'error' && (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', background: 'rgba(209,107,107,0.04)', border: '1px solid rgba(209,107,107,0.12)', borderRadius: 7, gap: 8 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--crimson-500)', fontSize: 11.5 }}><Alert sz={11} /> Analysis failed</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--crimson-500)', fontSize: 11.5 }}><Alert sz={11} /> {aiError?.message || 'Analysis failed'}</div>
                         <button onClick={onRetry} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 22, padding: '0 8px', borderRadius: 4, cursor: 'pointer', background: 'transparent', border: '1px solid rgba(209,107,107,0.25)', color: 'var(--crimson-500)', fontSize: 10.5, fontFamily: 'var(--font-ui)' }}><Refresh sz={10} /> Retry</button>
                     </div>
                 )}
-                {aiStatus === 'ok' && aiData && rec && (
+                {aiStatus === 'ok' && aiData && (
                     <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
                             <div>
@@ -493,12 +494,13 @@ function AIAnalysisPanel({ sym, aiData, aiStatus, onRun, onRetry }) {
                             </div>
                         </div>
 
-                        {(aiData.summary || aiData.explanation) && (
+                        {(aiData.take || aiData.summary || aiData.explanation) && (
                             <div style={{ fontSize: 12.5, color: 'var(--ink-20)', lineHeight: 1.6, marginBottom: 13, padding: '10px 12px', background: 'rgba(255,255,255,0.02)', borderRadius: 8, borderLeft: '2px solid rgba(201,168,106,0.28)' }}>
-                                {aiData.summary || aiData.explanation}
+                                {aiData.take || aiData.summary || aiData.explanation}
                             </div>
                         )}
 
+                        {!!aiData.missing_data?.length && <details style={{padding: 10, fontSize: 12}}><summary>Data gaps ({aiData.missing_data.length})</summary>{aiData.missing_data.map(item => <div key={item}>{item}</div>)}</details>}
                         {/* Bull / Bear cases */}
                         {(aiData.bull_case || aiData.bear_case) && (
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
@@ -764,11 +766,11 @@ function Divider() {
     return <div style={{ height: 1, background: 'rgba(255,255,255,0.05)', margin: '2px 0 14px' }} />;
 }
 
-function RightPanel({ sym, quote, aiData, aiStatus, onRunAI, aiHistory, recs, news, newsStatus, newsRetry, themes, themesStatus, themesRetry }) {
+function RightPanel({ sym, quote, aiData, aiStatus, aiError, onRunAI, aiHistory, recs, news, newsStatus, newsRetry, themes, themesStatus, themesRetry }) {
     return (
         <div style={{ position: 'sticky', top: 14, maxHeight: 'calc(100vh - 110px)', overflowY: 'auto', scrollbarWidth: 'none' }}>
             <div style={{ paddingLeft: 2, paddingRight: 2 }}>
-                <AIAnalysisPanel sym={sym} aiData={aiData} aiStatus={aiStatus} onRun={onRunAI} onRetry={onRunAI} />
+                <AIAnalysisPanel sym={sym} aiData={aiData} aiStatus={aiStatus} aiError={aiError} onRun={onRunAI} onRetry={onRunAI} />
                 <Divider />
                 <RecommendationPanel sym={sym} recs={recs} />
                 <Divider />
@@ -800,10 +802,11 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
     const [sigAttempt,   setSigAttempt]   = useState(0);
     const [sigGenState,  setSigGenState]  = useState('idle'); // idle|loading|ok|error
 
-    const [aiData,    setAiData]    = useState(null);
-    const [aiStatus,  setAiStatus]  = useState('loading');
-    const [aiHistory, setAiHistory] = useState([]);
-    const [aiLoading, setAiLoading] = useState(false);
+    const analysis = useAssetAnalysis(sym);
+    const aiData = analysis.data ? {...analysis.data, generatedAt: analysis.data.generated_at} : null;
+    const aiStatus = analysis.error ? 'error' : analysis.loading ? 'loading' : 'ok';
+    const aiHistory = analysis.history.map(entry => ({id: entry.generation_id, rec: entry.recommended_action || 'Insufficient data', conf: entry.confidence == null ? null : Math.round(entry.confidence * 100), ts: new Date(entry.generated_at).toLocaleString()}));
+    const aiLoading = analysis.pending;
 
     const [news,       setNews]       = useState(null);
     const [newsStatus, setNewsStatus] = useState('loading');
@@ -831,21 +834,6 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
         return () => { cancelled = true; };
     }, [sym, sigAttempt]);
 
-    // ── AI Take ────────────────────────────────────────────────────
-    useEffect(() => {
-        let cancelled = false;
-        apiService.getAITake(sym)
-            .then(res => {
-                if (!cancelled) {
-                    const d = res?.data ?? res ?? null;
-                    if (d) { setAiData({ ...d, generatedAt: d.created_at || d.generatedAt || new Date().toISOString() }); }
-                    setAiStatus('ok');
-                }
-            })
-            .catch(() => { if (!cancelled) setAiStatus('error'); });
-        return () => { cancelled = true; };
-    }, [sym]);
-
     // ── News ───────────────────────────────────────────────────────
     useEffect(() => {
         let cancelled = false;
@@ -865,29 +853,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
     }, [sym, themesAttempt]);
 
     // ── Actions ────────────────────────────────────────────────────
-    const aiRunIdRef = useRef(0);
-    const handleRunAI = useCallback(() => {
-        setAiLoading(true);
-        const runId = ++aiRunIdRef.current;
-        apiService.runSingleAI(sym)
-            .then(res => {
-                const d = res?.data ?? res ?? null;
-                if (d) {
-                    const conf = d.confidence != null ? (d.confidence > 1 ? Math.round(d.confidence) : Math.round(d.confidence * 100)) : 0;
-                    const entry = { id: runId, rec: d.recommended_action || 'HOLD', conf, ts: new Date(d.created_at || Date.now()).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) };
-                    setAiHistory(h => [...h, entry]);
-                    setAiData({ ...d, generatedAt: d.created_at || new Date().toISOString() });
-                    setAiStatus('ok');
-                } else {
-                    return new Promise(r => setTimeout(r, 1500)).then(() => apiService.getAITake(sym)).then(r2 => {
-                        const d2 = r2?.data ?? r2 ?? null;
-                        if (d2) { setAiData({ ...d2, generatedAt: d2.created_at || new Date().toISOString() }); setAiStatus('ok'); }
-                    });
-                }
-            })
-            .catch(() => setAiStatus('error'))
-            .finally(() => setAiLoading(false));
-    }, [sym]);
+    const handleRunAI = analysis.run;
 
     const handleGenerateSignal = useCallback(() => {
         setSigGenState(cur => {
@@ -995,6 +961,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
                     quote={quote}
                     aiData={aiData}
                     aiStatus={aiLoading ? 'loading' : aiStatus}
+                    aiError={analysis.error}
                     onRunAI={handleRunAI}
                     aiHistory={aiHistory}
                     recs={recsActive}

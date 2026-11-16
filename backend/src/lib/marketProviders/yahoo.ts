@@ -65,12 +65,13 @@ export async function getQuote(symbol: string): Promise<NormalizedQuote> {
 export async function getFundamentals(symbol: string): Promise<Record<string, unknown>> {
   try {
     const r = await yf.quoteSummary(symbol, {
-      modules: ["summaryDetail", "defaultKeyStatistics", "financialData", "summaryProfile"],
+      modules: ["summaryDetail", "defaultKeyStatistics", "financialData", "summaryProfile", "price"],
     });
     // r.summaryDetail.marketCap is confirmed live to already be in true
     // currency units (GBP) even for GBp/pence-quoted symbols — unlike the
     // live quote price, which genuinely is in pence. Do not normalizePence() here.
     return {
+      name: r.price?.longName ?? r.price?.shortName ?? null,
       trailing_pe: r.summaryDetail?.trailingPE ?? null,
       forward_pe: r.summaryDetail?.forwardPE ?? null,
       price_to_book: r.defaultKeyStatistics?.priceToBook ?? null,
@@ -95,6 +96,13 @@ export async function getFundamentals(symbol: string): Promise<Record<string, un
       // applies the identical /100 read-time normalization Python does.
       dividend_yield: r.summaryDetail?.dividendYield != null ? r.summaryDetail.dividendYield * 100 : null,
       beta: r.defaultKeyStatistics?.beta ?? null,
+      eps: r.defaultKeyStatistics?.trailingEps ?? null,
+      high_52w: r.summaryDetail?.fiftyTwoWeekHigh == null ? null : normalizePence(r.summaryDetail.fiftyTwoWeekHigh, r.price?.currency)[0],
+      low_52w: r.summaryDetail?.fiftyTwoWeekLow == null ? null : normalizePence(r.summaryDetail.fiftyTwoWeekLow, r.price?.currency)[0],
+      current_ratio: r.financialData?.currentRatio ?? null,
+      quick_ratio: r.financialData?.quickRatio ?? null,
+      gross_margin: r.financialData?.grossMargins ?? null,
+      operating_margin: r.financialData?.operatingMargins ?? null,
       // No enterpriseValue fallback — Python is info.get("marketCap") or
       // nothing; enterprise value adds debt/subtracts cash, a materially
       // different number under the same field name.
@@ -189,16 +197,16 @@ export interface AnalystSignals {
  * symbols rather than throwing, confirmed live for BTC-USD. */
 export async function getAnalystSignals(symbol: string): Promise<AnalystSignals> {
     try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- quoteSummary's module-keyed overload resolves to `unknown` without an explicit generic; every field below is already null-coalesced.
-        let r: any = {};
+        const loadSummary = () => yf.quoteSummary(symbol, {modules: ["recommendationTrend", "upgradeDowngradeHistory", "earningsTrend", "financialData"]});
+        let r: Awaited<ReturnType<typeof loadSummary>> = {};
         try {
-            r = await yf.quoteSummary(symbol, {modules: ["recommendationTrend", "upgradeDowngradeHistory", "earningsTrend", "financialData"]});
+            r = await loadSummary();
         } catch (e) {
             if (!(e as Error).message?.startsWith("No fundamentals data found")) throw e;
         }
         const ins = await yf.insights(symbol);
 
-        const recommendationTrend = (r.recommendationTrend?.trend ?? []).map((t: any) => ({
+        const recommendationTrend = (r.recommendationTrend?.trend ?? []).map((t) => ({
             period: t.period,
             strong_buy: t.strongBuy ?? null,
             buy: t.buy ?? null,
@@ -209,7 +217,7 @@ export async function getAnalystSignals(symbol: string): Promise<AnalystSignals>
 
         const upgradeDowngradeHistory = (r.upgradeDowngradeHistory?.history ?? [])
             .slice(0, MAX_UPGRADE_DOWNGRADE_ROWS)
-            .map((h: any) => ({
+            .map((h) => ({
                 date: toPythonIsoString(h.epochGradeDate),
                 firm: h.firm ?? null,
                 to_grade: h.toGrade ?? null,
@@ -220,7 +228,7 @@ export async function getAnalystSignals(symbol: string): Promise<AnalystSignals>
                 prior_price_target: h.priorPriceTarget ?? null,
             }));
 
-        const earningsTrend = (r.earningsTrend?.trend ?? []).map((t: any) => ({
+        const earningsTrend = (r.earningsTrend?.trend ?? []).map((t) => ({
             period: t.period,
             end_date: t.endDate ? toPythonIsoString(t.endDate) : null,
             growth: t.growth ?? null,

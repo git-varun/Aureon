@@ -96,3 +96,7 @@ bun run build    # tsc compile to dist/
 2. Business logic in `src/lib/<domain>/<name>.ts` — query through the shared `prisma` client directly.
 3. Router in `src/routes/<domain>/<name>.ts`, mounted in `src/index.ts`.
 4. Apply the migration (`prisma migrate dev` locally, `prisma migrate deploy` in CI/prod).
+
+## Personal Claude provider
+
+See [AI_SETUP.md](AI_SETUP.md) for the native Claude worker, Docker connectivity, asset-data coverage, and regression checks. Run `bun run worker:ai` on the authenticated host for asset analyses and all Claude completions.

@@ -1,6 +1,8 @@
 /* Aureon v4 — Currency layer + Jobs layer context. */
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+import {usePortfolio} from './PortfolioContext';
+import {assetAnalysisKey, analysisInProgress} from '../hooks/useAssetAnalysis';
 import { apiService } from '../api/apiService';
 import { SUPPORTED_CURRENCIES, FX_PER_INR } from '../pages/aureon/marketData';
 
@@ -42,45 +44,6 @@ export const V4_JOB_DEFS = {
     ],
 };
 
-/* ---------- AI response parser ---------- */
-const _TONE_MAP = {
-    Bullish: { tone: 'Constructive', color: 'var(--sage-500)',    bg: 'rgba(111,174,136,0.10)',  border: 'rgba(111,174,136,0.28)' },
-    Neutral: { tone: 'Neutral',      color: 'var(--aurum-100)',   bg: 'rgba(201,168,106,0.10)',  border: 'rgba(201,168,106,0.28)' },
-    Bearish: { tone: 'Cautious',     color: 'var(--crimson-500)', bg: 'rgba(201,82,82,0.10)',    border: 'rgba(201,82,82,0.28)'  },
-};
-
-const _parseAIResponse = (runId, ts, resp) => {
-    if (resp?.status === 'cached' && resp?.data) {
-        const d = resp.data;
-        const t = _TONE_MAP[d.short_term_trend] || _TONE_MAP.Neutral;
-        return {
-            id: runId, ts,
-            ...t,
-            text: d.deep_reasoning || d.key_catalyst || 'Analysis complete.',
-            confidence: d.confidence ?? null,
-        };
-    }
-    return {
-        id: runId, ts,
-        tone: 'Processing',
-        color: 'var(--ink-40)',
-        bg: 'rgba(255,255,255,0.04)',
-        border: 'rgba(255,255,255,0.10)',
-        text: 'Analysis is queued with the AI engine — it will appear on the next page visit once complete.',
-        confidence: 0,
-    };
-};
-
-/* Explicit error state shown when the AI API call fails. */
-const _aiErrorFallback = () => ({
-    tone: 'Unavailable',
-    color: 'var(--ink-40)',
-    bg: 'rgba(255,255,255,0.04)',
-    border: 'rgba(255,255,255,0.10)',
-    text: 'AI analysis is temporarily unavailable. Retry using the Run AI job.',
-    confidence: null,
-});
-
 /* Map job IDs to the real API call that backs them. Module-level: doesn't
    close over any component state. */
 const _jobApiCall = (jobId) => {
@@ -116,7 +79,7 @@ export const V4Provider = ({ children }) => {
 
     useEffect(() => {
         window.__aureonCurrency = currency;
-        try { localStorage.setItem('aureon.currency', currency); } catch (_) {}
+        try { localStorage.setItem('aureon.currency', currency); } catch { /* Storage may be unavailable in a restricted browser. */ }
     }, [currency]);
 
     useEffect(() => {
@@ -133,8 +96,21 @@ export const V4Provider = ({ children }) => {
 
     const [running, setRunning] = useState([]);
     const [jobHistory, setJobHistory] = useState({});
-    const [aiRuns, setAiRuns] = useState({});
     const queryClient = useQueryClient();
+    const {activePortfolioId} = usePortfolio();
+    const aiJobs = running.filter(job => job.jobId === 'j-ai' && job.taskId);
+    const aiResults = useQueries({queries: aiJobs.map(job => ({
+        queryKey: ['ai-job', job.taskId],
+        queryFn: () => apiService.getAIJob(job.taskId),
+        refetchInterval: query => analysisInProgress(query.state.data?.status) ? 1500 : false,
+    }))});
+    const completed = new Map(aiJobs.map((job, i) => [job.runId, aiResults[i].error ? {status: 'failed', error: aiResults[i].error.message} : aiResults[i].data]));
+    const activeRuns = running.filter(job => !['completed', 'failed'].includes(completed.get(job.runId)?.status));
+    const allJobHistory = {...jobHistory};
+    for (const job of aiJobs) {
+        const result = completed.get(job.runId);
+        if (result && !analysisInProgress(result.status) && (allJobHistory[job.jobId]?.last ?? 0) <= job.startedAt) allJobHistory[job.jobId] = {last: job.startedAt, status: result.status === 'completed' ? 'ok' : 'error', error: result.error};
+    }
 
     const effectiveRates = useMemo(() => {
         return fxRates || FX_PER_INR;
@@ -144,77 +120,37 @@ export const V4Provider = ({ children }) => {
         const runId = 'r-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
         const dur = durationMs || 1800;
         const startedAt = Date.now();
-        setRunning(rs => [...rs, { runId, jobId, name, screen, ticker, startedAt, durationMs: dur }]);
+        setRunning(rs => [...rs.filter(job => !['completed', 'failed'].includes(queryClient.getQueryData(['ai-job', job.taskId])?.status)), { runId, jobId, name, screen, ticker, startedAt, durationMs: dur }]);
 
-        // Race the API call against a minimum display timer so the spinner always
-        // shows for at least `dur` ms, but doesn't block on slow calls.
-        const timer = new Promise(res => setTimeout(res, dur));
-        const apiCall = _jobApiCall(jobId, ticker);
-
-        Promise.all([timer, apiCall])
-            .catch(() => {}) // API errors are non-fatal — job still finishes
-            .finally(() => {
+        if (jobId === 'j-ai') {
+            if (!ticker) {
                 setRunning(rs => rs.filter(r => r.runId !== runId));
-                setJobHistory(h => ({ ...h, [jobId]: { last: Date.now(), status: 'ok' } }));
-                // Refresh the primary data feed so the UI reflects the outcome.
-                if (jobId !== 'j-ai') {
-                    queryClient.invalidateQueries();
+                return;
+            }
+            apiService.runSingleAI(ticker, activePortfolioId).then(response => {
+                queryClient.setQueryData(assetAnalysisKey(ticker, activePortfolioId), response);
+                if (response.status === 'completed') {
+                    setJobHistory(prior => ({...prior, [jobId]: {last: Date.now(), status: 'ok'}}));
+                    setRunning(rs => rs.filter(r => r.runId !== runId));
+                } else {
+                    setRunning(rs => rs.map(r => r.runId === runId ? {...r, taskId: response.job_id, ticker, portfolioId: activePortfolioId} : r));
                 }
+                queryClient.invalidateQueries({queryKey: assetAnalysisKey(ticker, activePortfolioId)});
+            }).catch(err => {
+                setJobHistory(prior => ({...prior, [jobId]: {last: Date.now(), status: 'error', error: err.message}}));
+                setRunning(rs => rs.filter(r => r.runId !== runId));
             });
-
-        if (jobId === 'j-ai' && ticker) {
-            let pollCancelled = false;
-
-            const _commitTake = (resp) => {
-                if (pollCancelled) return;
-                const take = _parseAIResponse(runId, Date.now(), resp);
-                setAiRuns(a => {
-                    const prev = a[ticker] || [];
-                    const updated = prev.filter(r => r.id !== runId);
-                    return { ...a, [ticker]: [...updated, take] };
-                });
-            };
-
-            const _placeholder = _parseAIResponse(runId, Date.now(), { status: 'processing' });
-            setAiRuns(a => ({ ...a, [ticker]: [...(a[ticker] || []), _placeholder] }));
-
-            apiService.runSingleAI(ticker)
-                .then(resp => {
-                    if (pollCancelled) return;
-                    if (resp?.status === 'cached' && resp?.data) {
-                        _commitTake(resp);
-                    } else {
-                        const _poll = (attempt) => {
-                            if (attempt > 5 || pollCancelled) return;
-                            setTimeout(() => {
-                                if (pollCancelled) return;
-                                apiService.getAITake(ticker)
-                                    .then(r => {
-                                        if (pollCancelled) return;
-                                        if (r?.status === 'cached' && r?.data) _commitTake(r);
-                                        else _poll(attempt + 1);
-                                    })
-                                    .catch(() => {});
-                            }, 4000 * attempt);
-                        };
-                        _poll(1);
-                    }
-                })
-                .catch(() => {
-                    pollCancelled = true;
-                    const errorTake = _aiErrorFallback();
-                    setAiRuns(a => {
-                        const prev = a[ticker] || [];
-                        const updated = prev.filter(r => r.id !== runId);
-                        return { ...a, [ticker]: [...updated, { id: runId, ts: Date.now(), ...errorTake }] };
-                    });
-                });
+            return;
         }
-    }, [queryClient]);
+        _jobApiCall(jobId).then(() => {
+            setJobHistory(h => ({...h, [jobId]: {last: Date.now(), status: 'ok'}}));
+            queryClient.invalidateQueries();
+        }).catch(err => {
+            setJobHistory(h => ({...h, [jobId]: {last: Date.now(), status: 'error', error: err.message}}));
+        }).finally(() => setRunning(rs => rs.filter(r => r.runId !== runId)));
+    }, [queryClient, activePortfolioId]);
 
-    const value = useMemo(() => ({
-        currency, setCurrency, fxRates: effectiveRates, running, jobHistory, runJob, aiRuns,
-    }), [currency, setCurrency, effectiveRates, running, jobHistory, runJob, aiRuns]);
+    const value = {currency, setCurrency, fxRates: effectiveRates, running: activeRuns, jobHistory: allJobHistory, runJob};
 
     return (
         <V4Context.Provider value={value}>

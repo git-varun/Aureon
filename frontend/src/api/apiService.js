@@ -231,22 +231,22 @@ export const apiService = {
 
     // ── AI Capabilities (V1) ──────────────────────────────────────────────────
     runGlobalAI: () =>
-        handleRequest(API.post('/ai/global')),
+        handleRequest(API.post('/ai/global', {}, {timeout: 180000})),
 
     // UI pending — AI briefing scheduling
     runWeeklyAI: () =>
-        handleRequest(API.post('/ai/weekly')),
+        handleRequest(API.post('/ai/weekly', {}, {timeout: 180000})),
 
     // UI pending — AI briefing scheduling
     runMonthlyAI: () =>
-        handleRequest(API.post('/ai/monthly')),
+        handleRequest(API.post('/ai/monthly', {}, {timeout: 180000})),
 
     askAboutContext: (contextType, contextId, question) =>
         handleRequest(API.post('/ai/qa', {
             context_type: contextType,
             context_id: contextId,
             question
-        })),
+        }, {timeout: 180000})),
 
     submitAiFeedback: (generationId, rating, comment) =>
         handleRequest(API.post('/ai/feedback', {
@@ -257,13 +257,17 @@ export const apiService = {
 
     // UI pending — recommendation analysis
     explainRecommendation: (recId) =>
-        handleRequest(API.post(`/ai/recommendations/${recId}/explain`)),
+        handleRequest(API.post(`/ai/recommendations/${recId}/explain`, {}, {timeout: 180000})),
 
-    getAITake: (symbol) =>
-        handleRequest(API.get(`/analytics/ai/single/${symbol}`)),
+    getAITake: (symbol, portfolioId = null) =>
+        handleRequest(API.get(`/analytics/ai/single/${encodeURIComponent(symbol)}`, {params: {portfolio_id: portfolioId}})),
 
-    runSingleAI: (symbol) =>
-        handleRequest(API.post(`/analytics/ai/single/${symbol}`)),
+    getAIProvider: () => handleRequest(API.get('/analytics/ai/provider')),
+
+    getAIJob: (id) => handleRequest(API.get(`/analytics/ai/jobs/${encodeURIComponent(id)}`)),
+
+    runSingleAI: (symbol, portfolioId = null) =>
+        handleRequest(API.post(`/analytics/ai/single/${encodeURIComponent(symbol)}`, {portfolio_id: portfolioId})),
 
     // ── Market Data (V1 & Dynamic Fallback routes) ───────────────────────────
     // UI pending — asset intelligence
@@ -294,6 +298,8 @@ export const apiService = {
     searchAssets: (query) => handleRequest(API.get('/assets', {params: {search: query}})),
     getAssetsBatch: (symbols) => handleRequest(API.get('/assets/batch', {params: {symbols: symbols.join(',')}})),
     getAssetQuote: (symbol) => handleRequest(API.get(`/assets/${symbol}/quote`)),
+    refreshAssetData: (symbol) => handleRequest(API.post(`/assets/${encodeURIComponent(symbol)}/refresh`, {}, {timeout: 180000})),
+
     getAssetFundamentals: (symbol, refresh = false) => handleRequest(API.get(`/assets/${symbol}/fundamentals`, {params: {refresh}})),
     getAssetStatement: (symbol, type) => handleRequest(API.get(`/assets/${symbol}/statements/${type}`)),
     getAssetSignal: (symbol) => handleRequest(API.get(`/signals/${symbol}`)),

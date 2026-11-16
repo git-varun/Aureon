@@ -286,7 +286,10 @@ exports.Prisma.AssetFundamentalsScalarFieldEnum = {
   atl: 'atl',
   source: 'source',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  fieldMetadata: 'fieldMetadata',
+  lastRefreshAt: 'lastRefreshAt',
+  lastRefreshError: 'lastRefreshError'
 };
 
 exports.Prisma.Asset_healthScalarFieldEnum = {
