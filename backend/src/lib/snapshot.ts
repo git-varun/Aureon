@@ -159,7 +159,6 @@ export function serializeSnapshotForCache(snapshot: SnapshotResult): Record<stri
 export async function getPortfolioHistory(portfolioId: string, days: number): Promise<{ snapshots: { ts: string; value: number }[] }> {
   const transactions = await prisma.transaction.findMany({ where: { portfolioId }, orderBy: { transactionDate: "asc" } });
   const dates = clampTrendDates(days, transactions);
-  if (dates.length === 0) return { snapshots: [] };
 
   const symbols = [...new Set(transactions.map((t) => t.symbol))];
   const assets = symbols.length > 0 ? await prisma.asset.findMany({ where: { symbol: { in: symbols } } }) : [];
@@ -171,11 +170,16 @@ export async function getPortfolioHistory(portfolioId: string, days: number): Pr
 
   const snapshotsOut: { ts: string; value: number }[] = [];
   for (const d of dates) {
-    const state = await getPortfolioStateAtDate(d, transactions, priceHistoryByAsset, assetsBySymbol);
-    if (state.total_value > 0) {
+    const state = await getPortfolioStateAtDate(d, transactions, priceHistoryByAsset, assetsBySymbol, true);
+    if (state.total_value > 0 && state.missing_prices.length === 0) {
       snapshotsOut.push({ ts: d.toISOString().slice(0, 10), value: Math.round(state.total_value * 100) / 100 });
     }
   }
 
-  return { snapshots: snapshotsOut };
+  // Captured valuations also support portfolios without a replayable trade ledger.
+  const cutoff = new Date(); cutoff.setUTCDate(cutoff.getUTCDate() - days); cutoff.setUTCHours(0, 0, 0, 0);
+  const recorded = await prisma.snapshot_history.findMany({where: {portfolio_id: portfolioId, captured_on: {gte: cutoff, lte: new Date()}}, orderBy: {captured_on: "asc"}});
+  const merged = new Map(snapshotsOut.map(s => [s.ts, s.value]));
+  for (const row of recorded) if (row.market_value !== null) merged.set(row.captured_on.toISOString().slice(0, 10), Number(row.market_value));
+  return { snapshots: [...merged].sort(([a], [b]) => a.localeCompare(b)).map(([ts, value]) => ({ts, value})) };
 }

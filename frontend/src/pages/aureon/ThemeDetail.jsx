@@ -63,6 +63,7 @@ function normalizeTheme(raw, isSector) {
         id:           raw.id || raw.theme_id || raw.sector_id || '',
         name:         raw.name || raw.sector || raw.sector_name || raw.theme_name || '',
         desc:         raw.description || raw.desc || '',
+        aiDetails:    raw.ai_details,
         count:        raw.constituent_count ?? raw.instrument_count ?? constituents.length,
         ret1m:        raw.ret_1m ?? raw.ret1m ?? raw.return_1m ?? null,
         vsBench:      raw.vs_bench    ?? raw.vs_nifty   ?? raw.vs_benchmark ?? null,
@@ -71,7 +72,7 @@ function normalizeTheme(raw, isSector) {
         constituents,
         fundamentals: raw.fundamentals || {},
         tags:         raw.tags || [],
-        type:         isSector ? 'Sector' : 'Theme · AI-curated',
+        type:         isSector ? 'Sector' : raw.ai_details ? 'Theme · AI-generated' : 'Theme · Curated',
     };
 }
 
@@ -550,6 +551,7 @@ const ThemeOverviewTab = ({theme, navSeries, constituents, fundamentals}) => {
     return (
         <div style={{display:'grid',gridTemplateColumns:'2fr 1fr',gap:14,alignItems:'start'}}>
             <div style={{display:'flex',flexDirection:'column',gap:12}}>
+                {theme.aiDetails && <section className="layer-1" style={{padding:16}}><h3>AI basket rationale</h3><p>{theme.aiDetails.content?.thesis}</p><p><strong>Risk:</strong> {theme.aiDetails.content?.risk}</p><ul>{theme.aiDetails.content?.constituents?.map(c => <li key={c.symbol}><strong>{c.symbol}</strong> · {(c.weight * 100).toFixed(1)}% · {c.reason}</li>)}</ul><small>{theme.aiDetails.model_used} · {new Date(theme.aiDetails.created_at).toLocaleString()} · {theme.aiDetails.content?.disclosure}</small></section>}
                 <div className="layer-1" style={{padding:'14px 16px'}}>
                     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}>
                         <Eyebrow>Performance vs Benchmark</Eyebrow>

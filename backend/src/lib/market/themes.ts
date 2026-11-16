@@ -33,7 +33,7 @@ export async function getCustomThemesForUser(userId: string): Promise<Record<str
     result[t.theme_id] = {
       id: t.theme_id,
       name: t.name,
-      desc: t.desc,
+      desc: t.forked_from === "ai-generated" ? t.desc.split("\nThesis:")[0] : t.desc,
       symbols,
       weights,
       inception_date: t.inception_date,
@@ -213,6 +213,7 @@ export interface ThemeConstituent {
   rsi: number | null;
   sector: string | null;
   class: string;
+  weight: number;
 }
 
 function isPlainObjectRecord(value: unknown): value is Record<string, unknown> {
@@ -251,6 +252,7 @@ export async function getThemeDetail(
 
     constituents.push({
       sym,
+      weight: theme.weights[sym] ?? 0,
       name,
       price,
       rsi,
@@ -268,6 +270,7 @@ export async function getThemeDetail(
     inception_date: theme.inception_date,
     ret1m: await computeRet1m(themeId, customThemes),
     constituents,
+    ai_details: await prisma.ai_briefings.findFirst({where: {briefing_type: "thematic_basket", content: {path: ["theme_id"], equals: themeId}}, orderBy: {created_at: "desc"}}),
   };
 }
 

@@ -8,6 +8,8 @@ import {BinanceBackfillRow} from '@/components/aureon/profile/ProviderConfig';
 // every job must resolve to a real label here, never fall back to raw
 // snake_case in the UI.
 export const JOB_LABELS = {
+    discover_asset_catalog: {label: 'Discover asset catalog', desc: 'Import public US, NSE and crypto listing identities for database search. Track an asset to fetch quotes, history and fundamentals.'},
+    generate_thematic_baskets: {label: 'Generate AI baskets', desc: 'AI basket names, thesis, risks and constituents'},
     sync_zerodha: {label: 'Zerodha Sync', desc: 'Sync holdings from Zerodha — live OAuth sync is currently non-functional; use Import Data instead'},
     sync_binance: {label: 'Binance Sync', desc: 'Sync holdings from Binance'},
     sync_groww: {label: 'Groww Sync', desc: 'Sync holdings from Groww'},

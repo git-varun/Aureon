@@ -3,7 +3,7 @@ import { v5 as uuidv5 } from "uuid";
 import { skipQuoteIngestion } from "../lib/marketProviders/routing";
 import { getPriceHistory as getYahooPriceHistory, type PriceHistoryRow as YahooPriceHistoryRow } from "../lib/marketProviders/yahoo";
 import { getPriceHistory as getNsePriceHistory } from "../lib/marketProviders/nseDirect";
-import { listAllAssets, bulkInsertPriceHistory, type PriceHistoryRow } from "../lib/jobs/ingestionRepo";
+import { listAssetsForEnrichment, bulkInsertPriceHistory, type PriceHistoryRow } from "../lib/jobs/ingestionRepo";
 import { wrapJobExecution, skipIfDisabled } from "../lib/jobs/wrapJobExecution";
 import { logger } from "../lib/logger";
 
@@ -32,7 +32,7 @@ async function getHistoryForAsset(symbol: string): Promise<YahooPriceHistoryRow[
  * so a broken provider fails this job loudly rather than silently seeding
  * nothing. */
 async function seedPriceHistory(): Promise<{ totalRows: number }> {
-  const assets = await listAllAssets();
+  const assets = await listAssetsForEnrichment();
   if (assets.length === 0) {
     logger.warn({ job: "seed_price_history" }, "no assets found — nothing held or watchlisted yet");
     return { totalRows: 0 };

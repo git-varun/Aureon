@@ -1,3 +1,4 @@
+import { generateThematicBaskets } from "../../lib/market/generateThemes";
 import { Router } from "express";
 import { getCurrentUser } from "../../lib/users";
 import { NotFoundError } from "../../lib/errors";
@@ -14,6 +15,7 @@ import {
 } from "../../lib/market/themes";
 
 export const themesRouter = Router();
+themesRouter.post("/themes/generate", async (_req, res) => { const user = await getCurrentUser(); res.json(await generateThematicBaskets(user.id)); });
 
 // Port of MarketService.list_themes (GET /market/themes).
 themesRouter.get("/themes", async (_req, res) => {

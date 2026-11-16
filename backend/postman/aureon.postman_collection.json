@@ -1525,6 +1525,48 @@
           ]
         },
         {
+          "name": "Generate AI thematic baskets",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/themes/generate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "themes",
+                "generate"
+              ]
+            },
+            "description": "MANUAL ONLY — requires live third-party redirect/session, excluded from Newman/curl automation."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Get asset features",
           "request": {
             "method": "GET",

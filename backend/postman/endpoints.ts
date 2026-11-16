@@ -75,6 +75,7 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "POST", path: "/api/v1/signals/generate/{{symbol}}", folder: "assets", name: "Generate signal (not implemented)", expectStatus: [501] },
 
   // --- market ---
+  {method: "POST", path: "/api/v1/market/themes/generate", folder: "market", name: "Generate AI thematic baskets", manual: true, expectStatus: [200]},
   { method: "GET", path: "/api/v1/market/assets/{{assetId}}/features", folder: "market", name: "Get asset features", expectStatus: [200] },
   { method: "GET", path: "/api/v1/market/assets/{{assetId}}/snapshot", folder: "market", name: "Get asset snapshot", expectStatus: [200] },
   { method: "GET", path: "/api/v1/market/indices", folder: "market", name: "Get indices", expectStatus: [200] },

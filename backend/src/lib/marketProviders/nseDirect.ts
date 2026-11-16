@@ -35,7 +35,7 @@ interface EquityResponse {
 }
 
 async function fetchSessionCookies(): Promise<string> {
-  const res = await fetch(PAGE_URL, { headers: HEADERS });
+  const res = await fetch(PAGE_URL, { headers: HEADERS, signal: AbortSignal.timeout(15_000) });
   const setCookies = res.headers.getSetCookie?.() ?? [];
   return setCookies.map((c) => c.split(";")[0]).join("; ");
 }
@@ -50,7 +50,7 @@ async function stockQuote(symbol: string): Promise<EquityResponse> {
   url.searchParams.set("marketType", "N");
   url.searchParams.set("series", "EQ");
   url.searchParams.set("symbol", symbol);
-  const res = await fetch(url, { headers: { ...HEADERS, Cookie: cookie } });
+  const res = await fetch(url, { headers: { ...HEADERS, Cookie: cookie }, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`NSE NextApi HTTP ${res.status}`);
   const data = (await res.json()) as { equityResponse?: EquityResponse[] };
   const equity = data.equityResponse?.[0];
@@ -114,7 +114,7 @@ const HISTORY_HEADERS: Record<string, string> = {
 };
 
 async function fetchHistorySessionCookies(): Promise<string> {
-  const res = await fetch("https://www.nseindia.com/report-detail/eq_security", { headers: HISTORY_HEADERS });
+  const res = await fetch("https://www.nseindia.com/report-detail/eq_security", { headers: HISTORY_HEADERS, signal: AbortSignal.timeout(15_000) });
   const setCookies = res.headers.getSetCookie?.() ?? [];
   return setCookies.map((c) => c.split(";")[0]).join("; ");
 }
@@ -170,7 +170,7 @@ async function fetchHistoryChunk(bare: string, from: Date, to: Date, cookie: str
   url.searchParams.set("to", formatNseDate(to));
   url.searchParams.set("type", "priceVolumeDeliverable");
   url.searchParams.set("series", "ALL");
-  const res = await fetch(url, { headers: { ...HISTORY_HEADERS, Cookie: cookie } });
+  const res = await fetch(url, { headers: { ...HISTORY_HEADERS, Cookie: cookie }, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`NSE historical HTTP ${res.status}`);
   const data = (await res.json()) as { data?: RawHistoryRow[] };
   return data.data ?? [];

@@ -23,7 +23,9 @@ export const CommandPalette = ({onClose}) => {
     const {holdings} = useAureonData();
     const [q, setQ] = useState('');
     const [idx, setIdx] = useState(0);
-    const [globalAssets, setGlobalAssets] = useState([]);
+    const [searchResult, setSearchResult] = useState({query: '', items: [], error: null});
+    const globalAssets = useMemo(() => searchResult.query === q && q.trim() ? searchResult.items : [], [searchResult, q]);
+    const searching = !!q.trim() && searchResult.query !== q;
     const inputRef = useRef(null);
     const panelRef = useRef(null);
     useOverlayA11y(true, onClose, panelRef);
@@ -43,19 +45,21 @@ export const CommandPalette = ({onClose}) => {
     }, [q, holdings]);
 
     useEffect(() => {
-        if (!q.trim()) { setGlobalAssets([]); return; }
+        if (!q.trim()) return;
+        let cancelled = false;
         const tid = setTimeout(async () => {
             try {
                 const res = await apiService.searchAssets(q);
                 const holdingSymbols = new Set((holdings || []).map(h => h.ticker.toLowerCase()));
-                setGlobalAssets(
-                    (res.data || [])
-                        .filter(a => !holdingSymbols.has(a.symbol.toLowerCase()))
-                        .slice(0, 6)
-                );
-            } catch { setGlobalAssets([]); }
+                if (cancelled) return;
+                setSearchResult({query: q, error: null, items:
+                    (res.data || []).map(a => ({...a, symbol: a.symbol || a.sym, exchange: a.exchange || a.ex}))
+                        .filter(a => a.symbol && !holdingSymbols.has(a.symbol.toLowerCase()))
+                        .slice(0, 25)
+                });
+            } catch { if (!cancelled) setSearchResult({query: q, items: [], error: 'Asset search failed. Try again.'}); }
         }, 300);
-        return () => clearTimeout(tid);
+        return () => { cancelled = true; clearTimeout(tid); };
     }, [q, holdings]);
 
     const allItems = useMemo(() => [
@@ -64,7 +68,6 @@ export const CommandPalette = ({onClose}) => {
         ...globalAssets.map(a => ({id: a.symbol, label: a.symbol, sub: a.name, _kind: 'global'})),
     ], [filteredPages, filteredAssets, globalAssets]);
 
-    useEffect(() => { setIdx(0); }, [q]);
     useEffect(() => { inputRef.current?.focus(); }, []);
 
     const commit = useCallback((item) => {
@@ -109,7 +112,7 @@ export const CommandPalette = ({onClose}) => {
                     <input
                         ref={inputRef}
                         value={q}
-                        onChange={e => setQ(e.target.value)}
+                        onChange={e => { setQ(e.target.value); setIdx(0); }}
                         placeholder="Go to page, search holdings or any asset…"
                         className={s.input}
                     />
@@ -118,7 +121,7 @@ export const CommandPalette = ({onClose}) => {
 
                 <div className={s.list}>
                     {allItems.length === 0 ? (
-                        <div className={s.empty}>No matches</div>
+                        <div className={s.empty} role="status">{searching ? 'Searching all database assets…' : searchResult.query === q && searchResult.error ? searchResult.error : 'No matches'}</div>
                     ) : (
                         <>
                             {filteredPages.length > 0 && (

@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, afterAll } from "vitest";
 import { v4 as uuidv4 } from "uuid";
 import { testPrisma } from "../testUtils/testPrisma";
-import { generatePortfolioSnapshot } from "./snapshot";
+import { generatePortfolioSnapshot, getPortfolioHistory } from "./snapshot";
 
 describe("generatePortfolioSnapshot — snapshot_history upsert", () => {
   const portfolioId = uuidv4();
@@ -14,6 +14,13 @@ describe("generatePortfolioSnapshot — snapshot_history upsert", () => {
 
   afterAll(async () => {
     await testPrisma.$disconnect();
+  });
+
+  it("serves recorded zero valuations even without transactions", async () => {
+    const now = new Date();
+    await testPrisma.portfolio.create({data: {id: portfolioId, name: "Recorded history", createdAt: now, updatedAt: now}});
+    await generatePortfolioSnapshot(portfolioId);
+    expect((await getPortfolioHistory(portfolioId, 30)).snapshots).toEqual([{ts: now.toISOString().slice(0, 10), value: 0}]);
   });
 
   it("writes a snapshot_history row for today matching the snapshots row", async () => {

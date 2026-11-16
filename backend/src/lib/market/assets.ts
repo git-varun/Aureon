@@ -69,7 +69,7 @@ function signalFromRsi(symbol: string, rsi: number): SignalResult {
  * {data, total}. */
 export async function searchAssets(searchTerm: string): Promise<{ data: unknown[]; total: number }> {
   const results = await searchMarket(searchTerm);
-  return { data: results, total: results.length };
+  return { data: results.map(r => ({ ...r, symbol: r.sym, exchange: r.ex })), total: results.length };
 }
 
 /** Port of AssetsService.get_signal. */

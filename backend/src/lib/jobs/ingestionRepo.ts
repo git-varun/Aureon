@@ -241,9 +241,13 @@ export async function listHeldMutualFundAssets(): Promise<
   return assets.map((a) => ({ id: a.id, symbol: a.symbol, name: a.name, metadata: (a.metadata as Record<string, unknown> | null) ?? null }));
 }
 
-/** Port of MarketRepository.list_all_assets. */
-export async function listAllAssets(): Promise<Asset[]> {
-  return prisma.asset.findMany();
+/** Only enrich the active set; catalog discovery can add thousands of identities. */
+export async function listAssetsForEnrichment(): Promise<Asset[]> {
+  const [positions, watchlisted] = await Promise.all([
+    prisma.position.findMany({select: {symbol: true}, distinct: ["symbol"]}),
+    prisma.watchlistSymbol.findMany({select: {symbol: true}, distinct: ["symbol"]}),
+  ]);
+  return prisma.asset.findMany({where: {OR: [{isTracked: true}, {symbol: {in: [...positions, ...watchlisted].map(a => a.symbol)}}]}});
 }
 
 /** Port of IngestionRepository.list_equity_assets_with_quotes — (asset_id,

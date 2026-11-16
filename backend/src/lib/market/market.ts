@@ -116,7 +116,7 @@ export async function getMovers(): Promise<{ gainers: MoverOut[]; losers: MoverO
       name: asset.name,
       price: Number(quote.price),
       dayPct: await computeDayPct(quote.assetId),
-      ex: exchange,
+      ex: isPlainObject(asset.metadata) && typeof asset.metadata.exchange === "string" ? asset.metadata.exchange : exchange,
       region,
       class: classify(asset.assetClass, asset.symbol),
       sector: SYMBOL_SECTOR_MAP[asset.symbol] ?? "General",
@@ -169,9 +169,9 @@ export async function searchMarket(qRaw: string): Promise<SearchResultOut[]> {
   const assets = await prisma.$queryRaw<AssetRow[]>`
     SELECT id, symbol, name, asset_class AS "assetClass", metadata
     FROM market.assets
-    WHERE symbol LIKE '%' || ${qClean} || '%' OR name LIKE '%' || ${qRaw} || '%'
-    ORDER BY (symbol <> ${qClean})
-    LIMIT 10
+    WHERE symbol ILIKE '%' || ${qClean} || '%' OR name ILIKE '%' || ${qRaw} || '%'
+    ORDER BY (UPPER(symbol) <> ${qClean}), symbol
+    LIMIT 25
   `;
 
   if (assets.length === 0) {
@@ -198,7 +198,7 @@ export async function searchMarket(qRaw: string): Promise<SearchResultOut[]> {
       name: a.name,
       price,
       dayPct: quote ? await computeDayPct(quote.assetId) : null,
-      ex: exchange,
+      ex: isPlainObject(a.metadata) && typeof a.metadata.exchange === "string" ? a.metadata.exchange : exchange,
       region,
       class: classify(a.assetClass, a.symbol),
       sector,
@@ -207,29 +207,18 @@ export async function searchMarket(qRaw: string): Promise<SearchResultOut[]> {
   return results;
 }
 
-/** Port of MarketService.get_universe. No ORDER BY in either backend — the
- * row SET (not sequence) is what must match, which means this can't use
- * prisma.asset.findMany({take}) the way most of this file does:
- * `take` without an explicit `orderBy` makes Prisma silently add its own
- * `ORDER BY id ASC` for pagination-stability reasons (confirmed via query
- * logging), which is a different physical scan than Python's plain
- * unordered `SELECT ... LIMIT 50` and was live-diffed to select a visibly
- * different 50-row subset of the >50-row assets table on real data — not a
- * theoretical concern. Raw SQL with no ORDER BY at all sidesteps Prisma's
- * implicit ordering and matches Python's actual (also ORDER-BY-less) plan. */
-export async function getUniverse(search?: string): Promise<SearchResultOut[]> {
-  const assets = search
-    ? await prisma.$queryRaw<AssetRow[]>`
-        SELECT id, symbol, name, asset_class AS "assetClass", metadata
-        FROM market.assets
-        WHERE symbol LIKE '%' || ${search.toUpperCase()} || '%' OR name LIKE '%' || ${search} || '%'
-        LIMIT 50
-      `
-    : await prisma.$queryRaw<AssetRow[]>`
-        SELECT id, symbol, name, asset_class AS "assetClass", metadata
-        FROM market.assets
-        LIMIT 50
-      `;
+/** Search the entire catalog, applying region before the result limit. */
+export async function getUniverse(search = "", region = "ALL"): Promise<SearchResultOut[]> {
+  const assets = await prisma.$queryRaw<AssetRow[]>`
+    SELECT id, symbol, name, asset_class AS "assetClass", metadata FROM market.assets
+    WHERE (symbol ILIKE '%' || ${search.trim()} || '%' OR name ILIKE '%' || ${search.trim()} || '%')
+    AND (${region} = 'ALL' OR CASE
+      WHEN symbol LIKE '%.NS' OR symbol LIKE '%.BO' THEN 'IN'
+      WHEN symbol LIKE '%-USD' OR symbol LIKE '%-USDM' OR symbol LIKE '%-COINM' OR symbol LIKE '^%' THEN 'GLOBAL'
+      ELSE 'US' END = ${region})
+    ORDER BY (UPPER(symbol) <> ${search.trim().toUpperCase()}), is_tracked DESC, symbol
+    LIMIT 50
+  `;
 
   const results: SearchResultOut[] = [];
   for (const a of assets) {
@@ -242,7 +231,7 @@ export async function getUniverse(search?: string): Promise<SearchResultOut[]> {
       name: a.name,
       price,
       dayPct: quote ? await computeDayPct(quote.assetId) : null,
-      ex: exchange,
+      ex: isPlainObject(a.metadata) && typeof a.metadata.exchange === "string" ? a.metadata.exchange : exchange,
       region,
       class: classify(a.assetClass, a.symbol),
       sector,

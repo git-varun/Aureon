@@ -85,8 +85,8 @@ async function seedEquityUniverses(logId: number, results: Record<string, Univer
       const providerName = resolveQuoteProvider(symbol, "equity");
       const asset = await ensureTrackedAsset(symbol, symbol, "equity");
       try {
-        await ingestQuote(providerName, symbol);
-        quoted += 1;
+        if (await ingestQuote(providerName, symbol)) quoted += 1;
+        else failed += 1;
       } catch (e) {
         failed += 1;
         logger.warn({ job: "seed_tracked_universes", symbol, err: e }, "quote failed");

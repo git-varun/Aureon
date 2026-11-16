@@ -1,6 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {useLocation} from 'react-router-dom';
-import {useApp} from '../store';
 import {CurrencyMenu} from './CurrencyMenu';
 import {RunMenu} from './RunMenu';
 import {GlobalJobsPill} from './GlobalJobsPill';
@@ -50,7 +49,6 @@ const SUBTITLE_MAP = {
 
 export const TopBar = () => {
     const {pathname} = useLocation();
-    const {search, setSearch} = useApp();
     const [now, setNow] = useState(() => new Date());
     const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -94,9 +92,10 @@ export const TopBar = () => {
                     <div className={s.searchBar}>
                         <span className={s.searchIcon}>{I.search}</span>
                         <input
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            onFocus={() => setPaletteOpen(true)}
+                            readOnly
+                            aria-label="Search all assets"
+                            onClick={() => setPaletteOpen(true)}
+                            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setPaletteOpen(true); }}
                             placeholder="Search assets, recommendations, activity…"
                             className={s.searchInput}
                             aria-haspopup="dialog"

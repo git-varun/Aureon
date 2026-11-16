@@ -51,18 +51,11 @@ const JOB_RUNNERS: Record<string, (logId: number) => Promise<void>> = {
   generate_snapshot_history: generateSnapshotHistoryTask,
 };
 
-// Jobs dispatched by enqueuing onto q_scheduled_jobs for the BullMQ worker
-// to run, instead of running in-process (JOB_RUNNERS above). A long-running
-// job that must survive an API restart mid-run belongs here — the in-process
-// runner is fire-and-forget and dies with the API process (bun --watch
-// reload, deploy, manual restart), leaving a stale RUNNING job_logs row that
-// only the stale-job sweep ever closes, hours or days later. The value is the
-// worker's SCHEDULED_JOB_HANDLERS key (see queue.ts). No JobLog row is opened
-// at dispatch time: the worker's wrapJobExecution owns the whole
-// running/success/failed lifecycle, so a down worker means "not started yet",
-// not a second flavour of stale RUNNING row.
+// Durable jobs carry the same task ID and JobLog through pending, running
+// and completion. A stopped worker leaves an observable PENDING entry.
 const QUEUED_JOBS: Record<string, string> = {
   seed_tracked_universes: "seedTrackedUniverses",
+  discover_asset_catalog: "discoverAssetCatalog",
 };
 
 // Port of ConfigService._PROVIDER_REQUIRED_JOBS — dispatch_job checks the
@@ -162,8 +155,12 @@ export async function dispatchJob(jobName: string): Promise<string> {
 
   const queuedHandler = QUEUED_JOBS[jobName];
   if (queuedHandler) {
-    const queued = await scheduledJobsQueue.add(queuedHandler, undefined);
-    return queued.id ?? uuidv4();
+    const taskId = uuidv4();
+    const log = await prisma.jobLog.create({data: {jobName, taskId, status: "PENDING"}});
+    try {
+      await scheduledJobsQueue.add(queuedHandler, {logId: log.id}, {jobId: taskId});
+    } catch (e) { await logJobEnd(log.id, "FAILED", {error: String(e)}); throw e; }
+    return taskId;
   }
 
   const runner = JOB_RUNNERS[jobName];

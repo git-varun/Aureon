@@ -56,7 +56,7 @@ marketRouter.get("/search", async (req, res) => {
 // — same no-op here, not implemented differently.
 marketRouter.get("/universe", async (req, res) => {
   const search = typeof req.query.search === "string" ? req.query.search : undefined;
-  res.json(await getUniverse(search));
+  res.json(await getUniverse(search, typeof req.query.region === "string" ? req.query.region : "ALL"));
 });
 
 // Market-wide crypto context (trending coins, global cap/dominance) — new,

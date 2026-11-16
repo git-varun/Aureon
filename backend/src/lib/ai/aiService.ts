@@ -383,7 +383,7 @@ export async function executeCompletion(
  * responseMimeType: "application/json" set. One retry clears this in
  * practice; if the second attempt also fails to parse, surface it as a
  * ProviderError (bad provider output) rather than a raw SyntaxError. */
-async function executeCompletionJson(
+export async function executeCompletionJson(
   prompt: string,
   featureName: string,
   userId: string | null,

@@ -169,6 +169,9 @@ export default function Markets() {
     const [indices,  setIndices]  = useState(mkLoading());
     const [movers,   setMovers]   = useState(mkLoading());
     const [sectors,  setSectors]  = useState(mkLoading());
+    const [generatingBaskets, setGeneratingBaskets] = useState(false);
+    const [basketError, setBasketError] = useState(null);
+    const generateBaskets = async () => { setGeneratingBaskets(true); setBasketError(null); try { const result = await apiService.generateThematicBaskets(); setBasketError(result.warning || null); fetchThemes(); } catch (e) { setBasketError(e.message); } finally { setGeneratingBaskets(false); } };
     const [themes,   setThemes]   = useState(mkLoading());
     const [universe, setUniverse] = useState(mkLoading());
     // Not mkLoading() — this section is on-demand (button-triggered below),
@@ -186,7 +189,7 @@ export default function Markets() {
     const fetchMovers   = () => { setMovers(mkLoading());   apiService.getMarketMovers().then(d => setMovers(mkSection(d))).catch(e => setMovers(mkError(e)));    };
     const fetchSectors  = () => { setSectors(mkLoading());  apiService.getMarketSectors().then(d => setSectors(mkSection(d))).catch(e => setSectors(mkError(e)));  };
     const fetchThemes   = () => { setThemes(mkLoading());   apiService.getMarketThemes().then(d => setThemes(mkSection(d))).catch(e => setThemes(mkError(e)));    };
-    const fetchUniverse = () => { setUniverse(mkLoading()); apiService.getMarketUniverse().then(d => setUniverse(mkSection(d))).catch(e => setUniverse(mkError(e))); };
+    const fetchUniverse = () => { setUniverse(mkLoading()); apiService.getMarketUniverse({search, region}).then(d => setUniverse(mkSection(d))).catch(e => setUniverse(mkError(e))); };
     const fetchCryptoCtx = () => {
         setCryptoCtx(mkLoading());
         apiService.getCryptoContext().then(d => setCryptoCtx(mkSection(d))).catch(e => setCryptoCtx(mkError(e)));
@@ -198,12 +201,19 @@ export default function Markets() {
         apiService.getMarketMovers().then(d => setMovers(mkSection(d))).catch(e => setMovers(mkError(e)));
         apiService.getMarketSectors().then(d => setSectors(mkSection(d))).catch(e => setSectors(mkError(e)));
         apiService.getMarketThemes().then(d => setThemes(mkSection(d))).catch(e => setThemes(mkError(e)));
-        apiService.getMarketUniverse().then(d => setUniverse(mkSection(d))).catch(e => setUniverse(mkError(e)));
         // Not auto-fetched on mount, unlike the sections above — CoinGecko's
         // 2-calls/60s budget is shared globally, and this alone spends both
         // slots. Matches the AlphaVantage statements precedent: on-demand,
         // user-triggered only, never fetched just because the page loaded.
     }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+        const timer = setTimeout(() => {
+            apiService.getMarketUniverse({search, region}).then(d => { if (!cancelled) setUniverse(mkSection(d)); }).catch(e => { if (!cancelled) setUniverse(mkError(e)); });
+        }, 250);
+        return () => { cancelled = true; clearTimeout(timer); };
+    }, [search, region]);
 
     /* Region change handler — resets filters inline to avoid setState-in-effect */
     const changeRegion = (k) => { setRegion(k); setAssetClass('all'); setSectorFilter('all'); };
@@ -584,7 +594,10 @@ export default function Markets() {
                 § 4 · Themes
             ══════════════════════════════════════════ */}
             <MktSection eyebrow="Discovery · curated" title="Themes"
-                meta={!themes.loading && !themes.error ? `${systemThemes.length} themes` : undefined}>
+                meta={!themes.loading && !themes.error ? `${systemThemes.length} curated · ${myThemes.length} saved` : undefined}>
+                <button className="du3-cta ghost" onClick={generateBaskets} disabled={generatingBaskets}>{generatingBaskets ? 'Generating AI baskets…' : 'Generate AI baskets'}</button>
+                <p>AI names, thesis, risks and constituent weights from the public asset catalog. Saved as research baskets.</p>
+                {basketError && <p role="alert">{basketError}</p>}
                 {themes.loading ? (
                     <div style={{display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10}}>
                         {[0, 1, 2, 3, 4, 5].map(i => <SkeletonCard key={i} h={128}/>)}
@@ -592,7 +605,7 @@ export default function Markets() {
                 ) : themes.error ? (
                     <ErrorState title="Could not load themes" body={themes.error}
                         actions={<button className="du3-cta ghost" style={{height: 28, padding: '0 14px', fontSize: 11.5}} onClick={fetchThemes}>Retry</button>}/>
-                ) : systemThemes.length === 0 ? (
+                ) : systemThemes.length === 0 && myThemes.length === 0 ? (
                     <MktEmpty msg="No themes available right now."/>
                 ) : (
                     <>
@@ -611,7 +624,7 @@ export default function Markets() {
                                                     {t.ret1m == null ? 'Unavailable' : `${t.ret1m >= 0 ? '+' : ''}${(t.ret1m * 100).toFixed(1)}%`}
                                                 </span>
                                             </div>
-                                            <div style={{fontSize: 11.5, color: 'var(--ink-30)', lineHeight: 1.45, marginBottom: 10}}>{t.desc}</div>
+                                            <div style={{fontSize: 11.5, color: 'var(--ink-30)', lineHeight: 1.45, marginBottom: 10, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden'}}>{t.desc}</div>
                                             <div style={{paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.05)'}}>
                                                 <div style={{display: 'flex', gap: 0, marginBottom: 4}}>
                                                     <div style={{flex: 1}}>
@@ -619,7 +632,7 @@ export default function Markets() {
                                                         <div style={{fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--ink-10)', fontWeight: 500}}>{t.count}</div>
                                                     </div>
                                                 </div>
-                                                <div style={{fontSize: 9.5, color: 'var(--aurum-100)', opacity: 0.7, fontFamily: 'var(--font-mono)'}}>Forked · View detail →</div>
+                                                <div style={{fontSize: 9.5, color: 'var(--aurum-100)', opacity: 0.7, fontFamily: 'var(--font-mono)'}}>{t.forked_from === 'ai-generated' ? 'AI-generated' : 'Forked'} · View detail →</div>
                                             </div>
                                         </button>
                                     ))}
@@ -640,7 +653,7 @@ export default function Markets() {
                                         </span>
                                     </div>
                                     {/* Description */}
-                                    <div style={{fontSize: 11.5, color: 'var(--ink-30)', lineHeight: 1.45, marginBottom: 10}}>{t.desc}</div>
+                                    <div style={{fontSize: 11.5, color: 'var(--ink-30)', lineHeight: 1.45, marginBottom: 10, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden'}}>{t.desc}</div>
                                     {/* Stats row */}
                                     <div style={{paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.05)'}}>
                                         <div style={{display: 'flex', gap: 0, marginBottom: 8}}>
@@ -800,8 +813,8 @@ export default function Markets() {
                                 </div>
                                 <span style={{fontSize: 10.5, letterSpacing: '0.09em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600}}>{u.ex}</span>
                                 <span style={{fontFamily: 'var(--font-mono)', fontSize: 12.5, color: 'var(--ink-10)'}}>{fmtPrice(u)}</span>
-                                <span style={{fontFamily: 'var(--font-mono)', fontSize: 12, color: u.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)'}}>
-                                    {u.dayPct >= 0 ? '▲' : '▼'} {(Math.abs(u.dayPct) * 100).toFixed(2)}%
+                                <span style={{fontFamily: 'var(--font-mono)', fontSize: 12, color: u.dayPct == null ? 'var(--ink-50)' : u.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)'}}>
+                                    {u.dayPct == null ? '—' : `${u.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(u.dayPct) * 100).toFixed(2)}%`}
                                 </span>
                                 {/* Signal — backend field u.signal, shows — when absent */}
                                 {u.signal

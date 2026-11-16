@@ -36,7 +36,7 @@ export const V4_JOB_DEFS = {
     ],
     markets: [
         { id: 'j-market-data', name: 'Refresh market data',   desc: 'Pull indices, sectors, movers, and universe', duration: 2200 },
-        { id: 'j-themes',    name: 'Refresh themes',           desc: 'Recompute curated discovery themes',          duration: 1800 },
+        { id: 'j-themes',    name: 'Generate AI baskets',           desc: 'Create named thematic research baskets with AI',          duration: 1800 },
     ],
     terminal: [
         { id: 'j-market-data', name: 'Populate universe',     desc: 'Pull asset universe from connected providers', duration: 2200 },
@@ -57,7 +57,7 @@ const _jobApiCall = (jobId) => {
         case 'j-alerts':   return apiService.refreshPrices(); // re-evaluates price-based thresholds
         case 'j-ai':          return Promise.resolve(null); // handled separately below with polling
         case 'j-market-data': return apiService.refreshMarket();
-        case 'j-themes':      return Promise.resolve(null);
+        case 'j-themes':      return apiService.generateThematicBaskets();
         default:              return Promise.resolve(null);
     }
 };

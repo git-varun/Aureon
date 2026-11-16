@@ -816,6 +816,7 @@ export async function getGoalProgressMetrics(portfolioId: string, userId: string
 
 interface PortfolioState {
   total_value: number;
+  missing_prices: string[];
   positions: Record<string, { quantity: number; total_cost: number; asset_id: string | null }>;
   stock_values: Record<string, number>;
   sector_values: Record<string, number>;
@@ -892,6 +893,7 @@ export async function getPortfolioStateAtDate(
   transactions: Transaction[],
   priceHistoryByAsset: Map<string, Array<[Date, number]>>,
   assetsBySymbol: Map<string, Asset>,
+  strictHistory = false,
 ): Promise<PortfolioState> {
   const fxRateCache = new Map<string, number>();
   async function rateToInr(currency: string): Promise<number> {
@@ -954,18 +956,24 @@ export async function getPortfolioStateAtDate(
   const sectorValues: Record<string, number> = {};
   const weights: number[] = [];
   const sectors = new Set<string>();
+  const missingPrices: string[] = [];
 
   for (const [sym, pos] of Object.entries(positions)) {
     if (pos.quantity <= 0) continue;
     const asset = assetsBySymbol.get(sym);
     if (asset?.assetClass === "crypto_futures") continue;
 
-    const assetId = pos.asset_id;
+    const assetId = pos.asset_id ?? asset?.id ?? null;
     let price: number | null = null;
     if (assetId && priceHistoryByAsset.has(assetId)) {
-      price = closestPrice(priceHistoryByAsset.get(assetId)!, dt);
+      const series = priceHistoryByAsset.get(assetId)!;
+      if (strictHistory) {
+        const end = new Date(dt); end.setUTCHours(23, 59, 59, 999);
+        const prior = series.filter(([ts]) => ts <= end).at(-1);
+        price = prior && end.getTime() - prior[0].getTime() <= 7 * 86400000 ? prior[1] : null;
+      } else price = closestPrice(series, dt);
     }
-    if (price === null) continue;
+    if (price === null) { missingPrices.push(sym); continue; }
 
     const currency = inferCurrency(asset?.assetClass ?? null, sym, asset?.metadata ?? null);
     const val = pos.quantity * price * (await rateToInr(currency));
@@ -980,7 +988,7 @@ export async function getPortfolioStateAtDate(
     }
   }
 
-  return { total_value: totalVal, positions, stock_values: stockValues, sector_values: sectorValues, sectors, weights };
+  return { total_value: totalVal, missing_prices: missingPrices, positions, stock_values: stockValues, sector_values: sectorValues, sectors, weights };
 }
 
 /** Port of _clamp_trend_dates: builds the day-by-day date list for a trend

@@ -282,6 +282,7 @@ export const apiService = {
     getMarketIndices: () => handleRequest(API.get('/market/indices')),
     getMarketSectors: () => handleRequest(API.get('/market/sectors')),
     getMarketMovers: () => handleRequest(API.get('/market/movers')),
+    generateThematicBaskets: () => handleRequest(API.post('/market/themes/generate', {}, {timeout: 180000})),
     getMarketThemes: () => handleRequest(API.get('/market/themes')),
     getCryptoContext: () => handleRequest(API.get('/market/crypto-context')),
     getMarketTheme: (themeId) => handleRequest(API.get(`/market/themes/${themeId}`)),

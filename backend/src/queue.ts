@@ -1,3 +1,5 @@
+import { discoverAssetCatalogTask } from "./jobs/discoverAssetCatalog";
+import { prisma } from "./prisma";
 import { Worker, type Job } from "bullmq";
 import { ingestQuote } from "./jobs/ingestQuote";
 import { evaluateWatchlistAlertsTask } from "./jobs/evaluateWatchlistAlerts";
@@ -184,7 +186,7 @@ export async function registerGenerateSnapshotHistorySchedule(): Promise<void> {
 // meant to carry every cron-driven job cut over from Celery beat (see
 // migration plan Task 3), so a future job landing here only needs an entry
 // added, not a whole new Worker/queue wiring.
-const SCHEDULED_JOB_HANDLERS: Record<string, () => Promise<void>> = {
+const SCHEDULED_JOB_HANDLERS: Record<string, (logId?: number | null) => Promise<void>> = {
   sweepStaleJobLogs: sweepStaleJobLogsTask,
   refreshTrackedUniverse: refreshTrackedUniverseTask,
   refreshMutualFundNavs: refreshMutualFundNavsTask,
@@ -201,16 +203,19 @@ const SCHEDULED_JOB_HANDLERS: Record<string, () => Promise<void>> = {
   // run it, instead of the API process running it fire-and-forget in-process
   // and losing it on every restart.
   seedTrackedUniverses: seedTrackedUniversesTask,
+  discoverAssetCatalog: discoverAssetCatalogTask,
   generateSnapshotHistory: generateSnapshotHistoryTask,
 };
 
-export function startScheduledJobsWorker(): Worker<undefined, void> {
-  return new Worker<undefined, void>(
+export function startScheduledJobsWorker(): Worker<{logId?: number} | undefined, void> {
+  return new Worker<{logId?: number} | undefined, void>(
     SCHEDULED_JOBS_QUEUE_NAME,
-    async (job: Job<undefined>) => {
+    async (job: Job<{logId?: number} | undefined>) => {
       const handler = SCHEDULED_JOB_HANDLERS[job.name];
       if (!handler) return;
-      await handler();
+      const logId = job.data?.logId;
+      if (logId) await prisma.jobLog.update({where: {id: logId}, data: {status: "RUNNING", startedAt: new Date()}});
+      await handler(logId);
     },
     { connection },
   );
