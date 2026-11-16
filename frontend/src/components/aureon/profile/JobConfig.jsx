@@ -21,6 +21,9 @@ export const JOB_LABELS = {
     monthly_briefing: {label: 'Monthly Briefing', desc: 'Generate the monthly AI alpha briefing'},
     seed_price_history: {label: 'Price History Seed', desc: 'Backfill 1-year OHLCV price history'},
     validate_data_quality: {label: 'Data Quality Check', desc: 'Validate data integrity across the pipeline'},
+    asset_ai_analysis: {label: 'Asset AI analysis', desc: 'Claude research result'},
+    generate_snapshot_history: {label: 'Portfolio history', desc: 'Capture portfolio valuation history'},
+    backfill_mutual_fund_nav_history: {label: 'Fund NAV history', desc: 'Backfill historical mutual fund NAVs'},
     seed_tracked_universes: {label: 'Tracked Universe Seed', desc: 'One-time/manual bulk seed of the curated index-based tracked universes — not scheduled, run only when needed'},
     refresh_tracked_universe: {label: 'Tracked Universe Refresh', desc: 'Daily refresh of tracked (non-portfolio) assets not already covered by the hourly holdings/watchlist refresh'},
     sweep_stale_job_logs: {label: 'Stale Job Log Sweep', desc: 'Marks job runs stuck in RUNNING past the timeout as FAILED — internal housekeeping, no external provider'},
@@ -244,7 +247,7 @@ function JobRow({job, onUpdate, onRun, note}) {
                     last · {fmt(job.last_run_at)}
                 </span>
                 <button
-                    onClick={handleRun} disabled={!enabled || running || NOT_MANUALLY_RUNNABLE.has(job.job_name)}
+                    onClick={handleRun} disabled={!enabled || running || ["RUNNING", "PENDING"].includes(job.last_status) || NOT_MANUALLY_RUNNABLE.has(job.job_name)}
                     className="du3-cta" title={NOT_MANUALLY_RUNNABLE.get(job.job_name) || 'Run now'}
                 >
                     {running ? '…' : (
@@ -253,6 +256,7 @@ function JobRow({job, onUpdate, onRun, note}) {
                     Run
                 </button>
                 <button
+                    disabled={job.internal} title={job.internal ? "Required housekeeping" : "Enable automation"}
                     onClick={() => setEnabled(e => !e)}
                     aria-label="toggle"
                     style={{
@@ -479,7 +483,7 @@ export default function JobConfig() {
         }
     }, []);
 
-    useEffect(() => { load(); }, [load]);
+    useEffect(() => { load(); const timer = setInterval(() => load(true), 5000); return () => clearInterval(timer); }, [load]);
 
     const handleUpdate = async (jobName, enabled) => {
         try {
@@ -577,7 +581,7 @@ export default function JobConfig() {
                     color: 'var(--aurum-500)',
                     fontWeight: 700
                 }}>
-                    Scheduled Jobs
+                    Scheduled & Manual Jobs
                 </div>
                 {colHead}
                 {userJobs.map(job => (

@@ -247,7 +247,8 @@ export namespace $Enums {
   PENDING: 'PENDING',
   RUNNING: 'RUNNING',
   SUCCESS: 'SUCCESS',
-  FAILED: 'FAILED'
+  FAILED: 'FAILED',
+  SKIPPED: 'SKIPPED'
 };
 
 export type jobstatus = (typeof jobstatus)[keyof typeof jobstatus]

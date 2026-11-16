@@ -1,3 +1,6 @@
+import { QueueEvents } from "bullmq";
+import { bullmqConnection, QUOTES_QUEUE_NAME } from "../lib/jobs/queues";
+import { ProviderError } from "../lib/errors";
 import { prisma } from "../prisma";
 import { skipQuoteIngestion, resolveQuoteProvider } from "../lib/marketProviders/routing";
 import { quotesQueue } from "../queue";
@@ -24,20 +27,30 @@ async function listSymbolsForQuoteIngestion(): Promise<Array<{ symbol: string; a
 
 /** Port of ingest_all_quotes — enqueues one ingestQuote BullMQ job per
  * eligible held/watchlisted symbol (Celery's `.delay()` equivalent). */
-export async function refreshAllQuotes(): Promise<void> {
+export async function refreshAllQuotes(): Promise<Record<string,unknown>> {
   const assets = await listSymbolsForQuoteIngestion();
   if (assets.length === 0) {
     logger.info({ job: "refresh_prices" }, "no held/watchlisted symbols — nothing to enqueue");
-    return;
+    return {updated:0, warning:"No held or watchlisted symbols"};
   }
+  if (!(await quotesQueue.getWorkers()).length) throw new ProviderError("Price ingestion worker is offline. Start bun run worker before refreshing holdings.");
+  const events = new QueueEvents(QUOTES_QUEUE_NAME,{connection:bullmqConnection});
+  await events.waitUntilReady();
+  const tasks = [];
   let enqueued = 0;
+  try {
   for (const { symbol, assetClass } of assets) {
     if (skipQuoteIngestion(symbol, assetClass)) continue;
     const providerName = resolveQuoteProvider(symbol, assetClass);
-    await quotesQueue.add("ingestQuote", { providerName, symbol });
+    const task = await quotesQueue.add("ingestQuote", { providerName, symbol });
+    tasks.push(task);
     enqueued++;
   }
-  logger.info({ job: "refresh_prices", enqueued, total: assets.length }, "quote ingestion enqueued");
+    const outcomes=await Promise.allSettled(tasks.map(t=>t.waitUntilFinished(events,120000)));
+    const failed=outcomes.filter(r=>r.status==="rejected" || r.value!==true).length;
+    if(failed) throw new ProviderError(`${failed}/${enqueued} quotes failed. Review provider settings and retry.`);
+    return {updated:enqueued, attempted:assets.length};
+  } finally {await events.close();}
 }
 
 /** Port of refresh_prices_task (the @_skip_if_disabled("refresh_prices") /

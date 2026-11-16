@@ -1,16 +1,15 @@
-import { prisma } from "../../prisma";
-import { NotFoundError } from "../errors";
+import { resolveAssetIdentity } from "./assetIdentity";
+import { evaluateStoredAsset } from "./evaluateAsset";
 import { resolveQuoteProvider, skipQuoteIngestion } from "../marketProviders/routing";
 import { ingestQuote } from "../../jobs/ingestQuote";
 import { backfillHistory } from "./backfillHistory";
 import { getFundamentals, refreshAssetFundamentals } from "../marketProviders/fundamentals";
-import { fetchAndStore } from "../news/news";
+import { fetchAndStore, linkNewsAssets } from "../news/news";
 
 /** User-triggered, per-asset refresh with explicit partial outcomes. */
 export async function refreshAssetData(symbolRaw: string) {
-  const symbol = symbolRaw.toUpperCase().trim();
-  const asset = await prisma.asset.findUnique({ where: { symbol } });
-  if (!asset) throw new NotFoundError("Asset not found");
+  const asset = await resolveAssetIdentity(symbolRaw);
+  const symbol = asset.symbol;
   const provider = resolveQuoteProvider(symbol, asset.assetClass);
   const supported = !skipQuoteIngestion(symbol, asset.assetClass);
   const operations = {
@@ -34,5 +33,10 @@ export async function refreshAssetData(symbolRaw: string) {
     try { return [name, { status: await run(), error: null }]; }
     catch (err) { return [name, { status: "error", error: err instanceof Error ? err.message.slice(0, 300) : "Provider failed" }]; }
   })));
+  await linkNewsAssets(symbol);
+  if (supported) {
+    try { await evaluateStoredAsset(symbol); steps.evaluation = {status: "updated", error: null}; }
+    catch (error) { steps.evaluation = {status: "error", error: error instanceof Error ? error.message : "Evaluation failed"}; }
+  }
   return { symbol, fundamentals: await getFundamentals(symbol), steps };
 }

@@ -117,8 +117,8 @@ async function releaseJobLock(jobName: string, token: string): Promise<void> {
 async function dispatchWithRunner(jobName: string, runner: (logId: number) => Promise<void>): Promise<string> {
   const taskId = uuidv4();
   const requiredProvider = PROVIDER_REQUIRED_JOBS[jobName];
-  if (requiredProvider) {
-    const ttl = JOB_LOCK_TTL_SECONDS[jobName] ?? 600;
+  {
+    const ttl = JOB_LOCK_TTL_SECONDS[jobName] ?? 7200;
     const acquired = await tryAcquireJobLock(jobName, taskId, ttl);
     if (!acquired) throw new ConflictError(`Job '${jobName}' is already running — rejected duplicate dispatch`);
   }
@@ -141,7 +141,7 @@ async function dispatchWithRunner(jobName: string, runner: (logId: number) => Pr
   void runner(log.id)
     .catch(() => {})
     .finally(() => {
-      if (requiredProvider) void releaseJobLock(jobName, taskId);
+      void releaseJobLock(jobName, taskId);
     });
 
   return taskId;
@@ -188,7 +188,10 @@ export async function dispatchPortfolioJob(jobName: string, portfolioId: string)
 
   if (jobName === "backfill_binance_spot") {
     const { backfillBinanceSpotTask } = await import("../../jobs/backfillBinanceSpot");
-    return dispatchWithRunner(jobName, (logId) => backfillBinanceSpotTask(logId, portfolioId));
+    return dispatchWithRunner(jobName, async (logId) => {
+      await prisma.jobLog.update({where:{id:logId},data:{resultSummary:{portfolio_id:portfolioId}}});
+      await backfillBinanceSpotTask(logId, portfolioId);
+    });
   }
   throw new ConfigurationError(`Job '${jobName}' has no dispatchable runner in the Node backend yet`);
 }

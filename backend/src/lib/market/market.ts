@@ -7,7 +7,10 @@ import { classify } from "./classify";
 import { SYMBOL_SECTOR_MAP, INDEX_META } from "./constants";
 import { looksLikeSymbol } from "../marketProviders/routing";
 import { resolveAndTrackSymbol } from "./resolveAndTrack";
-import { refreshPricesTask } from "../../jobs/refreshPrices";
+import { ingestQuote } from "../../jobs/ingestQuote";
+import { backfillHistory } from "./backfillHistory";
+import { ensureTrackedAsset } from "../jobs/ingestionRepo";
+import { resolveQuoteProvider } from "../marketProviders/routing";
 import { adminBackfillAssets } from "../../jobs/adminMaintenance";
 
 /** Port of MarketService.get_asset_snapshot. */
@@ -52,6 +55,7 @@ export async function getAssetFeatures(assetId: string): Promise<Record<string, 
 }
 
 export interface IndexOut {
+  symbol?: string;
   sym: string;
   region: string;
   value: number;
@@ -65,6 +69,7 @@ export async function getIndices(): Promise<IndexOut[]> {
     const quote = await prisma.latestQuote.findUnique({ where: { symbol } });
     if (!quote) continue; // not yet ingested — skip rather than fabricate
     results.push({
+      symbol,
       sym: displayName,
       region,
       value: Number(quote.price),
@@ -251,9 +256,21 @@ export async function getUniverse(search?: string): Promise<SearchResultOut[]> {
  * frontend's apiService.refreshMarket()/AdminPanel button never reads
  * task_id (fire-and-forget UI state only), so null here is not a
  * regression, just an honest reflection of what actually exists. */
-export async function refreshMarket(): Promise<{ status: string; task_id: null }> {
-  await refreshPricesTask();
-  return { status: "queued", task_id: null };
+export async function refreshMarket() {
+  const results: Array<{symbol: string; status: string; error?: string}> = [];
+  const watchlisted = await prisma.watchlistSymbol.findMany({select:{symbol:true}});
+  const tracked = await prisma.asset.findMany({where: {OR: [{isTracked: true}, {symbol:{in:watchlisted.map(w=>w.symbol)}}, {id: {in: (await prisma.position.findMany({select:{assetId:true}})).flatMap(p=>p.assetId?[p.assetId]:[])}}]}});
+  const targets = new Map<string, {symbol: string; name: string; assetClass: string}>([...INDEX_META.map(i=>[i.symbol,{symbol:i.symbol,name:i.displayName,assetClass:'index'}] as const),...tracked.map(a=>[a.symbol,a] as const)]);
+  for (const asset of targets.values()) {
+    try {
+      const stored = await ensureTrackedAsset(asset.symbol,asset.name,asset.assetClass);
+      const provider = asset.assetClass === 'index' ? 'yahoo' : resolveQuoteProvider(asset.symbol,asset.assetClass);
+      if (!await ingestQuote(provider,asset.symbol)) throw new Error('All enabled quote providers failed');
+      await backfillHistory(stored.id,asset.symbol,provider);
+      results.push({symbol:asset.symbol,status:'updated'});
+    } catch(e) {results.push({symbol:asset.symbol,status:'failed',error:e instanceof Error?e.message:'Refresh failed'});}
+  }
+  return {status: results.every(r=>r.status==='updated')?'completed':'partial', results};
 }
 
 /** Port of MarketService's POST /market/symbols/{symbol}/backfill handler

@@ -31,6 +31,7 @@ export interface AssetSnapshotResult {
  * every process_asset_snapshot run adds a fresh row, same day or not). */
 export async function buildAssetSnapshot(assetId: string, indicators: Partial<TechnicalIndicators>): Promise<AssetSnapshotResult> {
   const quote = await prisma.latestQuote.findFirst({ where: { assetId } });
+  const fundamentals = await prisma.assetFundamentals.findUnique({where: {assetId}});
   const price = quote?.price != null ? Number(quote.price) : null;
   const volume = quote?.volume != null ? Number(quote.volume) : null;
   const symbol = quote?.symbol ?? null;
@@ -46,8 +47,8 @@ export async function buildAssetSnapshot(assetId: string, indicators: Partial<Te
     create: {
       assetId,
       price,
-      marketCap: null,
-      peRatio: null,
+      marketCap: fundamentals?.marketCap ?? null,
+      peRatio: fundamentals?.trailingPe ?? null,
       rsi: rsiVal,
       momentumScore: momentumVal,
       volatilityScore: volatilityVal,
@@ -58,6 +59,8 @@ export async function buildAssetSnapshot(assetId: string, indicators: Partial<Te
     },
     update: {
       price,
+      marketCap: fundamentals?.marketCap ?? undefined,
+      peRatio: fundamentals?.trailingPe ?? undefined,
       rsi: rsiVal,
       momentumScore: momentumVal,
       volatilityScore: volatilityVal,

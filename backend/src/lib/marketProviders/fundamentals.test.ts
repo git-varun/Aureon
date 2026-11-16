@@ -14,6 +14,7 @@ describe("shared fundamentals ingestion", () => {
   const symbol = "DATA_TEST.NS";
   beforeEach(async () => {
     vi.resetAllMocks();
+    await prisma.providerConfig.updateMany({where:{providerName:"finnhub"},data:{enabled:true}});
     id = randomUUID();
     const now = new Date();
     await prisma.asset.create({ data: { id, symbol, name: "Research asset", assetClass: "equity", createdAt: now, updatedAt: now } });

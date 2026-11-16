@@ -52,7 +52,7 @@ const apiRecToFE = (r) => ({
     status: r.status,
     strength: r.strength || null,
     action: r.action || r.recommendation_state || null,
-    scope: r.scope || (r.symbol ? { ref: r.symbol, type: 'equity' } : null),
+    scope: r.scope || (r.symbol ? { kind: 'asset', ref: r.symbol, type: 'equity' } : null),
     title: r.title || (r.recommendation_state && r.symbol ? `${r.recommendation_state} ${r.symbol}` : null),
     impactOneLine: r.impactOneLine || r.impact_one_line || null,
     // confidence_score comes off the wire as a 0-1 fraction; every consumer
@@ -61,7 +61,7 @@ const apiRecToFE = (r) => ({
     horizon: r.horizon || null,
     change: r.change || null,
     impact: r.impact || null,
-    reasoning: r.reasoning || r.explanation?.confidence_factors || null,
+    reasoning: r.reasoning || (r.explanation?.reasoning ? {Rationale: r.explanation.reasoning} : null),
     conflictsWith: r.conflictsWith || r.conflicts_with || [],
     signalIds: r.signalIds || r.signal_ids || [],
     createdAt: r.createdAt || r.created_at || null,
@@ -95,7 +95,7 @@ export const AppProvider = ({children}) => {
             ext_id: r.ext_id || r.id,
             impact: r.impact || {
                 ret: {
-                    delta: r.predicted_impact,
+                    delta: r.outcome?.predicted_impact ?? r.predicted_impact,
                     horizon: r.horizon
                 }
             }
@@ -218,11 +218,7 @@ export const AppProvider = ({children}) => {
         } catch { /* ignore */ }
         return PROFILE_DEFAULT;
     });
-    const saveProfile = useCallback((next) => {
-        setProfile(next);
-        try {
-            localStorage.setItem('aureon.profile', JSON.stringify(next));
-        } catch { /* ignore */ }
+    const saveProfile = useCallback(async (next) => {
         const payload = {
             first_name: next.first,
             last_name: next.last,
@@ -237,11 +233,14 @@ export const AppProvider = ({children}) => {
         // Returned so callers (UserProfile.jsx) can tell persistence actually
         // failed instead of always showing a success toast once local state
         // and localStorage are updated.
-        return apiService.updateCurrentUserProfile(payload);
+        const saved = await apiService.updateCurrentUserProfile(payload);
+        const persisted = {...next, annualTarget: saved.target_profit_pct == null ? '' : String(saved.target_profit_pct), monthlySavings: saved.monthly_saving == null ? '' : String(saved.monthly_saving)};
+        setProfile(persisted);
+        try { localStorage.setItem('aureon.profile', JSON.stringify(persisted)); } catch { /* optional cache */ }
+        return saved;
     }, []);
 
     useEffect(() => {
-        if (!hydrated) return;
         apiService.getCurrentUserProfile()
             .then(data => {
                 if (data) {
@@ -252,8 +251,8 @@ export const AppProvider = ({children}) => {
                         phone: data.phone || curr.phone,
                         bio: data.bio || curr.bio,
                         riskProfile: data.risk_profile ? (data.risk_profile.charAt(0).toUpperCase() + data.risk_profile.slice(1)) : curr.riskProfile,
-                        annualTarget: data.target_profit_pct != null ? String(data.target_profit_pct) : curr.annualTarget,
-                        monthlySavings: data.monthly_saving != null ? String(data.monthly_saving) : curr.monthlySavings,
+                        annualTarget: data.target_profit_pct != null ? String(data.target_profit_pct) : '',
+                        monthlySavings: data.monthly_saving != null ? String(data.monthly_saving) : '',
                         swingTrading: data.swing_trading_enabled ?? curr.swingTrading,
                         workingArea: data.working_area || curr.workingArea,
                     }));
@@ -271,7 +270,6 @@ export const AppProvider = ({children}) => {
             ...(recs.applied || []),
             ...(recs.dismissed || []),
         ].map(apiRecToFE);
-        if (all.length === 0) return;
         setAllRecs(all);
         setActive((recs.active || []).map(r => r.ext_id));
         setApplied((recs.applied || []).map(r => ({

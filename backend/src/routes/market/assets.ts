@@ -4,6 +4,7 @@ import {prisma} from "../../prisma";
 import {NotFoundError, ValidationError} from "../../lib/errors";
 import {getCachedQuote} from "../../lib/marketProviders/redisRateLimit";
 import {getChart} from "../../lib/marketProviders/chart";
+import {evaluateStoredAsset} from "../../lib/market/evaluateAsset";
 import {refreshAssetData} from "../../lib/market/refreshAssetData";
 import {getFundamentals} from "../../lib/marketProviders/fundamentals";
 import {getStatement, type StatementType} from "../../lib/marketProviders/alphavantage";
@@ -48,6 +49,7 @@ assetsRouter.get("/assets/:symbol/quote", async (req, res) => {
     price = Number(quote.price);
   }
 
+  const fundamentals = await prisma.assetFundamentals.findUnique({where: {assetId: quote?.assetId ?? "00000000-0000-0000-0000-000000000000"}});
   res.json({
     symbol,
     asset_id: quote?.assetId ?? null,
@@ -57,9 +59,11 @@ assetsRouter.get("/assets/:symbol/quote", async (req, res) => {
     previous_close: null,
     high: null,
     low: null,
-    high_52w: null,
-    low_52w: null,
-    last_updated: toPythonIsoString(new Date()),
+    high_52w: fundamentals?.high52w == null ? null : Number(fundamentals.high52w),
+    low_52w: fundamentals?.low52w == null ? null : Number(fundamentals.low52w),
+    volume: quote?.volume == null ? null : Number(quote.volume),
+    source: quote?.provider ?? null,
+    last_updated: quote?.updatedAt ? toPythonIsoString(quote.updatedAt) : null,
   });
 });
 
@@ -108,8 +112,9 @@ assetsRouter.get("/assets/:symbol/analyst-signals", async (req, res) => {
 // Real per-symbol signals exist at GET /signals/{symbol} above; the
 // frontend does not call this endpoint (see TechnicalTab.jsx). Faithfully
 // ported as the same 501, not a fabricated 200.
-assetsRouter.post("/signals/generate/:symbol", (_req, res) => {
-  res.status(501).json({ detail: "Signal generation via this endpoint is not implemented." });
+assetsRouter.post("/signals/generate/:symbol", async (req, res) => {
+  await refreshAssetData(String(req.params.symbol));
+  res.json(await evaluateStoredAsset(String(req.params.symbol)));
 });
 
 // Port of AssetsService.get_aureon_asset (GET /aureon/assets/{ticker}).

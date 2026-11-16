@@ -76,7 +76,7 @@ export const RunMenu = ({screen, ticker}) => {
                     {jobs.map(j => {
                         const r = running.find(x => x.jobId === j.id && x.screen === screen && (!ticker || x.ticker === ticker));
                         const hist = jobHistory[j.id];
-                        const status = r ? 'running' : (hist ? 'ok' : 'idle');
+                        const status = r ? 'running' : (hist?.status || 'idle');
                         const dotClass = `${s.jobDot} ${status === 'running' ? s.jobDotRunning : status === 'ok' ? s.jobDotDone : s.jobDotIdle}`;
                         return (
                             <button
@@ -89,7 +89,7 @@ export const RunMenu = ({screen, ticker}) => {
                                     <span className={dotClass}/>
                                     <span className={s.jobName}>{j.name}</span>
                                     <span className={`${s.jobStatus}${status === 'running' ? ' ' + s.jobStatusRunning : ''}`}>
-                                        {status === 'running' ? `${Math.round(_jobProgress(r) * 100)}%` : (hist ? _fmtAgo(hist.last) : 'never')}
+                                        {status === 'running' ? `${Math.round(_jobProgress(r) * 100)}%` : (status === 'error' ? `Failed: ${hist.error || 'Check history'}` : hist ? _fmtAgo(hist.last) : 'never')}
                                     </span>
                                 </div>
                                 <div className={s.jobDesc}>{j.desc}</div>

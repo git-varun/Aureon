@@ -14,6 +14,7 @@ export async function wrapJobExecution<T>(
 ): Promise<void> {
   if (await isResetInProgress()) {
     logger.warn({ job: jobName }, "job skipped — data reset in progress");
+    if (logId != null) await logJobEnd(logId, "SKIPPED", {error: "Data reset in progress"});
     return;
   }
 
@@ -45,7 +46,7 @@ export async function skipIfDisabled(jobName: string, logId: number | null): Pro
   if (job !== null && !job.enabled) {
     logger.info({ job: jobName }, "job skipped — JobConfig.enabled is False");
     if (logId !== null) {
-      await logJobEnd(logId, "SUCCESS", { error: "skipped — JobConfig.enabled is False" });
+      await logJobEnd(logId, "SKIPPED", { error: "skipped — JobConfig.enabled is False" });
     }
     return true;
   }

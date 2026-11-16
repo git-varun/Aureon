@@ -144,7 +144,8 @@ function QuoteSection({ticker, price}) {
     const retry = useCallback(() => setAttempt(a => a + 1), []);
     const status = state.loading ? 'loading' : state.error ? 'error' : 'ok';
 
-    const q = state.data;
+    const rawQuote = state.data;
+    const q = rawQuote ? {...rawQuote, prevClose: rawQuote.previous_close, dayLow: rawQuote.low, dayHigh: rawQuote.high, wk52Low: rawQuote.low_52w, wk52High: rawQuote.high_52w, avgVol: rawQuote.avg_volume} : null;
     const fp = (n) => n != null ? n.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '—';
     const fv = (n) => n == null ? '—' : n >= 1_000_000 ? (n / 1_000_000).toFixed(1) + 'M' : (n / 1000).toFixed(0) + 'K';
 
@@ -164,7 +165,7 @@ function QuoteSection({ticker, price}) {
     const freshChip = (
         <span style={{display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--ink-40)'}}>
             <span style={{width: 5, height: 5, borderRadius: 999, background: 'var(--ink-40)', flexShrink: 0}}/>
-            {q?.price != null ? 'Live' : 'Not yet available'}
+            {q?.last_updated ? `${q.source || 'Stored quote'} · ${new Date(q.last_updated).toLocaleString()}` : 'Not yet available'}
         </span>
     );
 
@@ -336,7 +337,7 @@ function TechnicalSection({ticker, allRecs, onNavigateRecs}) {
     const handleGenerate = useCallback(() => {
         if (generating) return;
         setGenerating(true);
-        apiService.getAssetSignal(ticker)
+        apiService.generateAssetSignal(ticker)
             .then(() => setAttempt(a => a + 1))
             .catch(() => setAttempt(a => a + 1))
             .finally(() => setGenerating(false));
@@ -608,7 +609,8 @@ function AITakeSection({ticker, rec, active, apply, openModal}) {
             {analysis.loading && <p>Loading saved analysis…</p>}
             {!analysis.loading && !d && !analysis.pending && <p>No saved analysis yet. Run analysis using the available asset data.</p>}
             {d && <>
-                <p style={{lineHeight: 1.7, whiteSpace: 'pre-wrap'}}>{d.take}</p>
+                <p style={{lineHeight: 1.6, whiteSpace: 'pre-wrap'}}>{d.take.split(/\s+/).slice(0, 70).join(' ')}{d.take.split(/\s+/).length > 70 ? '…' : ''}</p>
+                {d.take.split(/\s+/).length > 70 && <details><summary>Read full analysis</summary><p style={{whiteSpace: 'pre-wrap'}}>{d.take}</p></details>}
                 <div style={{fontSize: 12, color: 'var(--ink-30)'}}>
                     {d.recommended_action ? `Research view: ${d.recommended_action}` : 'Insufficient evidence for a directional recommendation'}
                     {d.generated_at && ` · ${new Date(d.generated_at).toLocaleString()}`} {d.model && ` · ${d.model}`}

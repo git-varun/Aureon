@@ -24,6 +24,7 @@ describe("refreshFundamentalsTask — source attribution (BUG-H)", () => {
   const symbol = "BUGH_FUND_TEST";
 
   beforeEach(async () => {
+    await testPrisma.providerConfig.updateMany({where:{providerName:"finnhub"},data:{enabled:true}});
     yahooGetFundamentals.mockReset();
     finnhubGetFundamentals.mockReset().mockResolvedValue({});
     assetId = uuidv4();

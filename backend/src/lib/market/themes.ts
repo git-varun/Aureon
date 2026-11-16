@@ -209,8 +209,8 @@ export async function listThemes(
 export interface ThemeConstituent {
   sym: string;
   name: string;
-  price: number;
-  rsi: number;
+  price: number | null;
+  rsi: number | null;
   sector: string | null;
   class: string;
 }
@@ -234,7 +234,7 @@ export async function getThemeDetail(
   const constituents: ThemeConstituent[] = [];
   for (const sym of theme.symbols) {
     const { quote, asset } = await getQuoteAndAsset(sym);
-    const price = quote && quote.price !== null ? Number(quote.price) : 100.0;
+    const price = quote && quote.price !== null ? Number(quote.price) : null;
     const name = asset ? asset.name : sym;
     // Port of Python's `metadata.get("sector") if isinstance(metadata, dict)
     // else "General"` — deliberately NOT the same "General" default used by
@@ -247,7 +247,7 @@ export async function getThemeDetail(
       : "General";
 
     const snap = quote?.assetId ? await prisma.assetSnapshot.findUnique({ where: { assetId: quote.assetId } }) : null;
-    const rsi = snap && snap.rsi !== null ? Number(snap.rsi) : 50.0;
+    const rsi = snap && snap.rsi !== null ? Number(snap.rsi) : null;
 
     constituents.push({
       sym,
@@ -272,10 +272,10 @@ export async function getThemeDetail(
 }
 
 export interface ThemeSignalsResult {
-  rsi: number;
+  rsi: number | null;
   macd: null;
   adx: null;
-  conf: number;
+  conf: number | null;
   trend: string;
 }
 
@@ -299,6 +299,7 @@ export async function getThemeSignals(
     }
   }
 
+  if (!rsis.length) return {rsi:null,macd:null,adx:null,conf:null,trend:"Unavailable"};
   const avgRsi = rsis.length > 0 ? rsis.reduce((a, b) => a + b, 0) / rsis.length : 55.0;
   const trend = avgRsi > 55 ? "Bullish" : avgRsi < 45 ? "Bearish" : "Neutral";
   // Python: min(90, max(50, int(50 + abs(avg_rsi - 50)))) — int() truncates

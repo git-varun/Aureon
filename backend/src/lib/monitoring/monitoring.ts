@@ -1,5 +1,6 @@
 import os from "os";
 import Redis from "ioredis";
+import { aiProviderStatus } from "../ai/providers/claudeQueue";
 import { prisma } from "../../prisma";
 import { NotFoundError } from "../errors";
 import { quotesQueue, watchlistAlertsQueue } from "../jobs/queues";
@@ -63,7 +64,8 @@ export async function getDependenciesStatus(): Promise<Record<string, string>> {
   const bullmqStatus = await checkBullmqWorkers();
   const scheduledJobsStatus = await checkScheduledJobsHealth();
 
-  return { postgresql: postgresStatus, redis: redisStatus, bullmq: bullmqStatus, scheduledJobs: scheduledJobsStatus };
+  const ai = await aiProviderStatus();
+  return { postgresql: postgresStatus, redis: redisStatus, ingestion_workers: bullmqStatus, ai_worker: ai.worker_connected ? "healthy" : ai.provider === "claude_cli" ? "offline" : "not required", scheduledJobs: scheduledJobsStatus };
 }
 
 /** Port of MonitoringService.get_provider_health — quote-provider half only.

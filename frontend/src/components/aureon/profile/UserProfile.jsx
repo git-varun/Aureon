@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {toast} from 'react-hot-toast';
 import {useApp} from '@/components/aureon/store';
@@ -19,14 +19,7 @@ const Field = ({label, children, full}) => (
     </label>
 );
 
-const RISK_OPTIONS = [
-    {value: 'conservative', label: 'Conservative'},
-    {value: 'moderate',     label: 'Moderate'},
-    {value: 'balanced',     label: 'Balanced'},
-    {value: 'speculative',  label: 'Speculative'},
-];
-
-export default function UserProfile({form, setForm, isDirty, setIsDirty}) {
+export default function UserProfile({form, setForm, setIsDirty}) {
     const navigate = useNavigate();
     const {profile, saveProfile} = useApp() || {};
     const [saving, setSaving] = useState(false);
@@ -115,28 +108,9 @@ export default function UserProfile({form, setForm, isDirty, setIsDirty}) {
 
                     {/* Investment profile */}
                     <div style={{fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, paddingTop: 22, paddingBottom: 12, marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.06)'}}>Investment profile</div>
-                    <div style={{marginBottom: 4}}>
-                        <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-30)', fontWeight: 600, marginBottom: 4}}>Risk profile</div>
-                        <div style={{fontSize: 11, color: 'var(--ink-40)', marginBottom: 8}}>Used to calibrate recommendation aggressiveness and stop-loss thresholds.</div>
-                        <div style={{display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 6}}>
-                            {RISK_OPTIONS.map(opt => {
-                                const active = form.risk_profile === opt.value;
-                                return (
-                                    <button key={opt.value} onClick={() => updateForm(f => ({...f, risk_profile: opt.value}))} style={{
-                                        height: 34, borderRadius: 6, cursor: 'pointer', fontSize: 12,
-                                        background: active ? 'rgba(201,168,106,0.14)' : 'rgba(255,255,255,0.04)',
-                                        border: `1px solid ${active ? 'rgba(201,168,106,0.35)' : 'rgba(255,255,255,0.08)'}`,
-                                        color: active ? 'var(--aurum-100)' : 'var(--ink-30)',
-                                        fontFamily: 'var(--font-ui)', fontWeight: active ? 500 : 400,
-                                        transition: 'all 120ms',
-                                    }}>{opt.label}</button>
-                                );
-                            })}
-                        </div>
-                    </div>
                     <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 14}}>
                         <Field label="Annual target %">
-                            <div style={{fontSize: 11, color: 'var(--ink-40)', marginBottom: 6}}>AI briefings flag when YTD annualised return falls below this pace.</div>
+                            <div style={{fontSize: 11, color: 'var(--ink-40)', marginBottom: 6}}>Optional objective supplied to AI research.</div>
                             <div style={{position: 'relative'}}>
                                 <input type="number" min="0" max="1000" step="0.1" value={form.target_profit_pct}
                                     onChange={e => updateForm(f => ({...f, target_profit_pct: e.target.value}))}
@@ -145,7 +119,7 @@ export default function UserProfile({form, setForm, isDirty, setIsDirty}) {
                             </div>
                         </Field>
                         <Field label="Monthly savings (INR)">
-                            <div style={{fontSize: 11, color: 'var(--ink-40)', marginBottom: 6}}>Used to project goal timelines and flag under-deployment.</div>
+                            <div style={{fontSize: 11, color: 'var(--ink-40)', marginBottom: 6}}>Optional monthly contribution objective supplied to AI research.</div>
                             <div style={{position: 'relative'}}>
                                 <span style={{position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--ink-30)', fontFamily: 'var(--font-mono)', pointerEvents: 'none'}}>₹</span>
                                 <input type="number" min="0" step="100" value={form.monthly_saving}
@@ -154,34 +128,6 @@ export default function UserProfile({form, setForm, isDirty, setIsDirty}) {
                             </div>
                         </Field>
                     </div>
-
-                    {/* Trading style */}
-                    <div style={{fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, paddingTop: 22, paddingBottom: 12, marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.06)'}}>Trading style</div>
-                    <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4}}>
-                        <span style={{fontSize: 13, color: 'var(--ink-10)'}}>Enable swing trading signals</span>
-                        <button
-                            onClick={() => updateForm(f => ({...f, swing_trading_enabled: !f.swing_trading_enabled}))}
-                            style={{
-                                width: 40, height: 22, borderRadius: 999, padding: 2, flexShrink: 0,
-                                background: form.swing_trading_enabled ? 'rgba(201,168,106,0.35)' : 'rgba(255,255,255,0.12)',
-                                border: 'none', cursor: 'pointer',
-                                display: 'flex', alignItems: 'center', justifyContent: form.swing_trading_enabled ? 'flex-end' : 'flex-start',
-                                transition: 'background 160ms var(--ease-std)',
-                            }}
-                        >
-                            <span style={{
-                                width: 16, height: 16, borderRadius: 999,
-                                background: form.swing_trading_enabled ? 'var(--aurum-500)' : 'var(--ink-40)',
-                                transition: 'background 160ms var(--ease-std)',
-                            }}/>
-                        </button>
-                    </div>
-                    <div style={{fontSize: 11, color: 'var(--ink-40)', marginBottom: 14}}>Enables short-horizon (2–10 day) trade recommendations alongside position sizing.</div>
-                    <Field label="Location / industry">
-                        <div style={{fontSize: 11, color: 'var(--ink-40)', marginBottom: 6}}>Helps filter out sector-conflict signals (e.g., employer stock).</div>
-                        <input value={form.working_area} onChange={e => updateForm(f => ({...f, working_area: e.target.value}))}
-                            placeholder="e.g. Software Engineering, Bangalore" style={inputStyle}/>
-                    </Field>
 
                     {/* Trading activity navigation */}
                     <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, marginTop: 24, marginBottom: 12}}>Trading activity</div>

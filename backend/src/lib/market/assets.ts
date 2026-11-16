@@ -1,3 +1,4 @@
+import {resolveAssetIdentity} from "./assetIdentity";
 import {prisma} from "../../prisma";
 import {NotFoundError, ValidationError} from "../errors";
 import {computeDayPct} from "../marketProviders/sectors";
@@ -73,7 +74,7 @@ export async function searchAssets(searchTerm: string): Promise<{ data: unknown[
 
 /** Port of AssetsService.get_signal. */
 export async function getSignal(symbolRaw: string): Promise<SignalResult> {
-  const symbol = symbolRaw.toUpperCase().trim();
+  const symbol = (await resolveAssetIdentity(symbolRaw)).symbol;
 
   if (isUnresolvableForSignal(symbol)) {
     return {
@@ -90,9 +91,13 @@ export async function getSignal(symbolRaw: string): Promise<SignalResult> {
   if (!quote) throw new NotFoundError("Signal not found");
 
   const snap = quote.assetId ? await prisma.assetSnapshot.findUnique({ where: { assetId: quote.assetId } }) : null;
-  if (!snap || snap.rsi === null) throw new NotFoundError("Signal not available yet");
+  if (!snap || snap.rsi === null) {
+    const technicals = await getTechnicalsFromHistory(symbol);
+    if (technicals.rsi == null) throw new NotFoundError("Signal needs at least 26 daily closes; refresh data first");
+    return {...signalFromRsi(symbol, technicals.rsi), created_at: technicals.as_of};
+  }
 
-  return signalFromRsi(symbol, Number(snap.rsi));
+  return {...signalFromRsi(symbol, Number(snap.rsi)), created_at: toPythonIsoString(snap.updatedAt)};
 }
 
 export interface TechnicalsResult {
@@ -126,7 +131,7 @@ const HISTORY_FETCH_ROWS = 400;
  * getTechnicalIndicators uses for the scheduled-job path, but sources closes
  * from the DB instead of a fresh Yahoo fetch. */
 export async function getTechnicalsFromHistory(symbolRaw: string): Promise<TechnicalsResult> {
-    const symbol = symbolRaw.toUpperCase().trim();
+    const symbol = (await resolveAssetIdentity(symbolRaw)).symbol;
 
     const quote = await prisma.latestQuote.findUnique({where: {symbol}});
     if (!quote || !quote.assetId) throw new NotFoundError("Asset not found");

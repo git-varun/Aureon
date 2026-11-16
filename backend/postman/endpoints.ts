@@ -18,6 +18,8 @@ export interface Endpoint {
 }
 
 export const ENDPOINTS: Endpoint[] = [
+  {method:"GET",path:"/api/v1/analytics/decisions/metrics",folder:"ai",name:"Decision outcome metrics",expectStatus:[200]},
+  {method:"GET",path:"/api/v1/analytics/decisions/history",folder:"ai",name:"Decision and AI history",expectStatus:[200]},
   // --- ai ---
   { method: "GET", path: "/api/v1/analytics/ai/provider", folder: "ai", name: "Get active AI provider", expectStatus: [200] },
   { method: "POST", path: "/api/v1/ai/global", folder: "ai", name: "Generate global briefing", expectStatus: [200] },

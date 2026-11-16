@@ -1,3 +1,4 @@
+import { prisma } from "../../prisma";
 import { ProviderError } from "../errors";
 
 const NAV_ALL_URL = "https://www.amfiindia.com/spages/NAVAll.txt";
@@ -33,6 +34,8 @@ function parseNavAll(text: string): Map<string, number> {
 /** Port of AmfiAdapter.get_all_navs — AMFI's daily NAVAll.txt is a single
  * bulk file covering every scheme, not a per-symbol API. */
 export async function getAllNavs(): Promise<Map<string, number>> {
+  const config=await prisma.providerConfig.findUnique({where:{providerName:"mfapi"}});
+  if(config && !config.enabled) throw new ProviderError("AMFI NAV feed is disabled in Connections");
   try {
     const res = await fetch(NAV_ALL_URL, { signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

@@ -66,7 +66,7 @@ export async function fetchAndStore(symbolRaw: string): Promise<number> {
     );
   }
 
-  if (allPayloads.length === 0) return 0;
+  if (allPayloads.length === 0) { await linkNewsAssets(symbol); return 0; }
 
   // Cross-provider dedup: Finnhub re-syndicates Yahoo/SeekingAlpha content
   // under its own article URLs, so the url-only unique constraint lets the
@@ -115,9 +115,7 @@ export async function fetchAndStore(symbolRaw: string): Promise<number> {
     }
   }
 
-  if (newCount > 0) {
-    await linkNewsAssets(symbol);
-  }
+  await linkNewsAssets(symbol);
 
   return newCount;
 }
@@ -137,7 +135,7 @@ export function normalizeNewsTitle(title: string): string {
 }
 
 /** Port of NewsService._link_news_assets. */
-async function linkNewsAssets(symbol: string): Promise<void> {
+export async function linkNewsAssets(symbol: string): Promise<void> {
   const quote = await prisma.latestQuote.findUnique({ where: { symbol } });
   if (!quote || !quote.assetId) return;
 

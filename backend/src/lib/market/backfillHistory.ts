@@ -1,3 +1,4 @@
+import { prisma } from "../../prisma";
 import { v5 as uuidv5 } from "uuid";
 import { QUOTE_FALLBACK_CANDIDATES, yahooCanServeCryptoSymbol } from "../marketProviders/routing";
 import { getPriceHistory as getYahooPriceHistory } from "../marketProviders/yahoo";
@@ -41,6 +42,8 @@ export async function backfillHistory(assetId: string, symbol: string, providerN
   }
 
   for (const candidate of candidateNames) {
+    const config = await prisma.providerConfig.findUnique({where:{providerName:candidate}});
+    if (config && !config.enabled) continue;
     const fn = HISTORY_PROVIDERS[candidate];
     if (!fn) continue;
     try {

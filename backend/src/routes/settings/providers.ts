@@ -55,7 +55,7 @@ providersRouter.post("/providers/:name/health-check", async (req, res) => {
   if (!provider) throw new NotFoundError(`Provider ${name} not found`);
 
   const check = PROVIDER_HEALTH_CHECKS[name];
-  const disabled = !provider.enabled || provider.status === "PLANNED" || provider.status === "DISABLED";
+  const disabled = provider.status === "PLANNED" || provider.status === "DISABLED";
   const healthy = !check || disabled ? null : await check();
 
   res.json({ provider_name: name, healthy, checked_at: new Date().toISOString() });
@@ -156,9 +156,10 @@ providersRouter.put("/allocation_targets/:assetClass", async (req, res) => {
   }
   if (targetPct === undefined) throw new RequestValidationError("Either target_pct or target must be provided");
 
-  if (body.band_low_pct !== undefined && !inRange01(body.band_low_pct)) throw new RequestValidationError("band_low_pct must be between 0 and 1");
-  if (body.band_high_pct !== undefined && !inRange01(body.band_high_pct)) throw new RequestValidationError("band_high_pct must be between 0 and 1");
+  if (body.band_low_pct != null && !inRange01(body.band_low_pct)) throw new RequestValidationError("band_low_pct must be between 0 and 1");
+  if (body.band_high_pct != null && !inRange01(body.band_high_pct)) throw new RequestValidationError("band_high_pct must be between 0 and 1");
 
+  if (typeof body.band_low_pct === "number" && typeof body.band_high_pct === "number" && body.band_low_pct > body.band_high_pct) throw new RequestValidationError("Band low cannot exceed band high");
   const user = await getCurrentUser();
   await upsertAllocationTarget(
     req.params.assetClass,

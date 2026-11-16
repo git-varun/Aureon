@@ -46,6 +46,8 @@ export async function refreshAssetFundamentals(symbol: string, assetId: string, 
   let industry: string | null = null;
   async function collect(source: string, fetcher: () => Promise<Record<string, unknown>>) {
     try {
+      const config = await prisma.providerConfig.findUnique({where: {providerName: source}});
+      if (config && !config.enabled) return;
       const raw = await fetcher();
       let supplied = false;
       for (const [key, column] of Object.entries(FUNDAMENTAL_FIELDS)) {
@@ -106,6 +108,7 @@ export async function getFundamentals(symbolRaw: string, refresh = false): Promi
     ? await prisma.assetScore.findFirst({ where: { assetId }, orderBy: { generatedAt: "desc" } })
     : null;
   const fund = assetId ? await prisma.assetFundamentals.findUnique({ where: { assetId } }) : null;
+  const features = await prisma.asset_features.findUnique({where: {asset_id: assetId}});
 
   const peRatio =
     fund?.trailingPe != null ? Number(fund.trailingPe) : snap?.peRatio != null ? Number(snap.peRatio) : null;
@@ -122,7 +125,7 @@ export async function getFundamentals(symbolRaw: string, refresh = false): Promi
     market_cap: fund?.marketCap != null ? Number(fund.marketCap) : snap?.marketCap != null ? Number(snap.marketCap) : null,
     momentum_score: snap?.momentumScore != null ? Number(snap.momentumScore) : null,
     volatility_score: snap?.volatilityScore != null ? Number(snap.volatilityScore) : null,
-    sentiment_score: snap?.sentimentScore != null ? Number(snap.sentimentScore) : null,
+    sentiment_score: features?.sentiment_score != null ? Number(features.sentiment_score) : snap?.sentimentScore != null ? Number(snap.sentimentScore) : null,
     quality_score: score?.qualityScore != null ? Number(score.qualityScore) : null,
     valuation_score: score?.valuationScore != null ? Number(score.valuationScore) : null,
     pb_ratio: fund?.priceToBook != null ? Number(fund.priceToBook) : null,
@@ -133,6 +136,9 @@ export async function getFundamentals(symbolRaw: string, refresh = false): Promi
     quick_ratio: fund?.quickRatio != null ? Number(fund.quickRatio) : null,
     gross_margin: fund?.grossMargin != null ? Number(fund.grossMargin) : null,
     operating_margin: fund?.operatingMargin != null ? Number(fund.operatingMargin) : null,
+    profit_margin: fund?.profitMargin != null ? Number(fund.profitMargin) : null,
+    revenue_growth: fund?.revenueGrowth != null ? Number(fund.revenueGrowth) : null,
+    max_supply: fund?.maxSupply != null ? Number(fund.maxSupply) : null,
     eps: fund?.eps != null ? Number(fund.eps) : null,
     beta: fund?.beta != null ? Number(fund.beta) : null,
     vol_30d: null,

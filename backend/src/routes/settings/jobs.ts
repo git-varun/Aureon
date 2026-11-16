@@ -22,10 +22,18 @@ function jobLogToDict(log: JobLog) {
   };
 }
 
+const JOB_SCHEDULES: Record<string,string> = {
+ sweep_stale_job_logs: 'Every 30 minutes · UTC', refresh_tracked_universe: 'Daily 04:00 UTC',
+ refresh_mutual_fund_navs: 'Daily 23:00 UTC', refresh_prices: 'Hourly · UTC',
+ daily_briefing: 'Daily 08:00 UTC', weekly_briefing: 'Mon 08:30 UTC', monthly_briefing: '1st 09:00 UTC',
+ refresh_fundamentals: 'Daily 06:00 UTC', fetch_news: 'Every 4 hours · UTC', generate_snapshot_history: 'Daily 17:00 UTC',
+};
 async function jobToDict(jobName: string, enabled: boolean, jobTier: string, lastRunAt: Date | null) {
   const lastLog = await prisma.jobLog.findFirst({ where: { jobName }, orderBy: { startedAt: "desc" } });
   return {
     job_name: jobName,
+    schedule_display: JOB_SCHEDULES[jobName] ?? "Manual only",
+    internal: jobName === "sweep_stale_job_logs",
     enabled,
     job_tier: jobTier,
     last_status: lastLog?.status ?? null,
@@ -43,8 +51,9 @@ jobsRouter.get("/jobs", async (_req, res) => {
 jobsRouter.get("/jobs/logs", async (req, res) => {
   const limit = Number(req.query.limit ?? 50);
   const offset = Number(req.query.offset ?? 0);
-  const logs = await getJobLogs(null, limit, offset);
-  res.json({ logs: logs.map(jobLogToDict), total: await countJobLogs(null) });
+  const status = typeof req.query.status === "string" ? req.query.status.toUpperCase() : undefined;
+  const logs = await getJobLogs(null, Math.min(100, Math.max(1, limit)), Math.max(0, offset), status);
+  res.json({ logs: logs.map(jobLogToDict), total: await countJobLogs(null, status) });
 });
 
 jobsRouter.put("/jobs/:name", async (req, res) => {

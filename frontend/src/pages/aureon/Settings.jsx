@@ -1,9 +1,10 @@
+import {useInfiniteQuery, useQuery, useQueryClient} from '@tanstack/react-query';
 import React, {useState, useRef, useCallback, useEffect, useMemo} from 'react';
 import {useNavigate, useLocation} from 'react-router-dom';
 import {toast} from 'react-hot-toast';
 import {PageHeader} from '../../components/aureon/ds';
 import UserProfile from '@/components/aureon/profile/UserProfile';
-import ProviderConfig from '@/components/aureon/profile/ProviderConfig';
+import ProviderConfig, {EpfRateEditor} from '@/components/aureon/profile/ProviderConfig';
 import JobConfig, {JOB_LABELS, JobErrorDetail} from '@/components/aureon/profile/JobConfig';
 import {PfImportCenter} from '@/components/aureon/portfolio/PfImportCenter';
 import {apiService} from '@/api/apiService';
@@ -81,19 +82,20 @@ const SETTINGS_NAV = [
         {id: 'import-data',    label: 'Import Data',    icon: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>},
         {id: 'portfolio-mgmt', label: 'Management',     icon: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>},
         {id: 'alloc-targets',  label: 'Allocation',     icon: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>},
+        {id: 'retirement-rates', label: 'Retirement rates', icon: null},
     ]},
-    {group: 'Providers', items: [
-        {id: 'provider-list',  label: 'Provider List',  icon: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>},
+    {group: 'Connections', items: [
+        {id: 'provider-list',  label: 'Connections',  icon: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>},
     ]},
-    {group: 'Jobs', items: [
-        {id: 'job-status',     label: 'Job Status',      icon: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>},
+    {group: 'Automation', items: [
+        {id: 'job-status',     label: 'Automation',      icon: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>},
         {id: 'job-history',    label: 'History',        icon: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><polyline points="12 8 12 12 14 14"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg>},
     ]},
     {group: 'Backup', items: [
         {id: 'export',         label: 'Export',         icon: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>},
         {id: 'restore',        label: 'Restore',        icon: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>},
     ]},
-    {group: 'Ops', items: [
+    {group: 'Advanced', items: [
         {id: 'monitoring',     label: 'Monitoring',     icon: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>},
     ]},
     {group: 'Danger Zone', items: [
@@ -136,6 +138,15 @@ function ProfileSection() {
     return <UserProfile form={form} setForm={setForm} isDirty={dirty} setIsDirty={setDirty}/>;
 }
 
+function RetirementRatesSection() {
+ const client=useQueryClient();
+ const q=useQuery({queryKey:['retirement-rates'],queryFn:apiService.getProviders});
+ if(q.isPending)return <p>Loading retirement rates…</p>;
+ if(q.error)return <p role="alert">{q.error.message}</p>;
+ const provider=q.data.providers.find(p=>p.provider_name==='epf_interest_rates');
+ return <section className="layer-1" style={{padding:24}}><h2>Retirement interest rates</h2><p>Manually maintained published EPF rates by financial year, used by retirement valuation estimates.</p>{provider&&<EpfRateEditor provider={provider} onSaveConfig={async config=>{await apiService.updateProvider('epf_interest_rates',{config});await client.invalidateQueries({queryKey:['retirement-rates']});}}/>}</section>;
+}
+
 // ── Job helpers ───────────────────────────────────────────────────────────────
 const fmtTs = (iso) => {
     if (!iso) return '—';
@@ -147,109 +158,12 @@ const fmtTs = (iso) => {
 const JOB_HISTORY_PAGE_SIZE = 50;
 
 function JobHistorySection() {
-    const [entries, setEntries] = useState([]);
-    const [total, setTotal] = useState(0);
-    const [loading, setLoading] = useState(true);
-    const [loadingMore, setLoadingMore] = useState(false);
-    const [filter, setFilter] = useState('all');
-
-    const loadPage = useCallback(async (offset) => {
-        const res = await apiService.getAllJobLogs(JOB_HISTORY_PAGE_SIZE, offset);
-        return {logs: res.logs || [], total: res.total || 0};
-    }, []);
-
-    useEffect(() => {
-        (async () => {
-            try {
-                const {logs, total: t} = await loadPage(0);
-                setEntries(logs);
-                setTotal(t);
-            } catch {
-                toast.error('Failed to load job history');
-            } finally {
-                setLoading(false);
-            }
-        })();
-    }, [loadPage]);
-
-    const loadMore = async () => {
-        setLoadingMore(true);
-        try {
-            const {logs, total: t} = await loadPage(entries.length);
-            setEntries(prev => [...prev, ...logs]);
-            setTotal(t);
-        } catch {
-            toast.error('Failed to load more job history');
-        } finally {
-            setLoadingMore(false);
-        }
-    };
-
-    const statuses = ['success', 'failed', 'pending', 'running'];
-    const filtered = filter === 'all' ? entries : entries.filter(e => (e.status || '').toLowerCase() === filter);
-    const errorCount = entries.filter(e => (e.status || '').toLowerCase() === 'failed').length;
-    const hasMore = entries.length < total;
-
-    const statusTone = s => {
-        const sl = (s || '').toLowerCase();
-        if (sl === 'success') return 'var(--sage-500)';
-        if (sl === 'failed') return 'var(--crimson-500)';
-        if (sl === 'running' || sl === 'pending') return 'var(--dusk-500)';
-        return 'var(--ink-40)';
-    };
-
-    return (
-        <section className="layer-1" style={{padding: 0}}>
-            <div style={{padding: 24}}>
-                <SettingSectionHead
-                    icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="12 8 12 12 14 14"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg>}
-                    title="Job History"
-                    desc={loading ? 'Loading…' : errorCount > 0 ? `${errorCount} error${errorCount !== 1 ? 's' : ''} in recent runs` : 'All recent runs healthy'}
-                    action={
-                        <div style={{display: 'flex', gap: 3}}>
-                            {['all', ...statuses].map(f => (
-                                <button key={f} onClick={() => setFilter(f)} style={{height: 26, padding: '0 8px', borderRadius: 5, fontSize: 11, fontFamily: 'var(--font-ui)', border: 'none', cursor: 'pointer', background: filter === f ? 'rgba(255,255,255,0.08)' : 'transparent', color: filter === f ? 'var(--ink-10)' : 'var(--ink-40)', textTransform: 'capitalize'}}>
-                                    {f === 'all' ? `All ${total}` : f}
-                                </button>
-                            ))}
-                        </div>
-                    }
-                />
-                {loading ? (
-                    <div style={{padding: '24px 0', textAlign: 'center', color: 'var(--ink-40)', fontSize: 13}}>Loading history…</div>
-                ) : filtered.length === 0 ? (
-                    <SettingEmpty icon="🕐" title="No records" message="No job runs match the current filter."/>
-                ) : (
-                    <>
-                        <div style={{display: 'grid', gridTemplateColumns: '1.6fr 1.2fr 0.8fr 0.7fr 1.4fr', gap: 12, padding: '0 0 8px', fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, borderBottom: '1px solid rgba(255,255,255,0.05)', marginBottom: 4}}>
-                            <span>Job</span><span>Time</span><span>Duration</span><span>Status</span><span>Detail</span>
-                        </div>
-                        {filtered.map((h, i) => (
-                            <div key={i} style={{display: 'grid', gridTemplateColumns: '1.6fr 1.2fr 0.8fr 0.7fr 1.4fr', gap: 12, padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.03)', alignItems: 'start'}}>
-                                <span style={{fontSize: 12.5, color: 'var(--ink-10)', fontWeight: 500}}>{JOB_LABELS[h.job_name]?.label || h.job_name}</span>
-                                <span style={{fontFamily: 'var(--font-mono)', fontSize: 11.5, color: 'var(--ink-30)'}}>{fmtTs(h.started_at)}</span>
-                                <span style={{fontFamily: 'var(--font-mono)', fontSize: 11.5, color: 'var(--ink-30)'}}>{h.duration_ms ? `${h.duration_ms}ms` : '—'}</span>
-                                <span style={{display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: statusTone(h.status)}}>
-                                    <span style={{width: 4, height: 4, borderRadius: 999, background: statusTone(h.status), flexShrink: 0}}/>{h.status || '—'}
-                                </span>
-                                {h.error_message ? <JobErrorDetail message={h.error_message}/> : <span style={{fontSize: 11.5, color: 'var(--ink-40)'}}>—</span>}
-                            </div>
-                        ))}
-                        <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12}}>
-                            <span style={{fontSize: 11, color: 'var(--ink-40)'}}>
-                                Showing {entries.length} of {total}{filter !== 'all' ? ` (${filtered.length} match "${filter}")` : ''}
-                            </span>
-                            {hasMore && (
-                                <button onClick={loadMore} disabled={loadingMore} className="du3-cta ghost" style={{height: 28, padding: '0 12px', fontSize: 11.5}}>
-                                    {loadingMore ? 'Loading…' : 'Load more'}
-                                </button>
-                            )}
-                        </div>
-                    </>
-                )}
-            </div>
-        </section>
-    );
+ const [filter,setFilter]=useState('all');
+ const q=useInfiniteQuery({queryKey:['job-history',filter],initialPageParam:0,queryFn:({pageParam})=>apiService.getAllJobLogs(JOB_HISTORY_PAGE_SIZE,pageParam,filter),getNextPageParam:(last,pages)=>{const count=pages.reduce((n,p)=>n+p.logs.length,0);return count<last.total?count:undefined;},refetchInterval:5000});
+ const entries=[...new Map((q.data?.pages.flatMap(p=>p.logs)||[]).map(e=>[e.id,e])).values()];
+ const total=q.data?.pages[0]?.total||0, loading=q.isFetching, error=q.error?.message;
+ const load=(offset=0)=>offset?q.fetchNextPage():q.refetch();
+ return <section className="layer-1" style={{padding:24}}><h2>Run History</h2><p>Task execution, including asset AI analysis. Completed work and missing prerequisites are reported separately.</p><div style={{display:'flex',gap:8}}>{['all','success','failed','pending','running','skipped'].map(f=><button className="du3-cta ghost" aria-pressed={filter===f} key={f} onClick={()=>setFilter(f)}>{f}</button>)}</div>{error&&<p role="alert">{error}<button onClick={()=>load()}>Retry</button></p>}{loading&&!entries.length?<p>Loading runs…</p>:!entries.length&&!error?<p>No matching runs recorded.</p>:entries.map(h=><article key={h.id} style={{padding:'12px 0',borderBottom:'1px solid #333'}}><strong>{JOB_LABELS[h.job_name]?.label||h.job_name}</strong> · {h.status} · {fmtTs(h.started_at)}{h.duration_ms!=null&&` · ${h.duration_ms}ms`}{h.error_message&&<JobErrorDetail message={h.error_message}/>} {h.result_summary&&<details><summary>Result details</summary><pre style={{whiteSpace:'pre-wrap'}}>{JSON.stringify(h.result_summary,null,2)}</pre></details>}</article>)}<p>{entries.length} of {total}</p>{entries.length<total&&<button disabled={loading} onClick={()=>load(entries.length)}>Load more</button>}</section>;
 }
 
 // ── Section: Import Data ──────────────────────────────────────────────────────
@@ -1008,6 +922,46 @@ const HardDeleteConfirm = ({portfolio, onCancel, onConfirm, executing}) => {
     );
 };
 
+const PortfolioManagementRow = ({p, archivedRow, renamingId, renameValue, setRenameValue, saveRename, busyId, setRenamingId, startRename, handleArchive, handleUnarchive, confirmDeleteId, setConfirmDeleteId, handleHardDelete}) => (
+        <div style={{padding: '11px 0', borderBottom: '1px solid rgba(255,255,255,0.04)'}}>
+            <div style={{display: 'flex', alignItems: 'center', gap: 12}}>
+                <div style={{flex: 1, minWidth: 0}}>
+                    {renamingId === p.id ? (
+                        <div style={{display: 'flex', gap: 6}}>
+                            <input value={renameValue} onChange={e => setRenameValue(e.target.value)}
+                                style={{...settingInputStyle, padding: '5px 9px', fontSize: 12.5}}/>
+                            <button onClick={() => saveRename(p.id)} disabled={busyId === p.id} className="du3-cta ghost" style={{height: 28, padding: '0 10px', fontSize: 11.5}}>Save</button>
+                            <button onClick={() => setRenamingId(null)} className="du3-cta ghost" style={{height: 28, padding: '0 10px', fontSize: 11.5}}>Cancel</button>
+                        </div>
+                    ) : (
+                        <>
+                            <div style={{fontSize: 13, color: 'var(--ink-10)', fontWeight: 500}}>{p.name}</div>
+                            <div style={{fontSize: 11, color: 'var(--ink-40)', marginTop: 1}}>Created {new Date(p.created_at).toLocaleDateString()}</div>
+                        </>
+                    )}
+                </div>
+                {renamingId !== p.id && !archivedRow && (
+                    <>
+                        <button onClick={() => startRename(p)} className="du3-cta ghost" style={{height: 26, padding: '0 10px', fontSize: 11.5}}>Rename</button>
+                        <button onClick={() => handleArchive(p.id)} disabled={busyId === p.id} className="du3-cta ghost" style={{height: 26, padding: '0 10px', fontSize: 11.5}}>Archive</button>
+                    </>
+                )}
+                {archivedRow && confirmDeleteId !== p.id && (
+                    <>
+                        <button onClick={() => handleUnarchive(p.id)} disabled={busyId === p.id} className="du3-cta ghost" style={{height: 26, padding: '0 10px', fontSize: 11.5}}>Unarchive</button>
+                        <button onClick={() => setConfirmDeleteId(p.id)} className="du3-cta ghost" style={{height: 26, padding: '0 10px', fontSize: 11.5, color: 'var(--crimson-500)'}}>Delete permanently…</button>
+                    </>
+                )}
+            </div>
+            {archivedRow && confirmDeleteId === p.id && (
+                <HardDeleteConfirm portfolio={p} executing={busyId === p.id}
+                    onCancel={() => setConfirmDeleteId(null)}
+                    onConfirm={() => handleHardDelete(p.id)}/>
+            )}
+        </div>
+    );
+
+
 function PortfolioManagementSection() {
     const {refreshPortfolios} = usePortfolio();
     const [portfolios, setPortfolios] = useState(null);
@@ -1097,44 +1051,6 @@ function PortfolioManagementSection() {
     const active = (portfolios || []).filter(p => !p.is_archived);
     const archived = (portfolios || []).filter(p => p.is_archived);
 
-    const PortfolioRow = ({p, archivedRow}) => (
-        <div style={{padding: '11px 0', borderBottom: '1px solid rgba(255,255,255,0.04)'}}>
-            <div style={{display: 'flex', alignItems: 'center', gap: 12}}>
-                <div style={{flex: 1, minWidth: 0}}>
-                    {renamingId === p.id ? (
-                        <div style={{display: 'flex', gap: 6}}>
-                            <input value={renameValue} onChange={e => setRenameValue(e.target.value)}
-                                style={{...settingInputStyle, padding: '5px 9px', fontSize: 12.5}}/>
-                            <button onClick={() => saveRename(p.id)} disabled={busyId === p.id} className="du3-cta ghost" style={{height: 28, padding: '0 10px', fontSize: 11.5}}>Save</button>
-                            <button onClick={() => setRenamingId(null)} className="du3-cta ghost" style={{height: 28, padding: '0 10px', fontSize: 11.5}}>Cancel</button>
-                        </div>
-                    ) : (
-                        <>
-                            <div style={{fontSize: 13, color: 'var(--ink-10)', fontWeight: 500}}>{p.name}</div>
-                            <div style={{fontSize: 11, color: 'var(--ink-40)', marginTop: 1}}>Created {new Date(p.created_at).toLocaleDateString()}</div>
-                        </>
-                    )}
-                </div>
-                {renamingId !== p.id && !archivedRow && (
-                    <>
-                        <button onClick={() => startRename(p)} className="du3-cta ghost" style={{height: 26, padding: '0 10px', fontSize: 11.5}}>Rename</button>
-                        <button onClick={() => handleArchive(p.id)} disabled={busyId === p.id} className="du3-cta ghost" style={{height: 26, padding: '0 10px', fontSize: 11.5}}>Archive</button>
-                    </>
-                )}
-                {archivedRow && confirmDeleteId !== p.id && (
-                    <>
-                        <button onClick={() => handleUnarchive(p.id)} disabled={busyId === p.id} className="du3-cta ghost" style={{height: 26, padding: '0 10px', fontSize: 11.5}}>Unarchive</button>
-                        <button onClick={() => setConfirmDeleteId(p.id)} className="du3-cta ghost" style={{height: 26, padding: '0 10px', fontSize: 11.5, color: 'var(--crimson-500)'}}>Delete permanently…</button>
-                    </>
-                )}
-            </div>
-            {archivedRow && confirmDeleteId === p.id && (
-                <HardDeleteConfirm portfolio={p} executing={busyId === p.id}
-                    onCancel={() => setConfirmDeleteId(null)}
-                    onConfirm={() => handleHardDelete(p.id)}/>
-            )}
-        </div>
-    );
 
     return (
         <section className="layer-1" style={{padding: 0}}>
@@ -1161,12 +1077,12 @@ function PortfolioManagementSection() {
                         <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, marginBottom: 8}}>Active ({active.length})</div>
                         {active.length === 0 ? (
                             <SettingEmpty title="No active portfolios" message="Create one above to get started."/>
-                        ) : active.map(p => <PortfolioRow key={p.id} p={p} archivedRow={false}/>)}
+                        ) : active.map(p => <PortfolioManagementRow renamingId={renamingId} renameValue={renameValue} setRenameValue={setRenameValue} saveRename={saveRename} busyId={busyId} setRenamingId={setRenamingId} startRename={startRename} handleArchive={handleArchive} handleUnarchive={handleUnarchive} confirmDeleteId={confirmDeleteId} setConfirmDeleteId={setConfirmDeleteId} handleHardDelete={handleHardDelete} key={p.id} p={p} archivedRow={false}/>)}
 
                         {archived.length > 0 && (
                             <>
                                 <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, marginTop: 22, marginBottom: 8}}>Archived ({archived.length})</div>
-                                {archived.map(p => <PortfolioRow key={p.id} p={p} archivedRow={true}/>)}
+                                {archived.map(p => <PortfolioManagementRow renamingId={renamingId} renameValue={renameValue} setRenameValue={setRenameValue} saveRename={saveRename} busyId={busyId} setRenamingId={setRenamingId} startRename={startRename} handleArchive={handleArchive} handleUnarchive={handleUnarchive} confirmDeleteId={confirmDeleteId} setConfirmDeleteId={setConfirmDeleteId} handleHardDelete={handleHardDelete} key={p.id} p={p} archivedRow={true}/>)}
                             </>
                         )}
                     </>
@@ -1207,10 +1123,10 @@ function AllocationTargetsSection() {
             setTargets(byClass);
             setEdits({});
         })
-        .catch(() => setTargets({}));
+        .catch(e => { toast.error(e.message || 'Failed to load targets'); setTargets(null); });
     useEffect(() => { load(); }, []);
 
-    const rows = targets ? Object.keys(targets).sort() : [];
+    const rows = targets ? [...new Set([...Object.keys(ASSET_CLASS_LABEL), ...Object.keys(targets)])].sort() : [];
 
     const fieldFor = (k) => {
         const saved = targets[k] || {};
@@ -1385,6 +1301,7 @@ export default function Settings() {
             case 'profile':        return <ProfileSection/>;
             case 'import-data':    return <ImportDataSection/>;
             case 'portfolio-mgmt': return <PortfolioManagementSection/>;
+            case 'retirement-rates': return <RetirementRatesSection/>;
             case 'alloc-targets':  return <AllocationTargetsSection/>;
             case 'provider-list':  return <ProviderConfig onNavigate={handleNav}/>;
             case 'job-status':     return <JobConfig/>;

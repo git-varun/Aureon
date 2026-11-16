@@ -163,6 +163,8 @@ export default function Markets() {
     const fmt = useFmtMoney();
     const navigate = useNavigate();
     const [region, setRegion] = useState('IN');
+    const [refreshing,setRefreshing] = useState(false);
+    const [refreshMessage,setRefreshMessage] = useState(null);
 
     const [indices,  setIndices]  = useState(mkLoading());
     const [movers,   setMovers]   = useState(mkLoading());
@@ -271,6 +273,7 @@ export default function Markets() {
 
     return (
         <>
+            <div style={{display:'flex',gap:12,alignItems:'center',marginBottom:18}}><button className="du3-cta primary" disabled={refreshing} onClick={async()=>{setRefreshing(true);setRefreshMessage(null);try{const r=await apiService.refreshMarket();setRefreshMessage(`${r.results?.filter(x=>x.status==='updated').length??0} symbols updated${r.status==='partial'?' · Some feeds failed; retry or check Connections':''}`);fetchIndices();fetchMovers();fetchSectors();fetchUniverse();}catch(e){setRefreshMessage(e.message);}finally{setRefreshing(false);}}}>{refreshing?'Refreshing market observations…':'Refresh market data'}</button><span role="status">{refreshMessage||'Refresh indices and tracked assets; missing values stay unavailable.'}</span></div>
             <style>{`
                 @keyframes skelPulse { from { opacity:1 } to { opacity:0.35 } }
                 .mkt-idx:hover  { border-color: rgba(201,168,106,0.30) !important; }
@@ -605,14 +608,14 @@ export default function Markets() {
                                             <div style={{display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 5}}>
                                                 <div style={{fontFamily: 'var(--font-heading)', fontSize: 13.5, fontWeight: 600, color: 'var(--ink-00)', letterSpacing: '-0.005em', lineHeight: 1.2}}>{t.name}</div>
                                                 <span style={{fontFamily: 'var(--font-mono)', fontSize: 11.5, color: t.ret1m >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)', flexShrink: 0}}>
-                                                    {t.ret1m >= 0 ? '+' : ''}{(t.ret1m * 100).toFixed(1)}%
+                                                    {t.ret1m == null ? 'Unavailable' : `${t.ret1m >= 0 ? '+' : ''}${(t.ret1m * 100).toFixed(1)}%`}
                                                 </span>
                                             </div>
                                             <div style={{fontSize: 11.5, color: 'var(--ink-30)', lineHeight: 1.45, marginBottom: 10}}>{t.desc}</div>
                                             <div style={{paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.05)'}}>
                                                 <div style={{display: 'flex', gap: 0, marginBottom: 4}}>
                                                     <div style={{flex: 1}}>
-                                                        <div style={{fontSize: 9.5, letterSpacing: '0.11em', textTransform: 'uppercase', color: 'var(--ink-50)', fontWeight: 600, marginBottom: 3}}>Holdings</div>
+                                                        <div style={{fontSize: 9.5, letterSpacing: '0.11em', textTransform: 'uppercase', color: 'var(--ink-50)', fontWeight: 600, marginBottom: 3}}>Constituents</div>
                                                         <div style={{fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--ink-10)', fontWeight: 500}}>{t.count}</div>
                                                     </div>
                                                 </div>
@@ -633,7 +636,7 @@ export default function Markets() {
                                     <div style={{display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 5}}>
                                         <div style={{fontFamily: 'var(--font-heading)', fontSize: 13.5, fontWeight: 600, color: 'var(--ink-00)', letterSpacing: '-0.005em', lineHeight: 1.2}}>{t.name}</div>
                                         <span style={{fontFamily: 'var(--font-mono)', fontSize: 11.5, color: t.ret1m >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)', flexShrink: 0}}>
-                                            {t.ret1m >= 0 ? '+' : ''}{(t.ret1m * 100).toFixed(1)}%
+                                            {t.ret1m == null ? 'Unavailable' : `${t.ret1m >= 0 ? '+' : ''}${(t.ret1m * 100).toFixed(1)}%`}
                                         </span>
                                     </div>
                                     {/* Description */}
@@ -642,7 +645,7 @@ export default function Markets() {
                                     <div style={{paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.05)'}}>
                                         <div style={{display: 'flex', gap: 0, marginBottom: 8}}>
                                             <div style={{flex: 1}}>
-                                                <div style={{fontSize: 9.5, letterSpacing: '0.11em', textTransform: 'uppercase', color: 'var(--ink-50)', fontWeight: 600, marginBottom: 3}}>Holdings</div>
+                                                <div style={{fontSize: 9.5, letterSpacing: '0.11em', textTransform: 'uppercase', color: 'var(--ink-50)', fontWeight: 600, marginBottom: 3}}>Constituents</div>
                                                 <div style={{fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--ink-10)', fontWeight: 500}}>{t.count}</div>
                                             </div>
                                             {t.signals != null && (

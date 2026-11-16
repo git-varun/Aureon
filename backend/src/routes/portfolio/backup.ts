@@ -59,7 +59,7 @@ backupRouter.get("/backup", async (_req, res) => {
   const user = await getCurrentUser();
   // Port of portfolios_repo.list_all() called with no args in export_backup —
   // defaults to include_archived=False, so archived portfolios are excluded.
-  const portfolios = await prisma.portfolio.findMany({ where: { isArchived: false } });
+  const portfolios = await prisma.portfolio.findMany();
   const watchlists = await prisma.watchlists.findMany({ where: { user_id: user.id }, include: { watchlistSymbols: true } });
 
   const aiGenerations = await prisma.ai_generations.findMany({ orderBy: { created_at: "asc" } });
@@ -80,6 +80,7 @@ backupRouter.get("/backup", async (_req, res) => {
   const portfoliosBackup = await Promise.all(
     portfolios.map(async (p) => ({
       name: p.name,
+      is_archived: p.isArchived,
       transactions: (
         await prisma.transaction.findMany({ where: { portfolioId: p.id }, orderBy: { transactionDate: "asc" } })
       ).map(txnToBackup),
@@ -155,7 +156,8 @@ interface BackupTransaction {
   fees?: number; taxes?: number; notes?: string; broker?: string; broker_reference?: string;
   kind?: string; wallet?: string; recommendation_id?: string; created_at?: string; updated_at?: string;
 }
-interface BackupPortfolioEntry { name: string; transactions: BackupTransaction[] }
+interface BackupPortfolioEntry {
+  is_archived?: boolean; name: string; transactions: BackupTransaction[] }
 
 /** Port of app/modules/portfolio/api/portfolio.py restore_backup (:966-1319).
  *
@@ -261,10 +263,11 @@ backupRouter.post("/restore", upload.single("file"), async (req, res) => {
       let portfolio = await tx.portfolio.findFirst({ where: { name: entry.name } });
       if (!portfolio) {
         portfolio = await tx.portfolio.create({
-          data: { id: uuidv4(), name: entry.name, isArchived: false, createdAt: new Date(), updatedAt: new Date() },
+          data: { id: uuidv4(), name: entry.name, isArchived: entry.is_archived ?? false, createdAt: new Date(), updatedAt: new Date() },
         });
       }
       const portfolioId = portfolio.id;
+      if (entry.is_archived !== undefined) await tx.portfolio.update({where:{id:portfolio.id},data:{isArchived:entry.is_archived}});
       portfoliosCount += 1;
       portfolioIdsTouched.add(portfolioId);
 

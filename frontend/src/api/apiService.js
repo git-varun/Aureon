@@ -302,6 +302,10 @@ export const apiService = {
 
     getAssetFundamentals: (symbol, refresh = false) => handleRequest(API.get(`/assets/${symbol}/fundamentals`, {params: {refresh}})),
     getAssetStatement: (symbol, type) => handleRequest(API.get(`/assets/${symbol}/statements/${type}`)),
+    generateAssetSignal: (symbol) => handleRequest(API.post(`/signals/generate/${encodeURIComponent(symbol)}`, {}, {timeout: 180000})),
+    getAIUsage: () => handleRequest(API.get('/analytics/ai/usage')),
+    getDecisionMetrics: () => handleRequest(API.get('/analytics/decisions/metrics')),
+    getDecisionHistory: () => handleRequest(API.get('/analytics/decisions/history')),
     getAssetSignal: (symbol) => handleRequest(API.get(`/signals/${symbol}`)),
     getAssetTechnicals: (symbol) => handleRequest(API.get(`/assets/${symbol}/technicals`)),
     getAssetAnalystSignals: (symbol) => handleRequest(API.get(`/assets/${symbol}/analyst-signals`)),
@@ -311,8 +315,8 @@ export const apiService = {
         return handleRequest(API.get(`/aureon/assets/${ticker}`, {params: pid ? {portfolio_id: pid} : {}}));
     },
     triggerBackfill: (symbol) => handleRequest(API.post(`/market/symbols/${encodeURIComponent(symbol)}/backfill`)),
-    refreshMarket: () => handleRequest(API.post('/market/refresh')),
-    refreshPrices: () => handleRequest(API.post('/market/refresh')),
+    refreshMarket: () => handleRequest(API.post('/market/refresh', {}, {timeout: 180000})),
+    refreshPrices: () => handleRequest(API.post('/market/refresh', {}, {timeout: 180000})),
     syncBrokers: (broker = 'zerodha') => handleRequest(API.post('/portfolio/sync', {broker})),
     getSyncStatus: () => handleRequest(API.get('/portfolio/sync/status')),
 
@@ -326,7 +330,7 @@ export const apiService = {
         const pid = portfolioId || getPortfolioId();
         return handleRequest(API.get(`/portfolio/portfolios/${pid}/sync/binance/backfill/status`));
     },
-    hardRefresh: () => handleRequest(API.post('/market/refresh')),
+    hardRefresh: () => handleRequest(API.post('/market/refresh', {}, {timeout: 180000})),
     seedRecommendations: () => handleRequest(API.post('/aureon/recommendations/seed')),
     analyzeNewsBatch: () => handleRequest(API.post('/analytics/ai/news/batch')),
     exportBackupJSON: () => handleRequest(API.get('/portfolio/backup')),
@@ -414,7 +418,7 @@ export const apiService = {
     updateJob: (jobName, payload) => handleRequest(API.put(`/config/jobs/${jobName}`, payload)),
     runJob: (jobName) => handleRequest(API.post(`/config/jobs/${jobName}/run`)),
     getJobLogs: (jobName, limit = 20) => handleRequest(API.get(`/config/jobs/${jobName}/logs?limit=${limit}`)),
-    getAllJobLogs: (limit = 50, offset = 0) => handleRequest(API.get(`/config/jobs/logs?limit=${limit}&offset=${offset}`)),
+    getAllJobLogs: (limit = 50, offset = 0, status = 'all') => handleRequest(API.get(`/config/jobs/logs`, {params: {limit, offset, ...(status !== 'all' ? {status} : {})}})),
     getAllocationTargets: () => handleRequest(API.get('/config/allocation_targets')),
     getAllocationTargetsDetail: () => handleRequest(dedupedGet('/config/allocation_targets?detail=true')),
     upsertAllocationTarget: (assetClass, payload) => handleRequest(API.put(`/config/allocation_targets/${encodeURIComponent(assetClass)}`, payload)),

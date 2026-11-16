@@ -181,8 +181,10 @@ export async function scoreAndMaterialize(assetId: string, features: Features, s
     }
   }
 
-  const existingRec = await prisma.recommendations.findFirst({ where: { asset_id: assetId, version: "v2.0.0" } });
-  const recId = existingRec?.id ?? uuidv4();
+  const existingRec = await prisma.recommendations.findFirst({ where: {asset_id: assetId, version: "v2.1.0", status: "active"}, orderBy: {created_at: "desc"} });
+  if (existingRec?.recommendation_state === recState) return existingRec;
+  await prisma.recommendations.updateMany({where: {asset_id: assetId, status: "active"}, data: {status: "expired", updated_at: new Date()}});
+  const recId = uuidv4();
   const now = new Date();
 
   const rec = await prisma.recommendations.upsert({
@@ -193,7 +195,7 @@ export async function scoreAndMaterialize(assetId: string, features: Features, s
       recommendation_state: recState,
       confidence_score: confidenceScore,
       status: "active",
-      version: "v2.0.0",
+      version: "v2.1.0",
       created_at: now,
       updated_at: now,
     },

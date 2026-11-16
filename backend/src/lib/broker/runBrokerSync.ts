@@ -21,10 +21,10 @@ async function listPortfolioIds(): Promise<string[]> {
  * the ProviderConfig row is missing, disabled, or PLANNED/DISABLED status;
  * otherwise returns the decrypted credentials for the given key names
  * (missing/blank keys omitted, matching Python's `if v` filter). */
-export async function resolveProviderCredentials(providerName: string, keyNames: string[]): Promise<Record<string, string> | null> {
+export async function resolveProviderCredentials(providerName: string, keyNames: string[], forVerification = false): Promise<Record<string, string> | null> {
   const cfg = await prisma.providerConfig.findUnique({ where: { providerName } });
   if (!cfg) return null;
-  if (!cfg.enabled || cfg.status === "PLANNED" || cfg.status === "DISABLED") return null;
+  if ((!cfg.enabled && !forVerification) || cfg.status === "PLANNED" || cfg.status === "DISABLED") return null;
 
   const creds: Record<string, string> = {};
   for (const key of keyNames) {

@@ -52,7 +52,7 @@ const parseKeyNames = (rawKeys) => {
         try {
             const parsed = JSON.parse(rawKeys);
             if (Array.isArray(parsed)) return parsed;
-        } catch (_) { /* fall through to comma-split below */ }
+        } catch { /* fall through to comma-split below */ }
     }
     return rawKeys.split(',').map(s => s.trim()).filter(Boolean);
 };
@@ -86,7 +86,7 @@ const computeProviderStatus = (provider) => {
     if (provider.status === 'PARTIAL') {
         return {label: 'Partial', color: 'var(--dusk-500)', connected: false, title: 'Lifecycle status: PARTIAL — adapter is implemented but only covers some functionality/endpoints'};
     }
-    return {label: 'Connected', color: 'var(--sage-500)', connected: true, title: 'Lifecycle status: ACTIVE — fully implemented, enabled, and credentialed'};
+    return {label: 'Configured', color: 'var(--sage-500)', connected: true, title: 'Lifecycle status: ACTIVE — fully implemented, enabled, and credentialed'};
 };
 
 // Condensed per-provider summary chip — folds in what the old standalone
@@ -118,7 +118,7 @@ function ProviderSummaryChip({provider}) {
    else in Settings; this is new, not an extension of the credentials pattern
    above. Saves through the same generic PUT /config/providers/{name} the
    enable/disable toggle uses, just with a `config` body instead of `enabled`. */
-function EpfRateEditor({provider, onSaveConfig}) {
+export function EpfRateEditor({provider, onSaveConfig}) {
     const rates = provider.config?.rates || {};
     const entries = Object.entries(rates).sort((a, b) => b[0].localeCompare(a[0]));
     const [fy, setFy] = useState('');
@@ -133,8 +133,8 @@ function EpfRateEditor({provider, onSaveConfig}) {
             return;
         }
         const rateNum = parseFloat(rate);
-        if (!Number.isFinite(rateNum)) {
-            toast.error('Rate must be a number.');
+        if (!Number.isFinite(rateNum) || rateNum < 0 || rateNum > 100) {
+            toast.error('Rate must be between 0 and 100%.');
             return;
         }
         setSaving(true);
@@ -289,7 +289,7 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
                         <span style={{fontSize: 10.5, color: 'var(--ink-40)'}}>Presence-only</span>
                     ) : (
                         <span style={{fontSize: 10.5, color: health.healthy ? 'var(--sage-500)' : 'var(--crimson-500)'}}>
-                            {health.healthy ? '✓ Key verified' : '✗ Key invalid'}
+                            {health.healthy ? '✓ Check passed' : '✗ Check failed'}
                         </span>
                     )}
                     <button onClick={handleCheckHealth} disabled={checking} className="du3-cta ghost" style={{height: 24, padding: '0 8px', fontSize: 10.5}}>
@@ -416,7 +416,7 @@ function SyncErrorDetail({message}) {
     );
 }
 
-function SyncStatusRow({syncEntry, onSync, onConnect, onGoToImport}) {
+function SyncStatusRow({syncEntry, onSync, onConnect}) {
     const [syncing, setSyncing] = useState(false);
     const [connecting, setConnecting] = useState(false);
     if (!syncEntry) return null;
@@ -426,22 +426,6 @@ function SyncStatusRow({syncEntry, onSync, onConnect, onGoToImport}) {
     // deployment, so live sync/OAuth connect never completes. Rather than offer a
     // "Connect" button known to fail, point at the working CSV/statement import path.
     // The OAuth/callback code stays intact and dormant — this is a UI-only decision.
-    if (provider === 'zerodha') {
-        return (
-            <div style={{display: 'flex', alignItems: 'center', gap: 10, padding: '6px 18px 10px', fontSize: 11.5}}>
-                <span style={{display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--ink-40)'}}>
-                    <span style={{width: 6, height: 6, borderRadius: 999, background: 'var(--ink-40)', flexShrink: 0}}/>
-                    Live sync unavailable — import transactions via Import Data
-                </span>
-                <button
-                    onClick={onGoToImport}
-                    className="du3-cta ghost"
-                    style={{marginLeft: 'auto', height: 24, padding: '0 10px', fontSize: 11}}>
-                    Go to Import →
-                </button>
-            </div>
-        );
-    }
 
     const authRequired = status === 'auth_required';
     const dot = status === 'ok' ? 'var(--sage-500)'
@@ -513,9 +497,11 @@ export function BinanceBackfillRow() {
         try {
             const res = await apiService.getBinanceBackfillStatus();
             setProgress(res);
-            if (res.symbols_total > 0 && res.symbols_done < res.symbols_total) {
-                setStatus('running');
-            } else if (res.symbols_total > 0) {
+            if (res.task_status === 'FAILED' || res.task_status === 'SKIPPED') { setStatus('error'); setErr(res.error || 'Backfill interrupted; resume to continue.'); }
+            else if (res.task_status === 'SUCCESS') { setStatus('done'); }
+            else if (['RUNNING','PENDING'].includes(res.task_status)) { setStatus('running'); }
+            else if (res.symbols_total > 0 && res.symbols_done < res.symbols_total) { setStatus('error'); setErr('Previous run is interrupted. Resume to continue from saved checkpoints.'); }
+            else if (res.symbols_total > 0) {
                 setStatus(s => (s === 'loading' ? s : 'done'));
             }
             return res;
@@ -524,7 +510,7 @@ export function BinanceBackfillRow() {
         }
     }, []);
 
-    useEffect(() => { fetchStatus(); }, [fetchStatus]);
+    useEffect(() => { queueMicrotask(fetchStatus); }, [fetchStatus]);
 
     useEffect(() => {
         if (status !== 'running') return undefined;
@@ -623,6 +609,8 @@ export default function ProviderConfig({onNavigate}) {
     const [loading, setLoading] = useState(true);
     const [health, setHealth] = useState({}); // {provider_name: {healthy, checked_at} | null}
     const [showInert, setShowInert] = useState(false);
+    const {data: aiStatus} = useQuery({queryKey: ['ai-provider'], queryFn: apiService.getAIProvider});
+    const aiMode = aiStatus?.provider || 'claude_cli';
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -667,7 +655,7 @@ export default function ProviderConfig({onNavigate}) {
         await handleBrokerSync(provider);
     }, [handleBrokerSync]);
 
-    useEffect(() => { load(); }, [load]);
+    useEffect(() => { queueMicrotask(load); }, [load]);
 
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
@@ -688,19 +676,21 @@ export default function ProviderConfig({onNavigate}) {
         try {
             const res = await apiService.updateProvider(name, {enabled});
             setProviders(res.providers);
-        } catch {
-            toast.error('Failed to update provider.');
+        } catch (e) {
+            toast.error(e.message || 'Failed to update provider.');
         }
     };
 
     const handleSetKey = async (providerName, keyName, value) => {
         const res = await apiService.setProviderKey(providerName, keyName, value);
         setProviders(prev => prev.map(p => p.provider_name === providerName ? res.provider : p));
+        setHealth(prev => ({...prev, [providerName]: null}));
     };
 
     const handleRemoveKey = async (providerName, keyName) => {
         const res = await apiService.removeProviderKey(providerName, keyName);
         setProviders(prev => prev.map(p => p.provider_name === providerName ? res.provider : p));
+        setHealth(prev => ({...prev, [providerName]: null}));
     };
 
     const handleSaveConfig = async (providerName, config) => {
@@ -715,15 +705,16 @@ export default function ProviderConfig({onNavigate}) {
             if (res.healthy === null) {
                 toast(`${providerName} has no live health check — presence-only.`, {icon: 'ℹ️'});
             } else {
-                toast[res.healthy ? 'success' : 'error'](`${providerName}: ${res.healthy ? 'key verified working' : 'key check failed'}.`);
+                toast[res.healthy ? 'success' : 'error'](`${providerName}: ${res.healthy ? 'connection check passed' : 'connection check failed'}.`);
             }
         } catch (e) {
             toast.error(e?.message || 'Health check failed.');
         }
     };
 
-    const configurableProviders = providers.filter(isConfigurable);
-    const inertProviders = providers.filter(p => !isConfigurable(p));
+    const usableProviders = providers.filter(p => !['PLANNED', 'STUB'].includes(p.status) && !['signal_eligibility', 'financial_intelligence', 'epf_interest_rates'].includes(p.provider_name) && (p.provider_type !== 'ai' || aiMode === 'gemini_groq'));
+    const configurableProviders = usableProviders.filter(isConfigurable);
+    const inertProviders = usableProviders.filter(p => !isConfigurable(p));
 
     const grouped = configurableProviders.reduce((acc, p) => {
         const k = categoryFor(p.provider_type);
@@ -733,8 +724,8 @@ export default function ProviderConfig({onNavigate}) {
     }, {});
     Object.values(grouped).forEach(list => list.sort((a, b) => actionableRank(a, health[a.provider_name]) - actionableRank(b, health[b.provider_name])));
 
-    const connected = providers.filter(p => computeProviderStatus(p).connected).length;
-    const withKeys = providers.filter(p => parseKeyNames(p.key_names).length > 0);
+    const connected = usableProviders.filter(p => computeProviderStatus(p).connected).length;
+    const withKeys = usableProviders.filter(p => parseKeyNames(p.key_names).length > 0);
 
     return (
         <section className="layer-1" style={{padding: 0, overflow: 'hidden'}}>
@@ -743,10 +734,10 @@ export default function ProviderConfig({onNavigate}) {
                 <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
                     <div>
                         <div style={{fontFamily: 'var(--font-heading)', fontSize: 14, fontWeight: 600, color: 'var(--ink-00)'}}>
-                            Connected providers
+                            Connections
                         </div>
                         <div style={{fontSize: 11.5, color: 'var(--ink-30)', marginTop: 2}}>
-                            API keys are encrypted at rest. {connected} of {providers.length} active.
+                            API keys are encrypted at rest. {connected} of {usableProviders.length} configured.
                         </div>
                         <div style={{fontSize: 10.5, color: 'var(--ink-50)', marginTop: 4}} title="PLANNED/STUB: no real adapter built yet · PARTIAL: adapter covers only some functionality · ACTIVE: fully implemented (still needs enabling + keys to actually connect)">
                             Status badges reflect real build state, not just enabled/keys — hover a badge for details

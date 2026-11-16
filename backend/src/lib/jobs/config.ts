@@ -1,5 +1,5 @@
 import { prisma } from "../../prisma";
-import { Prisma } from "../../generated/prisma";
+import { Prisma, jobstatus } from "../../generated/prisma";
 import type { JobConfig, JobLog } from "../../generated/prisma";
 
 /** Port of ConfigService.get_job. */
@@ -26,7 +26,7 @@ export async function logJobStart(jobName: string, taskId?: string | null): Prom
  * Python does — ended_at minus started_at, in whole milliseconds. */
 export async function logJobEnd(
   logId: number,
-  status: "SUCCESS" | "FAILED",
+  status: "SUCCESS" | "FAILED" | "SKIPPED",
   options: { error?: string | null; result?: Record<string, unknown> | null } = {},
 ): Promise<void> {
   const log = await prisma.jobLog.findUnique({ where: { id: logId } });
@@ -38,7 +38,7 @@ export async function logJobEnd(
     data: {
       status,
       errorMessage: options.error ?? null,
-      resultSummary: (options.result as Prisma.InputJsonValue | undefined) ?? Prisma.JsonNull,
+      resultSummary: ({...(log.resultSummary && typeof log.resultSummary === "object" && !Array.isArray(log.resultSummary) ? log.resultSummary : {}), ...(options.result ?? {})} as Prisma.InputJsonValue),
       endedAt,
       durationMs,
     },
@@ -74,9 +74,9 @@ export async function sweepStaleRunningJobs(timeoutSeconds: number): Promise<num
 /** Port of ConfigService.get_job_logs. job_name=null queries across all jobs
  * (backs GET /config/jobs/logs — must stay registered before the
  * /jobs/:job_name dynamic route, see routes/settings/jobs.ts). */
-export async function getJobLogs(jobName: string | null, limit: number, offset: number): Promise<JobLog[]> {
+export async function getJobLogs(jobName: string | null, limit: number, offset: number, status?: string): Promise<JobLog[]> {
   return prisma.jobLog.findMany({
-    where: jobName ? { jobName } : {},
+    where: {...(jobName ? { jobName } : {}), ...(status ? {status: status as jobstatus} : {})},
     orderBy: { startedAt: "desc" },
     take: limit,
     skip: offset,
@@ -84,8 +84,8 @@ export async function getJobLogs(jobName: string | null, limit: number, offset: 
 }
 
 /** Port of ConfigService.get_job_logs' total count. */
-export async function countJobLogs(jobName: string | null): Promise<number> {
-  return prisma.jobLog.count({ where: jobName ? { jobName } : {} });
+export async function countJobLogs(jobName: string | null, status?: string): Promise<number> {
+  return prisma.jobLog.count({ where: {...(jobName ? { jobName } : {}), ...(status ? {status: status as jobstatus} : {})} });
 }
 
 /** Port of ConfigService.update_job. */

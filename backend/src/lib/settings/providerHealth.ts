@@ -18,19 +18,19 @@ import { healthCheck as coingeckoHealthCheck } from "../marketProviders/coingeck
 import { healthCheck as amfiHealthCheck } from "../marketProviders/amfi";
 
 async function zerodhaHealthCheck(): Promise<boolean> {
-  const creds = await resolveProviderCredentials("zerodha", ["api_key", "api_secret", "access_token"]);
+  const creds = await resolveProviderCredentials("zerodha", ["api_key", "api_secret", "access_token"], true);
   if (!creds?.api_key || !creds.api_secret || !creds.access_token) return false;
   return new ZerodhaClient(creds.api_key, creds.api_secret, creds.access_token).healthCheck();
 }
 
 async function growwHealthCheck(): Promise<boolean> {
-  const creds = await resolveProviderCredentials("groww", ["api_key", "api_secret"]);
+  const creds = await resolveProviderCredentials("groww", ["api_key", "api_secret"], true);
   if (!creds?.api_key || !creds.api_secret) return false;
   return new GrowwClient(creds.api_key, creds.api_secret).healthCheck();
 }
 
 async function binanceHealthCheck(): Promise<boolean> {
-  const creds = await resolveProviderCredentials("binance", ["api_key", "api_secret"]);
+  const creds = await resolveProviderCredentials("binance", ["api_key", "api_secret"], true);
   if (!creds?.api_key || !creds.api_secret) return false;
   return new BinanceClient(creds.api_key, creds.api_secret).healthCheck();
 }

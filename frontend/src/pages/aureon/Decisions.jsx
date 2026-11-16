@@ -1,6 +1,7 @@
 /* Aureon — Decisions hub (thin orchestrator). */
+import {apiService} from '@/api/apiService';
 import React, {useMemo, useState} from 'react';
-import {useLocation} from 'react-router-dom';
+import {useLocation, useNavigate} from 'react-router-dom';
 import {useQueryClient} from '@tanstack/react-query';
 import {useApp} from '@/components/aureon/store';
 import {useAureonData} from '@/hooks/useAureonData';
@@ -65,7 +66,16 @@ export default function Decisions() {
         return TAB_INIT_MAP[p] || 'recommendations';
     }, [urlSearch]);
 
-    const [tab, setTab] = useState(initTab);
+    const navigate = useNavigate();
+    const tab = initTab;
+    const setTab = id => navigate(`/decisions?tab=${id}`);
+    const [generating,setGenerating] = useState(false);
+    const [generationResult,setGenerationResult] = useState(null);
+    const generate = async () => {
+      setGenerating(true); setGenerationResult(null);
+      try { const r=await apiService.generateRecommendations(); setGenerationResult(r); await Promise.all([queryClient.invalidateQueries({queryKey:['recommendations']}),queryClient.invalidateQueries({queryKey:['positions']}),queryClient.invalidateQueries({queryKey:['decision-metrics']}),queryClient.invalidateQueries({queryKey:['decision-history']})]); }
+      catch(e){setGenerationResult({error:e.message});} finally{setGenerating(false);}
+    };
     const [explainRec, setExplainRec] = useState(null);
     const [explainOpen, setExplainOpen] = useState(false);
     const [lineageExtId, setLineageExtId] = useState(null);
@@ -91,6 +101,7 @@ export default function Decisions() {
 
     return (
         <>
+            {['recommendations','signals'].includes(tab)&&<div style={{marginBottom:16}}><button className="du3-cta primary" onClick={generate} disabled={generating}>{generating?'Evaluating held assets…':'Generate signals & recommendations'}</button>{generationResult&&<div role={generationResult.error?'alert':'status'}><p>{generationResult.error||`${generationResult.count} recommendations. ${generationResult.message}`}</p>{generationResult.skipped?.map(s=><p key={s.symbol}>{s.symbol}: {s.reason}</p>)}</div>}</div>}
             {/* Tab bar */}
             <div role="tablist" style={{display: 'flex', alignItems: 'flex-end', gap: 22, borderBottom: '1px solid rgba(255,255,255,0.07)', marginBottom: 22, flexWrap: 'wrap'}}>
                 {DECISION_TABS.map(t => {

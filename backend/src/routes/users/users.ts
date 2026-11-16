@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
+import { z } from "zod";
+import { RequestValidationError } from "../../lib/errors";
 import { getCurrentUser } from "../../lib/users";
 
 export const usersRouter = Router();
@@ -59,8 +61,8 @@ async function serializeUserProfile(userId: string) {
     bio: pref.bio,
     risk_profile: pref.risk_profile,
     working_area: pref.working_area,
-    target_profit_pct: pref.target_profit_pct !== null ? Number(pref.target_profit_pct) : 12.0,
-    monthly_saving: pref.monthly_saving !== null ? Number(pref.monthly_saving) : 25000.0,
+    target_profit_pct: pref.target_profit_pct !== null ? Number(pref.target_profit_pct) : null,
+    monthly_saving: pref.monthly_saving !== null ? Number(pref.monthly_saving) : null,
     swing_trading_enabled: pref.swing_trading_enabled,
     profile_picture: user.profilePicture,
     custom_themes: customThemes,
@@ -74,7 +76,16 @@ usersRouter.get("/me", async (_req, res) => {
 
 usersRouter.put("/me", async (req, res) => {
   const user = await getCurrentUser();
-  const body: Record<string, unknown> = req.body ?? {};
+  const checked = z.object({
+    first_name: z.string().max(100).optional(), last_name: z.string().max(100).optional(),
+    phone: z.string().max(50).optional(), bio: z.string().max(2000).optional(),
+    risk_profile: z.enum(["conservative", "moderate", "balanced", "speculative"]).optional(),
+    working_area: z.string().max(200).optional(), swing_trading_enabled: z.boolean().optional(),
+    target_profit_pct: z.number().min(0).max(1000).nullable().optional(),
+    monthly_saving: z.number().min(0).nullable().optional(),
+  }).safeParse(req.body ?? {});
+  if (!checked.success) throw new RequestValidationError("Invalid profile: check names and non-negative numeric objectives");
+  const body: Record<string, unknown> = checked.data;
 
   const userFieldMap: Record<string, string> = { first_name: "firstName", last_name: "lastName", phone: "phone" };
   const userUpdates: Record<string, unknown> = {};

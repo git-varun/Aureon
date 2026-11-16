@@ -1,3 +1,5 @@
+import { prisma } from "../../prisma";
+import { getDecisionMetrics } from "../../lib/ai/decisionMetrics";
 import { Router } from "express";
 import { getCurrentUser } from "../../lib/users";
 import { requireUuidParam } from "../../lib/validation";
@@ -147,4 +149,13 @@ aiRouter.post("/analytics/ai/news/batch", async (req, res, next) => {
   } catch (e) {
     next(e);
   }
+});
+
+aiRouter.get('/analytics/decisions/metrics', async (_req, res) => res.json(await getDecisionMetrics()));
+aiRouter.get('/analytics/decisions/history', async (_req, res) => {
+ const [generations,recs] = await Promise.all([
+  prisma.ai_generations.findMany({orderBy:{created_at:'desc'},take:100}),
+  prisma.recommendations.findMany({orderBy:{updated_at:'desc'},take:100}),
+ ]);
+ res.json([...generations.map(g=>({id:g.id,kind:'ai',label:`AI ${g.feature_name} · ${g.model}`,status:g.error_message?'failed':'recorded',created_at:g.created_at,summary:g.error_message||'Saved research result'})),...recs.map(r=>({id:r.id,kind:'recommendation',label:`Recommendation ${r.recommendation_state}`,status:r.status,created_at:r.updated_at,summary:`Rule engine · ${r.version}`}))].sort((a,b)=>Number(b.created_at)-Number(a.created_at)));
 });

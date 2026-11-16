@@ -1,3 +1,4 @@
+import { evaluateStoredAsset } from "../../lib/market/evaluateAsset";
 import { Router } from "express";
 import { prisma } from "../../prisma";
 import { requireUuidParam } from "../../lib/validation";
@@ -19,7 +20,15 @@ export const recommendationRouter = Router();
 
 recommendationRouter.post("/recommendations/generate", async (req, res, next) => {
   try {
-    res.status(201).json(await generateRecommendations());
+    const assets = await prisma.asset.findMany({where: {id: {in: await heldAssetIds()}}});
+    const skipped: Array<{symbol: string; reason: string}> = [];
+    for (const asset of assets) {
+      try { await evaluateStoredAsset(asset.symbol); }
+      catch (e) { skipped.push({symbol: asset.symbol, reason: e instanceof Error ? e.message : "Evaluation failed"}); }
+    }
+    const items = await generateRecommendations();
+    for (const asset of assets) if (!items.some(r=>r.asset_id===asset.id) && !skipped.some(r=>r.symbol===asset.symbol)) skipped.push({symbol: asset.symbol, reason: "Required fundamentals or news sentiment unavailable. Refresh this asset's data before retrying."});
+    res.status(201).json({items, count: items.length, skipped, message: assets.length ? "Evaluated held assets using available observations" : "No held assets. Import holdings or record your positions first."});
   } catch (e) {
     next(e);
   }

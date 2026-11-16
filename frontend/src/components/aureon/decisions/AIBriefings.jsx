@@ -232,7 +232,7 @@ function BriefingCard({ b, expanded, onToggle, recBySymbol }) {
     // — the real fields are market_vibe, future_projections.catalyst_watch,
     // and confidence_score, which is why every card rendered with just the
     // trend tag and feedback buttons and nothing else.
-    const summary = b.market_vibe ?? b.summary;
+    const summary = b.market_vibe ?? b.vibe ?? b.summary;
     const keyCatalyst = b.future_projections?.catalyst_watch ?? b.key_catalyst;
     const confidence = b.confidence_score ?? b.confidence;
     const confPct = confidence != null ? Math.round(confidence * 100) : null;
@@ -259,7 +259,7 @@ function BriefingCard({ b, expanded, onToggle, recBySymbol }) {
                         fontSize: 11, padding: '2px 8px', borderRadius: 5, fontWeight: 500,
                         color: toneMap.color, background: toneMap.bg, border: `1px solid ${toneMap.border}`,
                     }}>
-                        {toneMap.label}
+                        {trend ? toneMap.label : 'No projection'}
                     </span>
                     {riskLevel && riskTone && (riskLevel === 'HIGH' || riskLevel === 'EXTREME') && (
                         <span style={{
@@ -376,6 +376,7 @@ function BriefingCard({ b, expanded, onToggle, recBySymbol }) {
 export default function AIBriefings({ tabState, onRetry }) {
     const { aiBriefing } = useAureonData();
     const [briefings, setBriefings] = useState([]);
+    const [loadError,setLoadError] = useState(null);
     const [loading, setLoading] = useState(true);
     // The in-flight `running` guard alone doesn't survive this component
     // unmounting (tab switch, or a page reload) while a run is still
@@ -393,7 +394,7 @@ export default function AIBriefings({ tabState, onRetry }) {
         let cancelled = false;
         apiService.fetchBriefingHistory(30)
             .then((data) => { if (!cancelled) setBriefings(Array.isArray(data) ? data : []); })
-            .catch(() => { if (!cancelled) setBriefings([]); })
+            .catch(e => { if (!cancelled) setLoadError(e.message); })
             .finally(() => { if (!cancelled) setLoading(false); });
         return () => { cancelled = true; };
     }, []);
@@ -472,6 +473,7 @@ export default function AIBriefings({ tabState, onRetry }) {
         return (
             <>
                 <style>{KEYFRAMES}</style>
+            {loadError && <p role="alert">Unable to load saved briefings: {loadError}</p>}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <SkeletonCard />
                     <SkeletonCard />
@@ -486,6 +488,7 @@ export default function AIBriefings({ tabState, onRetry }) {
         return (
             <>
                 <style>{KEYFRAMES}</style>
+            {loadError && <p role="alert">Unable to load saved briefings: {loadError}</p>}
                 <div style={{
                     padding: '24px 20px', borderRadius: 12, textAlign: 'center',
                     background: 'rgba(201,82,82,0.07)', border: '1px solid rgba(201,82,82,0.22)',
@@ -515,6 +518,7 @@ export default function AIBriefings({ tabState, onRetry }) {
     return (
         <>
             <style>{KEYFRAMES}</style>
+            {loadError && <p role="alert">Unable to load saved briefings: {loadError}</p>}
 
             {/* Header */}
             <div style={{

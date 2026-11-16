@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-export const ANALYSIS_VERSION = "asset-analysis-v1";
+export const ANALYSIS_VERSION = "asset-analysis-v2-concise";
 export const analysisSchema = z.object({
   take: z.string().trim().min(1).max(12000),
   recommended_action: z.enum(["BUY", "HOLD", "REDUCE", "AVOID"]).nullable().default(null),
@@ -20,3 +20,7 @@ export const directiveSchema = z.object({ symbol: z.string().min(1), action: z.e
 export const globalBriefingSchema = z.object({ market_vibe: z.string().min(1), directives: z.array(directiveSchema), confidence_score: z.number().min(0).max(1) }).passthrough();
 export const periodicBriefingSchema = z.object({ vibe: z.string().min(1), directives: z.array(directiveSchema) }).passthrough();
 export const explanationSchema = z.object({ reasoning: z.string().min(1), rules_matched: z.record(z.string(), z.unknown()), confidence_factors: z.record(z.string(), z.number().min(0).max(1)) });
+
+const briefingDirectiveModel = z.object({symbol: z.string(), action: z.enum(["BUY","HOLD","REDUCE","AVOID"]), the_why: z.string().max(350)});
+export const globalBriefingModelSchema = z.object({market_vibe: z.string().min(1).max(1000), directives: z.array(briefingDirectiveModel).max(5), confidence_score: z.number().min(0).max(1), missing_data: z.array(z.string()).max(30)});
+export const periodicBriefingModelSchema = z.object({vibe: z.string().min(1).max(1000), directives: z.array(briefingDirectiveModel).max(5), missing_data: z.array(z.string()).max(30)});

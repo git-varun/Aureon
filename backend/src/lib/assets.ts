@@ -6,8 +6,8 @@ type Tx = Prisma.TransactionClient;
 const UUID_NAMESPACE_DNS = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
 
 /** Port of app/modules/market/services/market.py ensure_asset_exists.
- * Deterministic asset_id from the symbol; only touches the `assets` row when
- * a name is supplied, but always ensures an `asset_snapshot` row exists
+ * Deterministic asset_id from the symbol; always ensures the canonical `assets` identity, even when
+ * no display name is supplied, but always ensures an `asset_snapshot` row exists
  * (transactions.asset_id FKs to asset_snapshot.asset_id, not assets.id). */
 export async function ensureAssetExists(
   tx: Tx,
@@ -19,14 +19,14 @@ export async function ensureAssetExists(
   const symbol = symbolRaw.toUpperCase().trim();
   const assetId = uuidv5(symbol, UUID_NAMESPACE_DNS);
 
-  if (name) {
+  {
     const asset = await tx.asset.findUnique({ where: { symbol } });
     if (!asset) {
       await tx.asset.create({
         data: {
           id: assetId,
           symbol,
-          name,
+          name: name || symbol,
           assetClass,
           tier: tier ?? null,
           createdAt: new Date(),

@@ -695,7 +695,8 @@ exports.jobstatus = exports.$Enums.jobstatus = {
   PENDING: 'PENDING',
   RUNNING: 'RUNNING',
   SUCCESS: 'SUCCESS',
-  FAILED: 'FAILED'
+  FAILED: 'FAILED',
+  SKIPPED: 'SKIPPED'
 };
 
 exports.taskrunstatus = exports.$Enums.taskrunstatus = {

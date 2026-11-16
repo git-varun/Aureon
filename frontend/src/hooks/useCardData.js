@@ -23,8 +23,8 @@ export function useCardData(fetchFn) {
   useEffect(() => {
     let dead = false;
     setState(s => ({ ...s, status: 'loading', error: null }));
-    if (!inFlight.current || inFlight.current.tick !== tick) {
-      inFlight.current = { tick, promise: fn.current() };
+    if (!inFlight.current || (inFlight.current.tick !== tick || inFlight.current.fetchFn !== fetchFn)) {
+      inFlight.current = { tick, fetchFn, promise: fn.current() };
     }
     inFlight.current.promise
       .then(d => {
@@ -38,7 +38,7 @@ export function useCardData(fetchFn) {
         if (!dead) setState({ status: 'error', data: null, error: e?.message || 'Unknown error' });
       });
     return () => { dead = true; };
-  }, [tick]);
+  }, [tick, fetchFn]);
 
   return { ...state, refetch: () => setTick(t => t + 1) };
 }

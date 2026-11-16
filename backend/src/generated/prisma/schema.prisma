@@ -782,6 +782,7 @@ enum jobstatus {
   RUNNING
   SUCCESS
   FAILED
+  SKIPPED
 
   @@schema("public")
 }

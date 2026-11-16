@@ -1,3 +1,4 @@
+import ConciseAnalysis from '@/components/aureon/ConciseAnalysis';
 import {useAssetAnalysis} from '@/hooks/useAssetAnalysis';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -295,7 +296,7 @@ function LeftPanel({ sym, picked, fmtPrice, quote, quoteStatus, quoteRetry, sign
                     </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 20, fontWeight: 500, color: 'var(--ink-00)', letterSpacing: '-0.015em' }}>{fmtPrice(picked.price)}</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 20, fontWeight: 500, color: 'var(--ink-00)', letterSpacing: '-0.015em' }}>{fmtPrice(quote?.last_price ?? picked.price)}</span>
                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: (isFutures(picked) || picked.dayPct == null) ? 'var(--ink-40)' : picked.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)' }}>
                         {(isFutures(picked) || picked.dayPct == null) ? '—' : `${picked.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(picked.dayPct) * 100).toFixed(2)}%`}
                     </span>
@@ -496,7 +497,7 @@ function AIAnalysisPanel({ sym, aiData, aiStatus, aiError, onRun, onRetry }) {
 
                         {(aiData.take || aiData.summary || aiData.explanation) && (
                             <div style={{ fontSize: 12.5, color: 'var(--ink-20)', lineHeight: 1.6, marginBottom: 13, padding: '10px 12px', background: 'rgba(255,255,255,0.02)', borderRadius: 8, borderLeft: '2px solid rgba(201,168,106,0.28)' }}>
-                                {aiData.take || aiData.summary || aiData.explanation}
+                                <ConciseAnalysis text={aiData.take || aiData.summary || aiData.explanation}/>
                             </div>
                         )}
 
@@ -858,7 +859,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
     const handleGenerateSignal = useCallback(() => {
         setSigGenState(cur => {
             if (cur === 'loading') return cur;
-            apiService.getAssetSignal(sym)
+            apiService.generateAssetSignal(sym)
                 .then(res => { setSignal(res || null); setSigGenState('ok'); })
                 .catch(() => setSigGenState('error'));
             return 'loading';
@@ -922,7 +923,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
                     <div style={{ fontSize: 11, color: 'var(--ink-40)' }}>{picked.name} · {picked.sector}</div>
                 </div>
                 <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 26, fontWeight: 500, color: 'var(--ink-00)', letterSpacing: '-0.02em' }}>{fmtPrice(picked.price)}</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 26, fontWeight: 500, color: 'var(--ink-00)', letterSpacing: '-0.02em' }}>{fmtPrice(quote?.last_price ?? picked.price)}</span>
                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: (isFutures(picked) || picked.dayPct == null) ? 'var(--ink-40)' : picked.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)' }}>
                         {(isFutures(picked) || picked.dayPct == null) ? '—' : `${picked.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(picked.dayPct) * 100).toFixed(2)}%`}
                     </span>
@@ -984,10 +985,10 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
 export default function Terminal() {
     const { sym: initialSym } = useParams();
     const [query,       setQuery]       = useState('');
-    const [pickedSym,   setPickedSym]   = useState(() => initialSym ? initialSym.toUpperCase() : null);
+    const [pickedSym,   setPickedSym]   = useState(() => initialSym ? initialSym.trim() : null);
 
     useEffect(() => {
-        if (initialSym) setPickedSym(initialSym.toUpperCase()); // eslint-disable-line react-hooks/set-state-in-effect
+        if (initialSym) setPickedSym(initialSym.trim()); // eslint-disable-line react-hooks/set-state-in-effect
     }, [initialSym]);
 
     const [universe,    setUniverse]    = useState([]);
@@ -1008,7 +1009,7 @@ export default function Terminal() {
             setUniverse(univ);
             if (idxR.status === 'fulfilled') setIndices(idxR.value || []);
             if (wlR.status === 'fulfilled') setWatchlists(wlR.value || []);
-            if (!pickedSym && univ.length > 0) setPickedSym(univ[0].sym);
+
         }).finally(() => setLoading(false));
     }, []);
 
@@ -1016,10 +1017,10 @@ export default function Terminal() {
         const seedSyms = new Set(universe.map(u => u.sym));
         const portfolioEntries = holdings
             .filter(h => !seedSyms.has(h.ticker))
-            .map(h => ({ sym: h.ticker, name: h.name || h.ticker, ex: h.ticker.endsWith('.NS') ? 'NSE' : '', region: 'IN', class: h.class, sector: h.sector || '', price: h.price, dayPct: h.dayPct, spark: h.spark, mcap: null, wallet: h.wallet }));
+            .map(h => ({ sym: h.ticker, name: h.name || h.ticker, ex: h.ticker.endsWith('.NS') ? 'NSE' : '', region: h.currency === 'INR' ? 'IN' : 'US', class: h.class, sector: h.sector || '', price: h.price, dayPct: h.dayPct, spark: h.spark, mcap: null, wallet: h.wallet }));
         const indexEntries = indices
-            .filter(idx => !seedSyms.has(idx.sym))
-            .map(idx => ({ sym: idx.sym, name: idx.sym, ex: idx.region === 'IN' ? 'NSE' : '', region: idx.region || 'IN', class: 'index', sector: 'Market Index', price: idx.value || 0, dayPct: idx.dayPct || 0, spark: idx.spark || [], mcap: null }));
+            .filter(idx => !seedSyms.has(idx.symbol || idx.sym))
+            .map(idx => ({ sym: idx.symbol || idx.sym, name: idx.sym, ex: idx.region === 'IN' ? 'NSE' : '', region: idx.region || 'IN', class: 'index', sector: 'Market Index', price: idx.value ?? null, dayPct: idx.dayPct ?? null, spark: idx.spark || [], mcap: null }));
         return [...universe, ...portfolioEntries, ...indexEntries];
     }, [universe, holdings, indices]);
 
@@ -1049,8 +1050,8 @@ export default function Terminal() {
 
     const fmt = useFmtMoney();
     const picked = fullUniverse.find(u => u.sym === pickedSym) || null;
-    const fmtPrice = useCallback(n => picked?.region === 'IN' ? fmt(n, 'INR') : fmt(n, 'USD'), [picked?.region, fmt]);
-    const selectSym = useCallback((sym) => { setPickedSym(sym); setQuery(''); }, []);
+    const fmtPrice = useCallback(n => n == null ? '—' : (picked?.class === 'index' || picked?.sym?.startsWith('^')) ? `${Number(n).toLocaleString()} pts` : picked?.region === 'IN' ? fmt(n, 'INR') : fmt(n, 'USD'), [picked?.region, picked?.class, picked?.sym, fmt]);
+    const selectSym = useCallback((sym) => { const selected = results.find(r=>r.sym===sym); if(selected) setUniverse(prev=>prev.some(a=>a.sym===sym)?prev:[...prev,selected]); setPickedSym(sym); setQuery(''); }, [results]);
 
     if (loading) return (
         <div style={{ padding: '64px 20px', textAlign: 'center', color: 'var(--ink-40)', fontSize: 13 }}>
@@ -1064,7 +1065,7 @@ export default function Terminal() {
             {indices.length > 0 && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
                     {indices.map(idx => (
-                        <button key={idx.sym} onClick={() => selectSym(idx.sym)} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '5px 11px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'inherit', cursor: 'pointer', fontSize: 11.5 }}>
+                        <button key={idx.sym} onClick={() => selectSym(idx.symbol || idx.sym)} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '5px 11px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'inherit', cursor: 'pointer', fontSize: 11.5 }}>
                             <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--ink-10)' }}>{idx.sym}</span>
                             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: (idx.dayPct ?? 0) >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)' }}>
                                 {(idx.dayPct ?? 0) >= 0 ? '▲' : '▼'} {(Math.abs(idx.dayPct ?? 0) * 100).toFixed(2)}%
@@ -1101,7 +1102,7 @@ export default function Terminal() {
                                 <span style={{ fontSize: 10, letterSpacing: '0.10em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, alignSelf: 'center' }}>{r.ex}</span>
                                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink-10)', alignSelf: 'center' }}>{r.region === 'IN' ? fmt(r.price, 'INR') : fmt(r.price, 'USD')}</span>
                                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: (r.dayPct ?? 0) >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)', alignSelf: 'center', textAlign: 'right' }}>
-                                    {(r.dayPct ?? 0) >= 0 ? '+' : ''}{((r.dayPct ?? 0) * 100).toFixed(2)}%
+                                    {r.dayPct == null ? '—' : `${r.dayPct >= 0 ? '+' : ''}${(r.dayPct * 100).toFixed(2)}%`}
                                 </span>
                             </button>
                         ))}
@@ -1120,6 +1121,7 @@ export default function Terminal() {
                 </div>
             )}
 
+            {!picked && fullUniverse.length > 0 && <p>Select an asset using search or an index above to open its dated market data.</p>}
             {/* Asset view */}
             {picked && (
                 <AssetView

@@ -4,6 +4,8 @@ import { NotFoundError, ValidationError } from "../errors";
 /** Display tickers may omit an Indian exchange suffix. Resolve only an
  * unambiguous stored identity; never guess between different instruments. */
 export async function resolveAssetIdentity(raw: string) {
+  const canonical = await prisma.asset.findUnique({ where: { symbol: raw.trim() } });
+  if (canonical) return canonical;
   const symbol = raw.trim().toUpperCase();
   const exact = await prisma.asset.findUnique({ where: { symbol } });
   if (exact) return exact;

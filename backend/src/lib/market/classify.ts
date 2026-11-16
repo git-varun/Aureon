@@ -1,4 +1,4 @@
-// The full set of holding classes classify() can ever return — used to
+// Investible holding classes (research-only indices are excluded) — used to
 // validate allocation-target asset_class values so a target can't be saved
 // for a class no holding will ever be classified into.
 export const KNOWN_HOLDING_CLASSES = [
@@ -9,6 +9,7 @@ export const KNOWN_HOLDING_CLASSES = [
 export function classify(assetClass: string | null | undefined, symbol = ""): string {
   if (!assetClass) return "stocks";
   const ac = assetClass.toLowerCase();
+  if (ac === "index" || symbol.startsWith("^")) return "index";
   if (ac.includes("stablecoin")) return "stablecoin";
   if (ac.includes("crypto")) return "crypto";
   if (ac.includes("bond")) return "bonds";

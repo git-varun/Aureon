@@ -1,3 +1,4 @@
+import { prisma } from "../prisma";
 import { v5 as uuidv5 } from "uuid";
 import { skipQuoteIngestion } from "../lib/marketProviders/routing";
 import { getPriceHistory as getYahooPriceHistory, type PriceHistoryRow as YahooPriceHistoryRow } from "../lib/marketProviders/yahoo";
@@ -13,13 +14,16 @@ const UUID_NAMESPACE_DNS = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
  * on failure (ported behavior, not cleaned up: if nse_direct throws, yahoo
  * is tried; if both fail, this returns []). */
 async function getHistoryForAsset(symbol: string): Promise<YahooPriceHistoryRow[]> {
-  if (symbol.endsWith(".NS")) {
+  const configs = await prisma.providerConfig.findMany({where:{providerName:{in:["yahoo","nse_direct"]}}});
+  const enabled=(name:string)=>configs.find(p=>p.providerName===name)?.enabled !== false;
+  if (symbol.endsWith(".NS") && enabled("nse_direct")) {
     try {
       return await getNsePriceHistory(symbol, "3mo", "1d");
     } catch (e) {
       logger.warn({ job: "seed_price_history", symbol, provider: "nse_direct", err: e }, "nse_direct failed, trying next");
     }
   }
+  if (!enabled("yahoo")) throw new Error("Yahoo price history is disabled");
   return getYahooPriceHistory(symbol, "3mo", "1d");
 }
 

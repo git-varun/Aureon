@@ -973,7 +973,11 @@ async function getBackfillSymbolUniverse(client: BinanceClient, extraSymbols: Se
 /** Port of PortfolioService.get_binance_backfill_status. */
 export async function getBinanceBackfillStatus(portfolioId: string): Promise<Record<string, unknown>> {
   const rows = await prisma.binance_backfill_progress.findMany({ where: { portfolio_id: portfolioId } });
+  const run = await prisma.jobLog.findFirst({where:{jobName:"backfill_binance_spot",resultSummary:{path:["portfolio_id"],equals:portfolioId}},orderBy:{startedAt:"desc"}});
   return {
+    task_status: run?.status ?? null,
+    task_id: run?.taskId ?? null,
+    error: run?.errorMessage ?? null,
     symbols_total: rows.length,
     symbols_done: rows.filter((r) => r.done).length,
     trades_fetched: rows.reduce((sum, r) => sum + r.trades_fetched, 0),

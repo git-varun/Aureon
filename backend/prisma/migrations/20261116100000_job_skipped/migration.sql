@@ -1,0 +1,1 @@
+ALTER TYPE "public"."jobstatus" ADD VALUE IF NOT EXISTS 'SKIPPED';
