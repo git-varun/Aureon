@@ -317,12 +317,14 @@ function TechnicalSection({ticker, allRecs, onNavigateRecs}) {
     const [expandedId, setExpandedId] = useState(null);
 
     useEffect(() => {
-        apiService.getAssetSignal(ticker)
-            .then(d => setState(d ? mkD(d) : mkD(null)))
-            .catch(e => setState(mkE(e)));
-        apiService.getAssetTechnicals(ticker)
-            .then(d => setTechState(mkD(d)))
-            .catch(e => setTechState(mkE(e)));
+        let cancelled=false;
+        (async()=>{
+            try{const technicals=await apiService.getAssetTechnicals(ticker);if(!cancelled)setTechState(mkD(technicals));}
+            catch(e){if(!cancelled)setTechState(mkE(e));}
+            try{const signal=await apiService.getAssetSignal(ticker);if(!cancelled)setState(mkD(signal || null));}
+            catch(e){if(!cancelled)setState(mkE(e));}
+        })();
+        return()=>{cancelled=true;};
     }, [ticker, attempt]);
 
     const retry = useCallback(() => setAttempt(a => a + 1), []);

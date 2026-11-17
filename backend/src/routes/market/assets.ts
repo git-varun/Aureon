@@ -1,3 +1,4 @@
+import {calculateAtr} from "../../lib/market/technicalCalculations";
 import {inferCurrency} from "../../lib/currency";
 import {computeDayPct} from "../../lib/marketProviders/sectors";
 import {saveQuote} from "../../lib/jobs/ingestionRepo";
@@ -106,11 +107,18 @@ assetsRouter.get("/signals/:symbol", async (req, res) => {
   res.json(await getSignal(req.params.symbol));
 });
 
-// RSI/MACD/volatility computed on-demand from already-stored price_history
-// rows — no live provider call, no budget to manage (unlike the AlphaVantage
-// statements route below).
+// Local daily indicators use stored closes. The existing bounded chart adapter
+// supplies genuine OHLC for ATR and enriches missing daily history when available.
 assetsRouter.get("/assets/:symbol/technicals", async (req, res) => {
-    res.json(await getTechnicalsFromHistory(req.params.symbol));
+    let bars: Awaited<ReturnType<typeof getChart>> = [];
+    let ohlcError: string | null = null;
+    try { bars = await getChart(req.params.symbol,365); }
+    catch(e) { ohlcError = e instanceof Error ? e.message : "OHLC source unavailable"; }
+    const technicals = await getTechnicalsFromHistory(req.params.symbol);
+    const atr = calculateAtr(bars);
+    res.json({...technicals,atr,atr_as_of:atr==null?null:new Date(bars.at(-1)!.time*1000).toISOString(),
+      unavailable:{...technicals.unavailable,...(atr==null?{atr:ohlcError || "Needs 15 consecutive valid daily high/low/close bars; close-only history cannot supply ATR"}:{})},
+      methodology:"Computed in Aureon: RSI 14 and EMA-seeded MACD 12/26/9 reuse existing functions; SMA 20/50/200, EMA 20, Bollinger 20 ±2 population standard deviations, daily return sample volatility; Wilder ATR 14 uses actual OHLC only."});
 });
 
 // Real analyst-signal data: consensus recommendation trend, rating-change

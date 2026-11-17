@@ -1,8 +1,10 @@
 import {useAssetQuote} from '@/hooks/useAssetQuote';
+import {TechnicalIndicators} from '@/components/aureon/terminal/TechnicalIndicators';
+import {WatchlistPicker} from '@/components/aureon/terminal/WatchlistPicker';
 import {AureonChat} from '@/components/aureon/AureonChat';
 import ConciseAnalysis from '@/components/aureon/ConciseAnalysis';
 import {useAssetAnalysis} from '@/hooks/useAssetAnalysis';
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { apiService } from '@/api/apiService';
 import { useFmtMoney } from '@/hooks/useFmtMoney';
@@ -110,145 +112,6 @@ function QuotePanel({ quote, quoteStatus, quoteRetry, fmtPrice }) {
     );
 }
 
-function WatchlistPanel({ sym, watchlists, onToggle, onCreateWatchlist }) {
-    const [open, setOpen] = useState(false);
-    const [creating, setCreating] = useState(false);
-    const [newName, setNewName] = useState('');
-    // Membership derived from watchlists — each watchlist has a `symbols`
-    // array of {symbol,...} objects. `watchlists` is fetched async by the
-    // parent and is very likely still [] when this component first mounts,
-    // so deriving membership only once (e.g. a lazy useState initializer)
-    // would permanently miss lists the symbol actually belongs to once the
-    // real data arrives. Recomputing on every render instead (this component
-    // remounts per-symbol anyway — see the `key={pickedSym}` on AssetView —
-    // so there's no stale-derivation risk across symbol changes) — merged
-    // with `touched`, which records the lists the user has manually toggled
-    // locally, since handleToggleWatchlist in Terminal.jsx doesn't write
-    // back to the `watchlists` prop.
-    const [touched, setTouched] = useState({});
-    const membership = useMemo(() => {
-        const base = Object.fromEntries(watchlists
-            .filter(l => (l.symbols || []).some(s => (s.symbol || s) === sym))
-            .map(l => [l.id, true]));
-        return {...base, ...touched};
-    }, [watchlists, sym, touched]);
-
-    const ref = useRef(null);
-    const inputRef = useRef(null);
-
-    useEffect(() => {
-        if (!open) return;
-        const fn = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-        document.addEventListener('mousedown', fn);
-        return () => document.removeEventListener('mousedown', fn);
-    }, [open]);
-    useEffect(() => { if (creating && inputRef.current) inputRef.current.focus(); }, [creating]);
-
-    const toggle = (id) => {
-        const next = !membership[id];
-        setTouched(t => ({ ...t, [id]: next }));
-        if (next) onToggle?.(id, sym, true);
-        else onToggle?.(id, sym, false);
-    };
-    const create = () => {
-        const name = newName.trim();
-        if (!name) return;
-        onCreateWatchlist?.(name, sym);
-        setNewName('');
-        setCreating(false);
-        setOpen(false);
-    };
-
-    const memberCount = Object.values(membership).filter(Boolean).length;
-    const memberLists = watchlists.filter(l => membership[l.id]);
-
-    return (
-        <PanelSection label="Watchlist" status="ok" pb={14}>
-            {memberLists.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
-                    {memberLists.map(l => (
-                        <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                            <span style={{ width: 5, height: 5, borderRadius: 999, background: 'var(--aurum-500)', opacity: 0.7, flexShrink: 0 }} />
-                            <span style={{ fontSize: 12.5, color: 'var(--ink-10)', flex: 1 }}>{l.name}</span>
-                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--ink-40)' }}>{(l.symbols || []).length}</span>
-                        </div>
-                    ))}
-                </div>
-            )}
-            {memberLists.length === 0 && (
-                <div style={{ fontSize: 12, color: 'var(--ink-40)', marginBottom: 10 }}>Not on any watchlist</div>
-            )}
-            <div ref={ref} style={{ position: 'relative' }}>
-                <button onClick={() => setOpen(o => !o)} style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 6,
-                    height: 28, padding: '0 11px', borderRadius: 6,
-                    background: memberCount > 0 ? 'rgba(201,168,106,0.08)' : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${memberCount > 0 ? 'rgba(201,168,106,0.25)' : 'rgba(255,255,255,0.10)'}`,
-                    color: memberCount > 0 ? 'var(--aurum-100)' : 'var(--ink-30)',
-                    fontSize: 11.5, fontFamily: 'var(--font-ui)', cursor: 'pointer',
-                }}>
-                    {memberCount > 0 ? `In ${memberCount} list${memberCount > 1 ? 's' : ''} ✓` : '+ Add to watchlist'}
-                </button>
-                {open && (
-                    <div style={{
-                        position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 50,
-                        width: 220, borderRadius: 10, overflow: 'hidden',
-                        background: 'rgba(22,24,28,0.97)', border: '1px solid rgba(255,255,255,0.10)',
-                        boxShadow: '0 24px 64px rgba(0,0,0,0.55)',
-                    }}>
-                        <div style={{ padding: '10px 14px', fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                            Add <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--ink-10)' }}>{sym}</span> to…
-                        </div>
-                        <div style={{ maxHeight: 200, overflowY: 'auto', padding: 4 }}>
-                            {watchlists.length === 0 && (
-                                <div style={{ padding: '12px 10px', fontSize: 11.5, color: 'var(--ink-40)' }}>No watchlists yet</div>
-                            )}
-                            {watchlists.map(l => (
-                                <button key={l.id} onClick={() => toggle(l.id)} style={{
-                                    display: 'flex', alignItems: 'center', gap: 10, width: '100%', height: 36,
-                                    padding: '0 10px', borderRadius: 6, border: 'none', cursor: 'pointer',
-                                    textAlign: 'left', fontFamily: 'var(--font-ui)', background: 'transparent', color: 'var(--ink-10)', fontSize: 12.5,
-                                }}
-                                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
-                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                                    <span style={{
-                                        width: 14, height: 14, borderRadius: 3, flexShrink: 0,
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        background: membership[l.id] ? 'var(--aurum-500)' : 'transparent',
-                                        border: `1px solid ${membership[l.id] ? 'var(--aurum-500)' : 'rgba(255,255,255,0.18)'}`,
-                                    }}>
-                                        {membership[l.id] && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#0B0D10" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
-                                    </span>
-                                    <span style={{ flex: 1 }}>{l.name}</span>
-                                </button>
-                            ))}
-                        </div>
-                        <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', padding: 4 }}>
-                            {creating ? (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px' }}>
-                                    <input ref={inputRef} value={newName}
-                                        onChange={e => setNewName(e.target.value)}
-                                        onKeyDown={e => { if (e.key === 'Enter') create(); if (e.key === 'Escape') { setCreating(false); setNewName(''); } }}
-                                        placeholder="List name"
-                                        style={{ flex: 1, height: 28, padding: '0 8px', borderRadius: 5, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(201,168,106,0.35)', color: 'var(--ink-00)', fontSize: 12, fontFamily: 'var(--font-ui)', outline: 'none' }} />
-                                    <button onClick={create} disabled={!newName.trim()} style={{ height: 28, padding: '0 9px', borderRadius: 5, background: 'rgba(201,168,106,0.12)', border: '1px solid rgba(201,168,106,0.30)', color: 'var(--aurum-100)', fontSize: 11, fontFamily: 'var(--font-ui)', cursor: 'pointer', opacity: newName.trim() ? 1 : 0.5 }}>Create</button>
-                                </div>
-                            ) : (
-                                <button onClick={() => setCreating(true)} style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', height: 36, padding: '0 10px', borderRadius: 6, border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-ui)', background: 'transparent', color: 'var(--aurum-100)', fontSize: 12.5 }}
-                                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(201,168,106,0.08)'}
-                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                                    <span style={{ width: 14, display: 'inline-flex', justifyContent: 'center', flexShrink: 0, fontSize: 14 }}>＋</span>
-                                    <span>New list</span>
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                )}
-            </div>
-        </PanelSection>
-    );
-}
-
 function SignalsPanel({ sym, signal, signalStatus, signalRetry }) {
     const sevMap = {
         HIGH:   { col: 'var(--crimson-500)', bg: 'rgba(209,107,107,0.10)', label: 'High' },
@@ -310,7 +173,7 @@ function LeftPanel({ sym, picked, fmtPrice, quote, quoteStatus, quoteRetry, sign
 
             <div style={{ paddingLeft: 2, paddingRight: 2 }}>
                 <QuotePanel sym={sym} quote={quote} quoteStatus={quoteStatus} quoteRetry={quoteRetry} fmtPrice={fmtPrice} />
-                <WatchlistPanel sym={sym} watchlists={watchlists} onToggle={onToggleWatchlist} onCreateWatchlist={onCreateWatchlist} />
+                <WatchlistPicker symbol={sym} lists={watchlists} onToggle={onToggleWatchlist} onCreate={onCreateWatchlist} />
                 <SignalsPanel sym={sym} signal={signal} signalStatus={signalStatus} signalRetry={signalRetry} />
             </div>
         </div>
@@ -331,108 +194,11 @@ const REC_COLOR = {
     REDUCE:    { col: 'var(--crimson-500)', bg: 'rgba(209,107,107,0.08)',  bdr: 'rgba(209,107,107,0.22)' },
 };
 
-function TechnicalIndicatorsSection({ signal, signalState, onGenerate }) {
-    const isLoading = signalState === 'loading';
-    const isOk      = signalState === 'ok';
-    const isErr     = signalState === 'error';
-
-    const rsiCol = r => r > 70 ? 'var(--crimson-500)' : r < 30 ? 'var(--sage-500)' : 'var(--ink-00)';
-    const tndCol = t => t === 'Bullish' || t === 'BUY' ? 'var(--sage-500)' : t === 'Bearish' || t === 'SELL' ? 'var(--crimson-500)' : 'var(--ink-30)';
-
-    return (
-        <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, gap: 8 }}>
-                <span style={{ fontSize: 9.5, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600 }}>Technical indicators</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {isOk && signal?.created_at && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-mono)', fontSize: 9.5, color: 'var(--ink-40)' }}>
-                            <Clock sz={9} />{new Date(signal.created_at).toLocaleString('en-US', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}
-                        </span>
-                    )}
-                    <button disabled={isLoading} onClick={onGenerate} style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 11px', borderRadius: 6,
-                        background: isLoading ? 'transparent' : 'rgba(201,168,106,0.08)',
-                        border: '1px solid rgba(201,168,106,0.22)',
-                        color: isLoading ? 'var(--ink-40)' : 'var(--aurum-100)',
-                        fontSize: 11, fontFamily: 'var(--font-ui)', cursor: isLoading ? 'default' : 'pointer',
-                    }}>
-                        {isLoading ? <Spin sz={10} /> : <Zap sz={10} />}
-                        {isLoading ? 'Generating…' : isOk ? 'Regenerate' : 'Generate Signal'}
-                    </button>
-                </div>
-            </div>
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: 10 }}>
-                {signalState === 'idle' && (
-                    <div style={{ padding: 18, textAlign: 'center', border: '1px dashed rgba(255,255,255,0.08)', borderRadius: 10, background: 'rgba(255,255,255,0.01)' }}>
-                        <div style={{ fontSize: 13, color: 'var(--ink-30)', lineHeight: 1.5 }}>Click Generate Signal to run technical analysis.</div>
-                    </div>
-                )}
-                {isLoading && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10 }}>
-                        {[...Array(4)].map((_, i) => (
-                            <div key={i} style={{ height: 72, borderRadius: 9, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }} />
-                        ))}
-                    </div>
-                )}
-                {isErr && (
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', background: 'rgba(209,107,107,0.04)', border: '1px solid rgba(209,107,107,0.12)', borderRadius: 7, gap: 8 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--crimson-500)', fontSize: 11.5 }}><Alert sz={11} /> Signal generation failed</div>
-                        <button onClick={onGenerate} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 22, padding: '0 8px', borderRadius: 4, cursor: 'pointer', background: 'transparent', border: '1px solid rgba(209,107,107,0.25)', color: 'var(--crimson-500)', fontSize: 10.5, fontFamily: 'var(--font-ui)' }}><Refresh sz={10} /> Retry</button>
-                    </div>
-                )}
-                {isOk && signal && (
-                    <>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10 }}>
-                            {[
-                                ['RSI · 14', signal.rsi != null ? signal.rsi.toFixed(1) : '—', signal.rsi != null ? (signal.rsi > 70 ? 'Overbought' : signal.rsi < 30 ? 'Oversold' : 'Neutral') : '—', signal.rsi != null ? rsiCol(signal.rsi) : 'var(--ink-40)'],
-                                ['MACD',     signal.macd != null ? signal.macd.toFixed(4) : '—', signal.macd != null ? (signal.macd > 0 ? 'Positive' : 'Negative') : '—', signal.macd != null ? (signal.macd > 0 ? 'var(--sage-500)' : 'var(--crimson-500)') : 'var(--ink-40)'],
-                                ['ATR · 14', signal.atr != null ? signal.atr.toFixed(2) : '—', 'Avg true range', 'var(--ink-00)'],
-                                ['Signal',   signal.signal_type || '—', `Conf. ${signal.confidence != null ? Math.round(signal.confidence * 100) : '—'}%`, tndCol(signal.signal_type)],
-                            ].map(([k, v, sub, col]) => (
-                                <div key={k} style={{ padding: '11px 13px', borderRadius: 9, background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                                    <div style={{ fontSize: 9.5, letterSpacing: '0.10em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600 }}>{k}</div>
-                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: 18, fontWeight: 500, color: col, marginTop: 6, letterSpacing: '-0.01em' }}>{v}</div>
-                                    <div style={{ fontSize: 10.5, color: 'var(--ink-40)', marginTop: 3 }}>{sub}</div>
-                                </div>
-                            ))}
-                        </div>
-                        {signal.rationale && (
-                            <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', fontSize: 12, color: 'var(--ink-20)', lineHeight: 1.5 }}>
-                                {signal.rationale}
-                            </div>
-                        )}
-                    </>
-                )}
-            </div>
-        </div>
-    );
-}
-
-function CenterPanel({ sym, picked, signal, signalState, onGenerateSignal, refreshTick, nativeCurrency }) {
-    const [showInd, setShowInd] = useState(false);
-    return (
-        <div>
-            <TerminalChart key={`${sym}-${refreshTick}`} sym={sym} dayPct={picked.dayPct} currency={nativeCurrency} />
-            <div style={{ marginTop: 14 }}>
-                <button onClick={() => setShowInd(s => !s)} style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%',
-                    padding: '7px 12px', background: 'rgba(255,255,255,0.025)',
-                    border: '1px solid rgba(255,255,255,0.07)', borderRadius: 8, cursor: 'pointer',
-                    color: 'inherit', transition: 'background 100ms',
-                }}
-                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'rgba(255,255,255,0.025)'}>
-                    <span style={{ fontSize: 9.5, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600 }}>Technical indicators · secondary</span>
-                    <ChevDown up={showInd} />
-                </button>
-                {showInd && (
-                    <div style={{ marginTop: 8, animation: 'cardEnter 160ms var(--ease-decel)' }}>
-                        <TechnicalIndicatorsSection signal={signal} signalState={signalState} onGenerate={onGenerateSignal} />
-                    </div>
-                )}
-            </div>
-        </div>
-    );
+function CenterPanel({sym,picked,refreshTick,nativeCurrency,onTechnicalUpdated}) {
+    return <div>
+        <TerminalChart key={`${sym}-${refreshTick}`} sym={sym} dayPct={picked.dayPct} currency={nativeCurrency}/>
+        <TechnicalIndicators symbol={sym} revision={refreshTick} onCalculated={onTechnicalUpdated}/>
+    </div>;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -792,24 +558,19 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
         });
     }, [sym]);
 
-    const handleToggleWatchlist = useCallback(async (watchlistId, symbol, add) => {
-        try {
-            if (add) await apiService.addWatchlistSymbol(Number(watchlistId), symbol);
-            else await apiService.removeWatchlistSymbol(Number(watchlistId), symbol);
-        } catch { /* non-critical */ }
-    }, []);
+    const updateList = useCallback(updated=>setWatchlists(lists=>lists.map(list=>list.id===updated.id?updated:list)),[setWatchlists]);
+    const handleToggleWatchlist = useCallback(async (id, symbol, add) => {
+        const updated = add ? await apiService.addWatchlistSymbol(id,symbol) : await apiService.removeWatchlistSymbol(id,symbol);
+        updateList(updated);
+    }, [updateList]);
+    const handleCreateWatchlist = useCallback(async (name,symbol) => {
+        const created = await apiService.createWatchlist(name);
+        setWatchlists(lists=>[...lists,created]);
+        try { updateList(await apiService.addWatchlistSymbol(created.id,symbol)); }
+        catch(e) { throw new Error(`List "${name}" was created, but the asset could not be added. Select the list to retry. ${e.message}`); }
+    },[setWatchlists,updateList]);
 
-    const handleCreateWatchlist = useCallback(async (name, symbol) => {
-        try {
-            const newList = await apiService.createWatchlist(name);
-            if (newList?.id) {
-                await apiService.addWatchlistSymbol(newList.id, symbol);
-                setWatchlists(wls => [...wls, newList]);
-            }
-        } catch { /* non-critical */ }
-    }, [setWatchlists]);
-
-    const effectiveSignalState = sigGenState !== 'idle' ? sigGenState : (signalStatus === 'ok' && signal ? 'ok' : signalStatus === 'ok' ? 'idle' : signalStatus);
+    const handleTechnicalUpdated=useCallback(()=>setSigAttempt(a=>a+1),[]);
 
     return (
         <>
@@ -879,9 +640,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
                 <CenterPanel refreshTick={quoteQuery.dataUpdatedAt} nativeCurrency={picked.class==='index'?'index points':quote?.currency || picked.currency || 'native currency'}
                     sym={sym}
                     picked={picked}
-                    signal={signal}
-                    signalState={effectiveSignalState}
-                    onGenerateSignal={handleGenerateSignal}
+                    onTechnicalUpdated={handleTechnicalUpdated}
                 />
                 <RightPanel
                     sym={sym}

@@ -182,3 +182,63 @@ test('portfolio cost and unrealized P&L use current holdings rather than an olde
     await expect(page.getByText('$70',{exact:true}).first()).toBeVisible();
     await expect(page.getByText('$250',{exact:true}).first()).toBeVisible();
 });
+
+
+test('Terminal watchlists use UUIDs, confirm membership, survive reload and expose failed saves', async ({page}) => {
+    await installTerminalCatalog(page);
+    const first='ee000000-0000-4000-8000-000000000001',second='ee000000-0000-4000-8000-000000000002';
+    const lists=[{id:first,name:'Existing research',symbols:[]}];
+    const ids=[];let fail=false;
+    await page.route('**/api/v1/watchlist/**',async route=>{
+        const req=route.request(),path=new URL(req.url()).pathname;
+        if(path.endsWith('/watchlist/')) {
+            if(req.method()==='POST'){const list={id:second,name:req.postDataJSON().name,symbols:[]};lists.push(list);return route.fulfill({json:list});}
+            return route.fulfill({json:lists});
+        }
+        const match=path.match(/watchlist\/([^/]+)\/symbols(?:\/([^/]+))?$/);
+        if(!match)return route.fallback();
+        ids.push(match[1]);const list=lists.find(l=>l.id===match[1]);
+        if(!list)return route.fulfill({status:422,json:{detail:'Invalid watchlist UUID'}});
+        if(fail){fail=false;return route.fulfill({status:503,json:{detail:'Watchlist save unavailable'}});}
+        if(req.method()==='DELETE')list.symbols=list.symbols.filter(s=>s.symbol!==decodeURIComponent(match[2]));
+        else list.symbols.push({symbol:req.postDataJSON().symbol});
+        return route.fulfill({json:list});
+    });
+    await page.goto('/terminal/AAPL');
+    await page.getByRole('button',{name:'Add to watchlist',exact:true}).click();
+    let dialog=page.getByRole('dialog',{name:'Watchlists for AAPL'});
+    await dialog.getByLabel('New watchlist name').fill('Index research');
+    await dialog.getByRole('button',{name:'Create list & add asset',exact:true}).click();
+    await expect(dialog.getByRole('checkbox',{name:/Index research/})).toBeChecked();
+    await dialog.getByRole('button',{name:'Close watchlists'}).click();
+    await expect(page.getByText('Saved in Index research',{exact:true})).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Saved in Index research',{exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Manage watchlists',exact:true}).click();
+    dialog=page.getByRole('dialog',{name:'Watchlists for AAPL'});
+    fail=true;
+    await dialog.getByRole('checkbox',{name:/Existing research/}).click();
+    await expect(dialog.getByRole('alert')).toContainText('Watchlist save unavailable');
+    await expect(dialog.getByRole('checkbox',{name:/Existing research/})).not.toBeChecked();
+    await dialog.getByRole('checkbox',{name:/Existing research/}).click();
+    await expect(dialog.getByRole('checkbox',{name:/Existing research/})).toBeChecked();
+    await dialog.getByRole('checkbox',{name:/Index research/}).click();
+    await expect(dialog.getByRole('checkbox',{name:/Index research/})).not.toBeChecked();
+    await dialog.getByRole('button',{name:'Close watchlists'}).press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(page.getByText('Saved in Existing research',{exact:true})).toBeVisible();
+    expect(ids.every(id=>[first,second].includes(id))).toBe(true);
+});
+
+test('Terminal shows calculated indicators from the technical endpoint without generating AI', async ({page}) => {
+    await installTerminalCatalog(page);
+    let aiPosts=0;page.on('request',r=>{if(r.method()==='POST'&&r.url().includes('/analytics/ai/'))aiPosts++;});
+    await page.route('**/api/v1/assets/AAPL/technicals',route=>route.fulfill({json:{rsi:48.5,macd:2,macd_signal:1.5,macd_histogram:.5,sma_20:101,sma_50:null,sma_200:null,ema_20:102,atr:2.3,volatility:.02,bollinger:{lower:95,middle:100,upper:105},sample_size:30,as_of:'2026-11-18T09:00:00Z',unavailable:{sma_50:'Needs 50 daily closes; 30 available',sma_200:'Needs 200 daily closes; 30 available'}}}));
+    await page.goto('/terminal/AAPL');
+    const panel=page.getByRole('region',{name:'Calculated technical indicators'});
+    await expect(panel).toContainText('48.5');
+    await expect(panel).toContainText('MACD histogram');
+    await expect(panel).toContainText('2.3');
+    await expect(panel).toContainText('Needs 200 daily closes; 30 available');
+    expect(aiPosts).toBe(0);
+});
