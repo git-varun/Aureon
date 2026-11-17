@@ -3,7 +3,7 @@ import {useQuery} from '@tanstack/react-query';
 import {apiService} from '@/api/apiService';
 import {usePortfolio} from '@/contexts/PortfolioContext';
 import {useV4} from '@/contexts/V4Context';
-import {CLASS_LABEL, CLASS_TARGET, valueOfBase} from '@/components/aureon/utils';
+import {CLASS_LABEL, CLASS_TARGET, valueOfBase, costOfBase, plOfBase} from '@/components/aureon/utils';
 
 export const AUREON_STATE_KEY = ['aureon-state']; // Kept for backward compatibility references
 
@@ -19,7 +19,7 @@ export function useAureonData() {
         staleTime: 10000,
     });
 
-    const positions = positionsQuery.data || [];
+    const positions = useMemo(()=>positionsQuery.data || [],[positionsQuery.data]);
 
     // 2. Snapshot Query
     const snapshotQuery = useQuery({
@@ -104,7 +104,7 @@ export function useAureonData() {
         staleTime: 60000,
     });
 
-    const assetsBatch = assetsBatchQuery.data?.data || {};
+    const assetsBatch = useMemo(()=>assetsBatchQuery.data?.data || {},[assetsBatchQuery.data]);
 
     const assetsMap = useMemo(() => {
         const map = {};
@@ -288,17 +288,20 @@ export function useAureonData() {
         || (batchSymbols.length > 0 && assetsBatchQuery.isPending);
     const error = positionsQuery.error || snapshotQuery.error || recommendationsQuery.error || transactionsQuery.error || assetsBatchQuery.error;
 
+    const valuationCoverage = useMemo(()=>({total:holdings.length,missing:holdings.filter(h=>h.price == null).length,costBasis:holdings.filter(h=>['cost_basis','imported'].includes(h.priceSource)).length}),[holdings]);
+
     return {
         loading,
         error,
         holdings,
         classLabel: CLASS_LABEL,
         netWorth,
+        valuationCoverage,
         cashNotTracked,
-        investedValue: snapshot ? (snapshot.market_value || 0) - (snapshot.total_return || 0) : null,
-        unrealizedPnl: snapshot ? (snapshot.total_return ?? 0) - (snapshot.realized_pnl ?? 0) : null,
+        investedValue: holdings.every(h=>h.cost != null) ? holdings.reduce((sum,h)=>sum+costOfBase(h,fxRates),0) : null,
+        unrealizedPnl: holdings.every(h=>h.cost != null && h.price != null && !['cost_basis','unavailable','imported'].includes(h.priceSource)) ? holdings.reduce((sum,h)=>sum+plOfBase(h,fxRates),0) : null,
         realizedPnl: snapshot ? (snapshot.realized_pnl ?? null) : null,
-        dayDelta: {dollars: snapshot?.daily_return || 0, pct: (snapshot?.daily_return / (netWorth || 1)) || 0},
+        dayDelta: {dollars: null, pct: null}, // No cash-flow-aware daily return is implemented; do not present a fabricated zero.
         signals,
         signalById,
         activity,

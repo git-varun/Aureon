@@ -59,15 +59,15 @@ export async function getChart(symbol: string, days: number): Promise<ChartPoint
   // `time` is a unix-second timestamp (lightweight-charts requires strictly
   // ascending, unique `time` values) — deduped defensively in case two rows
   // land in the same second, keeping the latest sample for that second.
-  const points = new Map<number, ChartPoint>();
+  const points = new Map<number | string, ChartPoint>();
   for (const h of history) {
     const close = Number(h.price);
-    if (Number.isNaN(close)) continue;
+    if (!Number.isFinite(close) || close <= 0) continue;
     const ts = Math.floor(h.timestamp.getTime() / 1000);
     let volume: number | null = h.volume !== null ? Number(h.volume) : null;
     if (volume !== null && Number.isNaN(volume)) volume = null;
-    points.set(ts, { time: ts, close, volume });
+    points.set(days > 1 ? h.timestamp.toISOString().slice(0,10) : ts, { time: ts, close, volume });
   }
 
-  return [...points.keys()].sort((a, b) => a - b).map((ts) => points.get(ts)!);
+  return [...points.values()].sort((a,b)=>a.time-b.time);
 }

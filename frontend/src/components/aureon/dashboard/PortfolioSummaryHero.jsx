@@ -35,7 +35,7 @@ export function PortfolioSummaryHero({ data: D, status: S, error: E, refetch }) 
           {/* Left — value + metadata */}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <Eyebrow>Portfolio value</Eyebrow>
+              <Eyebrow>{D.valuationCoverage?.missing ? 'Known portfolio value' : 'Portfolio value'}</Eyebrow>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 2 }}>
                 <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--sage-500)', boxShadow: '0 0 0 3px rgba(111,174,136,0.18)' }} />
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--ink-40)' }}>{agoFmt(D.lastUpdated)}</span>
@@ -45,11 +45,13 @@ export function PortfolioSummaryHero({ data: D, status: S, error: E, refetch }) 
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: 52, fontWeight: 500, letterSpacing: '-0.02em', color: 'var(--ink-00)', lineHeight: 1 }}>
               {fmt(D.value, 'INR', { dp: 0 })}
             </div>
+            {D.valuationCoverage?.missing > 0 && <p>Partial valuation: {D.valuationCoverage.total - D.valuationCoverage.missing}/{D.valuationCoverage.total} holdings priced.</p>}
+            {D.valuationCoverage?.costBasis > 0 && <p>Includes cost or undated imported valuations; market returns are unavailable.</p>}
             <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: D.dayDelta >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)' }}>
-                {D.dayDelta >= 0 ? '▲' : '▼'} {fmt(Math.abs(D.dayDelta), 'INR', { dp: 0 })} · {D.dayDelta >= 0 ? '+' : ''}{(D.dayDeltaPct * 100).toFixed(2)}%
+                {D.dayDelta == null ? 'Daily return unavailable' : <>{D.dayDelta >= 0 ? '▲' : '▼'} {fmt(Math.abs(D.dayDelta), 'INR', { dp: 0 })} · {D.dayDelta >= 0 ? '+' : ''}{(D.dayDeltaPct * 100).toFixed(2)}%</>}
               </span>
-              <span style={{ fontSize: 11, color: 'var(--ink-50)' }}>today</span>
+              {D.dayDelta != null && <span style={{ fontSize: 11, color: 'var(--ink-50)' }}>today</span>}
             </div>
             <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-50)', fontWeight: 600 }}>Last updated</div>

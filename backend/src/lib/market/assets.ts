@@ -90,14 +90,15 @@ export async function getSignal(symbolRaw: string): Promise<SignalResult> {
   const quote = await prisma.latestQuote.findUnique({ where: { symbol } });
   if (!quote) throw new NotFoundError("Signal not found");
 
-  const snap = quote.assetId ? await prisma.assetSnapshot.findUnique({ where: { assetId: quote.assetId } }) : null;
-  if (!snap || snap.rsi === null) {
+  try {
     const technicals = await getTechnicalsFromHistory(symbol);
-    if (technicals.rsi == null) throw new NotFoundError("Signal needs at least 26 daily closes; refresh data first");
-    return {...signalFromRsi(symbol, technicals.rsi), created_at: technicals.as_of};
+    if (technicals.rsi != null) return {...signalFromRsi(symbol,technicals.rsi),created_at:technicals.as_of};
+  } catch (error) {
+    if (!(error instanceof NotFoundError) && !(error instanceof ValidationError)) throw error;
   }
-
-  return {...signalFromRsi(symbol, Number(snap.rsi)), created_at: toPythonIsoString(snap.updatedAt)};
+  const snap = quote.assetId ? await prisma.assetSnapshot.findUnique({where:{assetId:quote.assetId}}) : null;
+  if (!snap || snap.rsi == null) throw new ValidationError("Signal needs at least 26 daily closes; refresh data first");
+  return {...signalFromRsi(symbol,Number(snap.rsi)),rationale:`Saved indicator snapshot: ${signalFromRsi(symbol,Number(snap.rsi)).rationale}`,created_at:toPythonIsoString(snap.updatedAt)};
 }
 
 export interface TechnicalsResult {
@@ -148,6 +149,7 @@ export async function getTechnicalsFromHistory(symbolRaw: string): Promise<Techn
     const seenDays = new Set<string>();
     const dailyDesc: typeof raw = [];
     for (const row of raw) {
+        if (!Number.isFinite(Number(row.price)) || Number(row.price) <= 0) continue;
         const day = row.timestamp.toISOString().slice(0, 10);
         if (seenDays.has(day)) continue;
         seenDays.add(day);
@@ -233,7 +235,7 @@ export async function getBatch(symbolsRaw: string[]): Promise<Record<string, Bat
     if (!isUnresolvableForSignal(symbol)) {
       const snap = assetRow ? snapshotsByAssetId.get(assetRow.id) : null;
       if (snap && snap.rsi !== null) {
-        signalOut = signalFromRsi(symbol, Number(snap.rsi));
+        signalOut = {...signalFromRsi(symbol, Number(snap.rsi)),created_at:toPythonIsoString(snap.updatedAt)};
       }
     }
 

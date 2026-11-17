@@ -1,6 +1,6 @@
 /* Aureon v4 — Currency layer + Jobs layer context. */
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {usePortfolio} from './PortfolioContext';
 import {assetAnalysisKey, analysisInProgress} from '../hooks/useAssetAnalysis';
 import { apiService } from '../api/apiService';
@@ -75,20 +75,13 @@ export const V4Provider = ({ children }) => {
        source the snapshot's toInr conversion uses, so client-rendered values
        don't diverge from server-computed ones. Base: INR. Falls back to static
        constants only if our own backend is unreachable. */
-    const [fxRates, setFxRates] = useState(null);
+    const fxQuery = useQuery({queryKey:['fx-rates'],queryFn:apiService.getFxRates,staleTime:60000,refetchInterval:300000});
+    const fxRates = fxQuery.data?.rates ?? null;
 
     useEffect(() => {
         window.__aureonCurrency = currency;
         try { localStorage.setItem('aureon.currency', currency); } catch { /* Storage may be unavailable in a restricted browser. */ }
     }, [currency]);
-
-    useEffect(() => {
-        apiService.getFxRates()
-            .then(data => {
-                if (data?.rates) setFxRates(data.rates);
-            })
-            .catch(() => {}); // fall back to static FX_PER_INR constants
-    }, []);
 
     const setCurrency = useCallback((c) => {
         if (SUPPORTED_CURRENCIES.includes(c)) setCurrencyState(c);
@@ -150,7 +143,7 @@ export const V4Provider = ({ children }) => {
         }).finally(() => setRunning(rs => rs.filter(r => r.runId !== runId)));
     }, [queryClient, activePortfolioId]);
 
-    const value = {currency, setCurrency, fxRates: effectiveRates, running: activeRuns, jobHistory: allJobHistory, runJob};
+    const value = {currency, setCurrency, fxRates: effectiveRates, fxSource:fxQuery.data?.source ?? 'fallback', running: activeRuns, jobHistory: allJobHistory, runJob};
 
     return (
         <V4Context.Provider value={value}>

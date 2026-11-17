@@ -5,7 +5,7 @@ import {I} from './icons.jsx';
 import s from './CurrencyMenu.module.css';
 
 export const CurrencyMenu = () => {
-    const {currency, setCurrency} = useV4();
+    const {currency, setCurrency, fxSource} = useV4();
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
 
@@ -53,7 +53,7 @@ export const CurrencyMenu = () => {
                             </button>
                         );
                     })}
-                    <div className={s.footer}>
+                    <div className={s.footer}><span>FX: {fxSource === 'fallback' ? 'estimated fallback rates' : fxSource}.</span>
                         Converts all values at the presentation layer. Source currency is preserved internally.
                     </div>
                 </div>

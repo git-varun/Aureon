@@ -3,6 +3,7 @@ import {Sk} from '@/components/aureon/ui';
 
 export function PfSummaryHero({
                                   netWorth,
+                                  valuationCoverage,
                                   investedValue,
                                   unrealizedPnl,
                                   realizedPnl,
@@ -24,7 +25,7 @@ export function PfSummaryHero({
     </div>
   );
 
-  if (!netWorth && !loading) return (
+  if (!netWorth && !loading && !valuationCoverage?.total) return (
     <div style={{ padding:'40px 24px', textAlign:'center', border:'1px dashed rgba(255,255,255,0.10)', borderRadius:12, background:'rgba(255,255,255,0.012)', marginBottom:28 }}>
       <div style={{ fontFamily:'var(--font-heading)', fontSize:15, fontWeight:600, color:'var(--ink-20)', marginBottom:6 }}>No portfolio data</div>
       <div style={{ fontSize:13, color:'var(--ink-40)', maxWidth:400, margin:'0 auto 14px', lineHeight:1.6 }}>Import your holdings or connect a provider to see your portfolio summary.</div>
@@ -34,16 +35,7 @@ export function PfSummaryHero({
 
   const dayDlt = dayDelta?.dollars ?? 0;
   const dayPct = dayDelta?.pct ?? 0;
-    // Invested/Unrealized P/L/Realized P/L come from the portfolio snapshot
-    // (cached up to 15 min); Current Value is deliberately computed live from
-    // holdings instead (keeps the allocation chart's numerator/denominator on
-    // one source — see useAureonData.js). After a price move these won't sum
-    // to Current Value — the hint below is so that reads as "different as-of
-    // times", not a bug. Unrealized P/L is market-value movement only;
-    // Realized P/L is cumulative closed futures PnL/funding/commission
-    // (USDⓈ-M wallet only — see snapshot.ts) — the two no longer share one
-    // blended tile.
-  const snapshotHint = 'As of last portfolio snapshot — may lag Current Value, which is live.';
+  const snapshotHint = 'Invested and unrealized P/L use the same holdings and FX rates as Current Value. Realized P/L uses the recorded snapshot.';
   const metricGrid = [
     { label:'Invested',       val: investedValue != null ? fmt(investedValue, 'INR', {dp:0}) : '—', sub:null, hint: snapshotHint },
     { label:'Current Value',  val: netWorth ? fmt(netWorth, 'INR', {dp:0}) : '—', sub:null },
@@ -66,6 +58,8 @@ export function PfSummaryHero({
         <div style={{ fontFamily:'var(--font-mono)', fontSize:48, fontWeight:500, color:'var(--ink-00)', letterSpacing:'-0.025em', lineHeight:1, marginBottom:8 }}>
           {netWorth ? fmt(netWorth, 'INR', {dp:0}) : '—'}
         </div>
+        {valuationCoverage?.missing > 0 && <p role="status">Partial valuation: {valuationCoverage.total - valuationCoverage.missing}/{valuationCoverage.total} holdings priced. Unavailable holdings are excluded.</p>}
+        {valuationCoverage?.costBasis > 0 && <p role="status">Includes {valuationCoverage.costBasis} holdings using cost or undated imported valuations; their market return is unavailable.</p>}
         <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
           {dayDlt !== 0 && (
             <span style={{ fontFamily:'var(--font-mono)', fontSize:13, color:dayDlt>=0?'var(--sage-500)':'var(--crimson-500)', fontWeight:500 }}>

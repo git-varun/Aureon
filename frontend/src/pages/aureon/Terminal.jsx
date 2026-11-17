@@ -1,3 +1,4 @@
+import {useAssetQuote} from '@/hooks/useAssetQuote';
 import {AureonChat} from '@/components/aureon/AureonChat';
 import ConciseAnalysis from '@/components/aureon/ConciseAnalysis';
 import {useAssetAnalysis} from '@/hooks/useAssetAnalysis';
@@ -726,9 +727,9 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
     const navigate = useNavigate();
 
     // ── Data state ─────────────────────────────────────────────────
-    const [quote,       setQuote]       = useState(null);
-    const [quoteStatus, setQuoteStatus] = useState('loading');
-    const [quoteAttempt, setQuoteAttempt] = useState(0);
+    const quoteQuery = useAssetQuote(sym);
+    const quote = quoteQuery.error ? {...quoteQuery.data,error:quoteQuery.error.message} : quoteQuery.data;
+    const quoteStatus = quoteQuery.isPending ? 'loading' : quoteQuery.error ? 'error' : 'ok';
     const [refreshingAsset,setRefreshingAsset]=useState(false);
     const [dataMessage,setDataMessage]=useState(null);
 
@@ -750,15 +751,6 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
     const [themes,       setThemes]       = useState(null);
     const [themesStatus, setThemesStatus] = useState('loading');
     const [themesAttempt, setThemesAttempt] = useState(0);
-
-    // ── Quote ──────────────────────────────────────────────────────
-    useEffect(() => {
-        let cancelled = false;
-        apiService.getAssetQuote(sym)
-            .then(res => { if (!cancelled) { setQuote(res); setQuoteStatus('ok'); } })
-            .catch(e => { if (!cancelled) {setQuote({error:e.message});setQuoteStatus('error');} });
-        return () => { cancelled = true; };
-    }, [sym, quoteAttempt]);
 
     // ── Signal ─────────────────────────────────────────────────────
     useEffect(() => {
@@ -847,7 +839,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
                 )}
             </div>
 
-            <div style={{display:'flex',gap:12,marginBottom:10}}><button className="du3-cta ghost" disabled={refreshingAsset} onClick={async()=>{setRefreshingAsset(true);setDataMessage(null);try{const r=await apiService.refreshAssetData(sym);setDataMessage(Object.entries(r.steps||{}).map(([name,step])=>`${name}: ${step.status}${step.error?' · '+step.error:''}`).join(' | '));setQuoteAttempt(a=>a+1);setSigAttempt(a=>a+1);setNewsAttempt(a=>a+1);setThemesAttempt(a=>a+1);}catch(e){setDataMessage(e.message);}finally{setRefreshingAsset(false);}}}>{refreshingAsset?'Refreshing asset…':'Refresh asset data'}</button>{dataMessage&&<small role="status">{dataMessage}</small>}</div>
+            <div style={{display:'flex',gap:12,marginBottom:10}}><button className="du3-cta ghost" disabled={refreshingAsset} onClick={async()=>{setRefreshingAsset(true);setDataMessage(null);try{const r=await apiService.refreshAssetData(sym);setDataMessage(Object.entries(r.steps||{}).map(([name,step])=>`${name}: ${step.status}${step.error?' · '+step.error:''}`).join(' | '));quoteQuery.refetch();setSigAttempt(a=>a+1);setNewsAttempt(a=>a+1);setThemesAttempt(a=>a+1);}catch(e){setDataMessage(e.message);}finally{setRefreshingAsset(false);}}}>{refreshingAsset?'Refreshing asset…':'Refresh asset data'}</button>{dataMessage&&<small role="status">{dataMessage}</small>}</div>
             {/* Symbol strip */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, flexWrap: 'wrap', marginBottom: 14 }}>
                 <div style={{ width: 32, height: 32, borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-mono)', fontSize: 9.5, fontWeight: 600, color: 'var(--ink-00)', flexShrink: 0 }}>
@@ -876,7 +868,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
                     fmtPrice={fmtPrice}
                     quote={quote}
                     quoteStatus={quoteStatus}
-                    quoteRetry={() => { setQuote(null); setQuoteStatus('loading'); setQuoteAttempt(a => a + 1); }}
+                    quoteRetry={quoteQuery.refetch}
                     signal={signal}
                     signalStatus={signalStatus === 'ok' ? 'ok' : signalStatus}
                     signalRetry={() => { setSignal(null); setSignalStatus('loading'); setSigAttempt(a => a + 1); }}
@@ -884,7 +876,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
                     onToggleWatchlist={handleToggleWatchlist}
                     onCreateWatchlist={handleCreateWatchlist}
                 />
-                <CenterPanel refreshTick={quoteAttempt} nativeCurrency={picked.class==='index'?'index points':quote?.currency || picked.currency || 'native currency'}
+                <CenterPanel refreshTick={quoteQuery.dataUpdatedAt} nativeCurrency={picked.class==='index'?'index points':quote?.currency || picked.currency || 'native currency'}
                     sym={sym}
                     picked={picked}
                     signal={signal}

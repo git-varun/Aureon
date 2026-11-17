@@ -1,10 +1,11 @@
+import {inferCurrency} from "../../lib/currency";
+import {computeDayPct} from "../../lib/marketProviders/sectors";
 import {saveQuote} from "../../lib/jobs/ingestionRepo";
 import {Router} from "express";
 import {resolveAssetIdentity} from "../../lib/market/assetIdentity";
 import {prisma} from "../../prisma";
 import {ValidationError} from "../../lib/errors";
 import {skipQuoteIngestion, yahooCanServeCryptoSymbol} from "../../lib/marketProviders/routing";
-import {getCachedQuote} from "../../lib/marketProviders/redisRateLimit";
 import {getChart} from "../../lib/marketProviders/chart";
 import {evaluateStoredAsset} from "../../lib/market/evaluateAsset";
 import {refreshAssetData} from "../../lib/market/refreshAssetData";
@@ -36,20 +37,13 @@ assetsRouter.get("/assets/batch", async (req, res) => {
   res.json({ data: await getBatch(symbolList) });
 });
 
-// Port of AssetsService.get_quote — cache+DB read only, no live provider
-// call (matches Python: /assets/{symbol}/quote never calls a provider live).
+// Resolve a dated provider quote, persist it monotonically, and return the
+// canonical DB observation shared by asset details, holdings and AI evidence.
 assetsRouter.get("/assets/:symbol/quote", async (req, res) => {
   const identity = await resolveAssetIdentity(req.params.symbol);
   const symbol = identity.symbol;
-  const cached = await getCachedQuote(symbol);
-  const quote = await prisma.latestQuote.findUnique({ where: { symbol } });
-
-  let price: number | null = null;
-  if (cached) {
-    price = Number(cached.price);
-  } else {
-    if (quote) price = Number(quote.price);
-  }
+  let quote = await prisma.latestQuote.findUnique({ where: { symbol } });
+  let price = quote ? Number(quote.price) : null;
 
   const fundamentals = await prisma.assetFundamentals.findUnique({where: {assetId: identity.id}});
   const asset = identity;
@@ -60,24 +54,31 @@ assetsRouter.get("/assets/:symbol/quote", async (req, res) => {
     try { session = (await getMarketChart(symbol, 1)).quote; } catch { /* Stored quote remains usable offline. */ }
   }
   if (session?.price != null) {
-    price = session.price;
-    if(!quote&&session.last_updated)await saveQuote("yahoo",{symbol,provider:"yahoo",price,currency:session.currency,volume:session.volume,timestamp:new Date(session.last_updated)});
+    if(session.last_updated) {
+      await saveQuote("yahoo",{symbol,provider:"yahoo",price:session.price,currency:session.currency,volume:session.volume,timestamp:new Date(session.last_updated)});
+      quote = await prisma.latestQuote.findUnique({where:{symbol}});
+      price = quote ? Number(quote.price) : null;
+    }
   }
+  if(session?.last_updated && quote && new Date(session.last_updated).toISOString().slice(0,10) !== quote.updatedAt.toISOString().slice(0,10)) session = null;
   res.json({
     symbol,
     asset_id: identity.id,
     price,
     last_price: price,
+    day_change_pct: await computeDayPct(identity.id),
     open: session?.open ?? null,
     previous_close: session?.previous_close ?? null,
     high: session?.high ?? null,
     low: session?.low ?? null,
     high_52w: fundamentals?.high52w == null ? null : Number(fundamentals.high52w),
     low_52w: fundamentals?.low52w == null ? null : Number(fundamentals.low52w),
-    volume: session?.volume ?? (quote?.volume == null ? null : Number(quote.volume)),
-    source: session?.price != null ? "yahoo" : quote?.provider ?? null,
-    currency: session?.currency ?? null,
-    last_updated: session?.last_updated ?? (quote?.updatedAt ? toPythonIsoString(quote.updatedAt) : null),
+    volume: quote?.volume == null ? session?.volume ?? null : Number(quote.volume),
+    source: quote?.provider ?? null,
+    currency: session?.currency ?? inferCurrency(identity.assetClass,symbol,identity.metadata),
+    last_updated: quote?.provider?.endsWith('_import') ? null : quote?.updatedAt ? toPythonIsoString(quote.updatedAt) : null,
+    timestamp_basis: quote?.provider?.endsWith('_import') ? 'Undated import; observation time unknown' : 'Provider observation',
+    session_as_of: session?.last_updated ?? null,
   });
 });
 

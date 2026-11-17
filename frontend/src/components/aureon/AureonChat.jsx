@@ -26,14 +26,14 @@ export function AureonChat({contextType = 'global', contextId = 'global', title 
         const history = turns.flatMap(t => [{role: 'user', content: t.question}, {role: 'assistant', content: t.answer.slice(0,8000)}]).slice(-12);
         try {
             const result = await apiService.askAboutContext(contextType, contextId, question, history);
-            setConversations(old => ({...old, [key]: [...(old[key] || []), {question, answer: result.response, context: `${contextType}:${contextId}`, generationId: result.generation_id}].slice(-30)}));
+            setConversations(old => ({...old, [key]: [...(old[key] || []), {question, answer: result.response, context: `${contextType}:${contextId}`, generationId: result.generation_id, receivedAt:new Date().toISOString()}].slice(-30)}));
         } catch (e) {setError(e.message || 'Could not reach Aureon. Try again.'); setInput(question);}
         finally {setPending(false);}
     };
     return <section className="layer-1" style={{padding: 16}}>
         <div style={{display: 'flex', justifyContent: 'space-between', gap: 12}}><strong>{title}</strong><button className="du3-cta ghost" onClick={() => setConversations(old => ({...old, [key]: []}))} disabled={pending}>Clear</button></div>
         <p style={{fontSize: 12, color: 'var(--ink-40)'}}>Answers use stored observations for this context. Conversation stays available during this browser session.</p>
-        <div aria-live="polite" style={{maxHeight: 360, overflowY: 'auto'}}>{turns.map((t, i) => <div key={i} style={{marginBottom: 18}}><small>{t.context || 'Previous context'}</small><br/><strong>You: {t.question}</strong><div data-testid="aureon-answer" style={{lineHeight: 1.6, overflowWrap:'anywhere'}}><Markdown skipHtml allowedElements={['p','strong','em','ul','ol','li','code','pre','blockquote','a','br','h1','h2','h3','h4','hr']} unwrapDisallowed>{t.answer}</Markdown></div></div>)}{pending && <p>Reading the available evidence…</p>}</div>
+        <div aria-live="polite" style={{maxHeight: 360, overflowY: 'auto'}}>{turns.map((t, i) => <div key={i} style={{marginBottom: 18}}><small>{t.context || 'Previous context'} · Saved reply{t.receivedAt ? ` · ${new Date(t.receivedAt).toLocaleString()}` : ''}</small><br/><strong>You: {t.question}</strong><div data-testid="aureon-answer" style={{lineHeight: 1.6, overflowWrap:'anywhere'}}><Markdown skipHtml allowedElements={['p','strong','em','ul','ol','li','code','pre','blockquote','a','br','h1','h2','h3','h4','hr']} unwrapDisallowed>{t.answer}</Markdown></div></div>)}{pending && <p>Reading the available evidence…</p>}</div>
         {!turns.length && suggestions.map(q => <button key={q} className="du3-cta ghost" onClick={() => setInput(q)} style={{margin: '4px 4px 8px 0'}}>{q}</button>)}
         {error && <p role="alert" style={{color: 'var(--crimson-500)'}}>{error}</p>}
         <form onSubmit={e => {e.preventDefault(); send();}} style={{display: 'flex', gap: 8}}><input aria-label="Question for Aureon" value={input} onChange={e => setInput(e.target.value)} maxLength={4000} placeholder="Ask about evidence, risks or missing data…" style={{flex: 1, minWidth: 0, padding: 10, color: 'var(--ink-10)', background: 'var(--canvas)', border: '1px solid var(--ink-50)', borderRadius: 6}}/><button className="du3-cta" disabled={pending || !input.trim()}>Send</button></form>

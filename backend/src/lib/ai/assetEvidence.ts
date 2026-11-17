@@ -24,7 +24,8 @@ export async function buildAssetEvidence(symbolRaw: string, portfolioId: string 
   try { technicals = await getTechnicalsFromHistory(symbol); } catch { /* Missing history is explicit below. */ }
   const currency = inferCurrency(asset.assetClass, symbol, asset.metadata);
   const quoteAge = quote ? Date.now() - quote.updatedAt.getTime() : Infinity;
-  const quoteState = !quote || Number(quote.price) <= 0 ? "missing" : quoteAge > (asset.assetClass === "crypto" ? 3600000 : 4 * 86400000) ? "stale" : "available";
+  const imported = quote?.provider?.endsWith('_import') ?? false;
+  const quoteState = imported ? 'unverified_import' : !quote || Number(quote.price) <= 0 ? "missing" : quoteAge > (asset.assetClass === "crypto" ? 3600000 : 4 * 86400000) ? "stale" : "available";
   const missing: string[] = [];
   if (quoteState !== "available") missing.push(`price:${quoteState}`);
   if (technicals?.rsi == null) missing.push("technical_indicators:insufficient_history");
@@ -33,12 +34,12 @@ export async function buildAssetEvidence(symbolRaw: string, portfolioId: string 
   for (const [field, info] of Object.entries(coverage)) {
     if (info.state !== "available" && info.state !== "not_applicable") missing.push(`fundamentals.${field}:${info.state}`);
   }
-  const dailyHistory = [...new Map([...history].reverse().map(p => [p.timestamp.toISOString().slice(0, 10), p])).values()].slice(-90);
+  const dailyHistory = [...new Map([...history].reverse().filter(p=>Number.isFinite(Number(p.price)) && Number(p.price)>0).map(p => [p.timestamp.toISOString().slice(0, 10), p])).values()].slice(-90);
   return {
     schema_version: "asset-evidence-v1",
     asset: { id: asset.id, symbol, name: asset.name, asset_class: asset.assetClass, currency, metadata: asset.metadata },
     portfolio_id: portfolioId,
-    price: { id: "price", value: quote ? Number(quote.price) : null, volume: quote?.volume == null ? null : Number(quote.volume), currency, source: quote?.provider ?? null, as_of: quote?.updatedAt.toISOString() ?? null, state: quoteState },
+    price: { id: "price", value: quote ? Number(quote.price) : null, volume: quote?.volume == null ? null : Number(quote.volume), currency, source: quote?.provider ?? null, as_of: imported ? null : quote?.updatedAt.toISOString() ?? null, state: quoteState },
     fundamentals,
     technicals,
     history: dailyHistory.map(p => ({ date: p.timestamp.toISOString(), price: Number(p.price), volume: p.volume == null ? null : Number(p.volume), currency })),

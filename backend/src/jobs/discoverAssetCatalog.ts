@@ -1,3 +1,4 @@
+import {invalidatePortfolioCaches} from "../lib/portfolioCache";
 import {getAllNavRecords, type AmfiNavRecord} from "../lib/marketProviders/amfi";
 import { getSchemeList, type MfapiSchemeListEntry } from "../lib/marketProviders/mfapi";
 import { parse } from "csv-parse/sync";
@@ -76,7 +77,7 @@ export async function discoverAssetCatalog(logId: number): Promise<Record<string
           const oldIds=new Map(existing.map(a=>[a.symbol,a.id]));
           const observations=batch.map(a=>{const r=fundNavs.get(a.symbol)!;return {symbol:a.symbol,asset_id:oldIds.get(a.symbol)||a.id,price:r.nav,ts:r.date.toISOString(),history_id:uuidv5(`${a.symbol}-${r.date.toISOString().slice(0,10)}`,uuidv5.DNS)};});
           const json=JSON.stringify(observations);
-          await prisma.$executeRaw`INSERT INTO market.latest_quotes (symbol,asset_id,price,volume,provider,created_at,updated_at) SELECT symbol,asset_id,price,NULL,'amfi',ts,ts FROM jsonb_to_recordset(${json}::jsonb) AS x(symbol text,asset_id uuid,price numeric,ts timestamp,history_id uuid) ON CONFLICT(symbol) DO UPDATE SET price=excluded.price,asset_id=excluded.asset_id,provider='amfi',updated_at=excluded.updated_at`;
+          await prisma.$executeRaw`INSERT INTO market.latest_quotes (symbol,asset_id,price,volume,provider,created_at,updated_at) SELECT symbol,asset_id,price,NULL,'amfi',ts,ts FROM jsonb_to_recordset(${json}::jsonb) AS x(symbol text,asset_id uuid,price numeric,ts timestamp,history_id uuid) ON CONFLICT(symbol) DO UPDATE SET price=excluded.price,asset_id=excluded.asset_id,provider='amfi',updated_at=excluded.updated_at WHERE market.latest_quotes.updated_at <= excluded.updated_at`;
           await prisma.$executeRaw`INSERT INTO market.price_history (id,asset_id,symbol,price,volume,timestamp) SELECT history_id,asset_id,symbol,price,NULL,ts FROM jsonb_to_recordset(${json}::jsonb) AS x(symbol text,asset_id uuid,price numeric,ts timestamp,history_id uuid) ON CONFLICT(id) DO UPDATE SET price=excluded.price,timestamp=excluded.timestamp`;
         }
       }
@@ -84,6 +85,8 @@ export async function discoverAssetCatalog(logId: number): Promise<Record<string
     } catch (e) { result[source] = {error: e instanceof Error ? e.message : String(e)}; }
     await prisma.jobLog.update({where: {id: logId}, data: {resultSummary: JSON.parse(JSON.stringify(result))}});
   }
+  const portfolios = await prisma.position.findMany({select:{portfolioId:true},distinct:["portfolioId"]});
+  await Promise.all(portfolios.map(p=>invalidatePortfolioCaches(p.portfolioId)));
   if (Object.values(result).some(v => !!(v as {error?: string}).error)) throw new Error('One or more public catalogs failed; successful catalogs were saved. See job details and retry.');
   return result;
 }

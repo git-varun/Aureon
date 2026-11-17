@@ -46,6 +46,7 @@ export default function Portfolio() {
     const {
         holdings,
         netWorth,
+        valuationCoverage,
         investedValue,
         unrealizedPnl,
         realizedPnl,
@@ -111,6 +112,7 @@ export default function Portfolio() {
         ? <PfSection>{sectionError}</PfSection>
         : <PfSummaryHero
             netWorth={netWorth}
+            valuationCoverage={valuationCoverage}
             investedValue={investedValue}
             unrealizedPnl={unrealizedPnl}
             realizedPnl={realizedPnl}

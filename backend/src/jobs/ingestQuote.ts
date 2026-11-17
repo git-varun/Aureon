@@ -1,7 +1,6 @@
 import { prisma } from "../prisma";
 import { ProviderError } from "../lib/errors";
 import { QUOTE_FALLBACK_CANDIDATES, isNonUsExchangeSymbol, yahooCanServeCryptoSymbol } from "../lib/marketProviders/routing";
-import { cacheQuote } from "../lib/marketProviders/redisRateLimit";
 import { watchlistAlertsQueue } from "../lib/jobs/queues";
 import { getOrCreateProvider, recordFailure, saveQuote, markProviderDegraded, isSymbolHeld } from "../lib/jobs/ingestionRepo";
 import { processAssetSnapshot } from "./processAssetSnapshot";
@@ -119,7 +118,6 @@ export async function ingestQuote(providerName: string, symbol: string): Promise
     const usedProvider = quote.provider;
     const assetId = await saveQuote(usedProvider, quote);
 
-    await cacheQuote(symbol, quote as unknown as Record<string, unknown>);
 
     await watchlistAlertsQueue.add("evaluateWatchlistAlerts", { symbol });
 

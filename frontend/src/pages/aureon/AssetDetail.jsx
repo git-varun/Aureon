@@ -14,6 +14,7 @@ import {apiService} from '@/api/apiService';
 import {isFutures, plOf, plPctOf, valueOf, valueOfBase} from '@/components/aureon/utils';
 import {useAureonData} from '@/hooks/useAureonData';
 import {useV4} from '@/contexts/V4Context';
+import {useAssetQuote} from '@/hooks/useAssetQuote';
 import {useAssetAnalysis} from '@/hooks/useAssetAnalysis';
 import {useFmtMoney} from '@/hooks/useFmtMoney';
 
@@ -132,21 +133,13 @@ function SectionCard({id, eyebrow, title, status, retry, meta, action, children}
 
 /* ── QuoteSection ─────────────────────────────────────────────── */
 function QuoteSection({ticker, price}) {
-    const [state, setState] = useState(mkL());
-    const [attempt, setAttempt] = useState(0);
-
-    useEffect(() => {
-        apiService.getAssetQuote(ticker)
-            .then(d => setState(mkD(d || {})))
-            .catch(e => setState(mkE(e)));
-    }, [ticker, attempt]);
-
-    const retry = useCallback(() => setAttempt(a => a + 1), []);
-    const status = state.loading ? 'loading' : state.error ? 'error' : 'ok';
-
-    const rawQuote = state.data;
+    const query = useAssetQuote(ticker, false);
+    const retry = query.refetch;
+    const status = query.isPending ? 'loading' : query.error ? 'error' : 'ok';
+    const rawQuote = query.data;
     const q = rawQuote ? {...rawQuote, prevClose: rawQuote.previous_close, dayLow: rawQuote.low, dayHigh: rawQuote.high, wk52Low: rawQuote.low_52w, wk52High: rawQuote.high_52w, avgVol: rawQuote.avg_volume} : null;
-    const fp = (n) => n != null ? n.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '—';
+    const fmt = useFmtMoney();
+    const fp = (n) => fmt(n, q?.currency || 'INR', {dp:2});
     const fv = (n) => n == null ? '—' : n >= 1_000_000 ? (n / 1_000_000).toFixed(1) + 'M' : (n / 1000).toFixed(0) + 'K';
 
     const cells = [
@@ -208,7 +201,7 @@ function FundamentalsSection({ticker, onRefreshed}) {
     const query = useQuery({queryKey: key, queryFn: () => apiService.getAssetFundamentals(ticker)});
     const refresh = useMutation({
         mutationFn: () => apiService.refreshAssetData(ticker),
-        onSuccess: response => { qc.setQueryData(key, response.fundamentals); qc.invalidateQueries({queryKey: ['asset-analysis', ticker]}); onRefreshed?.(); },
+        onSuccess: response => { qc.invalidateQueries({queryKey:['asset-quote',ticker]}); qc.invalidateQueries({queryKey:['asset-chart',ticker]}); qc.setQueryData(key, response.fundamentals); qc.invalidateQueries({queryKey: ['asset-analysis', ticker]}); onRefreshed?.(); },
     });
     const d = query.data;
     const retry = query.refetch;
@@ -609,6 +602,7 @@ function AITakeSection({ticker, rec, active, apply, openModal}) {
             {analysis.loading && <p>Loading saved analysis…</p>}
             {!analysis.loading && !d && !analysis.pending && <p>No saved analysis yet. Run analysis using the available asset data.</p>}
             {d && <>
+                <small>Saved research snapshot; prices and indicators may have changed since generation. Run analysis for updated evidence.{d.price_snapshot && <span> Price used: {d.price_snapshot.value} {d.price_snapshot.currency} · {d.price_snapshot.source || 'Unknown source'} · {d.price_snapshot.as_of ? new Date(d.price_snapshot.as_of).toLocaleString() : 'Observation date unknown'}.</span>}</small>
                 <p style={{lineHeight: 1.6, whiteSpace: 'pre-wrap'}}>{d.take.split(/\s+/).slice(0, 70).join(' ')}{d.take.split(/\s+/).length > 70 ? '…' : ''}</p>
                 {d.take.split(/\s+/).length > 70 && <details><summary>Read full analysis</summary><p style={{whiteSpace: 'pre-wrap'}}>{d.take}</p></details>}
                 <div style={{fontSize: 12, color: 'var(--ink-30)'}}>
@@ -746,6 +740,7 @@ export default function AssetDetail() {
     const fmt = useFmtMoney();
     const {ticker} = useParams();
     const headerAnalysis = useAssetAnalysis(ticker);
+    const canonicalQuote = useAssetQuote(ticker);
     const qc = useQueryClient();
     const navigate = useNavigate();
     const {allRecs, active, apply} = useApp();
@@ -753,7 +748,8 @@ export default function AssetDetail() {
     const v4 = useV4();
     const [modal, setModal] = useState(null);
     const [period, setPeriod] = useState('1M');
-    const [chartSeries, setChartSeries] = useState(null);
+    const chartQuery = useQuery({queryKey:['asset-chart',ticker,period],queryFn:()=>apiService.fetchChartData(ticker,PERIOD_DAYS[period] ?? 30),staleTime:30000});
+    const chartSeries = chartQuery.data?.length ? chartQuery.data.map(c=>c.close) : null;
     const [assetState, setAssetState] = useState(mkL());
     const [refreshing, setRefreshing] = useState(false);
     const [refreshRevision, setRefreshRevision] = useState(0);
@@ -769,18 +765,11 @@ export default function AssetDetail() {
             .catch(e => setAssetState(mkE(e)));
     }, [ticker, refreshRevision]);
 
-    const currency = h?.currency || assetState.data?.currency || 'USD';
-
-    /* Load chart data */
-    useEffect(() => {
-        apiService.fetchChartData(ticker, PERIOD_DAYS[period] ?? 30)
-            .then(d => setChartSeries(d?.length ? d.map(c => c.close) : null))
-            .catch(() => {});
-    }, [ticker, period, refreshRevision]);
+    const currency = canonicalQuote.data?.currency || h?.currency || assetState.data?.currency || 'USD';
 
     /* Derive display asset: prefer portfolio holding, then API data */
     const raw = assetState.data;
-    const displayAsset = h
+    const baseDisplayAsset = h
         ? h
         : raw
         ? {
@@ -794,6 +783,9 @@ export default function AssetDetail() {
             cost: 0, qty: 0, beta: null, spark: raw.spark || [],
           }
         : null;
+
+    const displayAsset = baseDisplayAsset && canonicalQuote.data?.price != null && !['manual','epf_estimated'].includes(h?.priceSource)
+        ? {...baseDisplayAsset, price:canonicalQuote.data.price, dayPct:canonicalQuote.data.day_change_pct ?? null} : baseDisplayAsset;
 
     /* Page-level loading / not-found states */
     if (assetState.loading && !h && (holdingsLoading || !displayAsset)) {
@@ -823,7 +815,7 @@ export default function AssetDetail() {
         );
     }
 
-    const series = chartSeries ?? (displayAsset.spark?.length ? displayAsset.spark : null);
+    const series = chartSeries;
     const v      = h ? valueOf(h) : 0;
     const pl     = h ? plOf(h) : 0;
     const plPct  = h ? plPctOf(h) : 0;
@@ -844,6 +836,8 @@ export default function AssetDetail() {
         apiService.refreshAssetData(ticker).then(response => {
             qc.setQueryData(['asset-fundamentals', ticker], response.fundamentals);
             qc.invalidateQueries({queryKey: ['portfolio']});
+            qc.invalidateQueries({queryKey:['asset-quote',ticker]});
+            qc.invalidateQueries({queryKey:['asset-chart',ticker]});
             setRefreshRevision(r => r + 1);
             qc.invalidateQueries({queryKey: ['asset-analysis', ticker]});
             const failures = Object.entries(response.steps).filter(([, result]) => result.status === 'error' || result.status === 'unavailable');
@@ -925,7 +919,7 @@ export default function AssetDetail() {
                         {displayAsset.priceSource === 'cost_basis' && <CostBasisBadge/>}
                     </div>
                     <div style={{fontFamily: 'var(--font-mono)', fontSize: 36, fontWeight: 500, color: 'var(--ink-00)', marginTop: 6, lineHeight: 1, letterSpacing: '-0.015em'}}>
-                        {fmt(displayAsset.price, currency, {dp: 2})}
+                        <span data-testid="asset-current-price">{fmt(displayAsset.price, currency, {dp: 2})}</span>
                     </div>
                     <div style={{fontFamily: 'var(--font-mono)', fontSize: 13, color: (isFutures(displayAsset) || displayAsset.dayPct == null) ? 'var(--ink-50)' : displayAsset.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)', marginTop: 6}}>
                         {(isFutures(displayAsset) || displayAsset.dayPct == null) ? '—' : `${displayAsset.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(displayAsset.dayPct) * 100).toFixed(2)}% today`}
@@ -940,7 +934,7 @@ export default function AssetDetail() {
             <div style={{marginBottom: 20}}>
                 <Eyebrow>Overview</Eyebrow>
 
-                {displayAsset.tier !== 'passive' && series && (
+                {displayAsset.tier !== 'passive' && (
                     <section className="layer-1" style={{padding: '14px 18px 4px', marginTop: 10}}>
                         <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6}}>
                             <div>
@@ -952,7 +946,7 @@ export default function AssetDetail() {
                                 ))}
                             </div>
                         </div>
-                        <PriceChart series={series} height={200}/>
+                        {chartQuery.isPending ? <p>Loading chart…</p> : chartQuery.error ? <p role="alert">Chart unavailable. <button onClick={()=>chartQuery.refetch()}>Retry chart</button></p> : series ? <><PriceChart series={series} height={200}/>{chartQuery.data?.at(-1)?.time && <small>Latest chart observation: {new Date(chartQuery.data.at(-1).time*1000).toLocaleString()} · native {currency}</small>}</> : <p>No observations in this period.</p>}
                     </section>
                 )}
 

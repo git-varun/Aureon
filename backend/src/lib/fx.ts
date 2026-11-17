@@ -78,7 +78,7 @@ async function getFxRatesWithSource(): Promise<{ rates: Record<string, number>; 
   }
 }
 
-async function getFxRates(): Promise<Record<string, number>> {
+export async function getFxRates(): Promise<Record<string, number>> {
   return (await getFxRatesWithSource()).rates;
 }
 

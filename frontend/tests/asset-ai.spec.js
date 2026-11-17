@@ -152,3 +152,33 @@ test('empty dashboard prioritizes setup and retains a working import path', asyn
     await page.getByRole('button',{name:'Decisions',exact:true}).click();
     await expect(page).toHaveURL(/decisions$/);
 });
+
+
+test('asset header uses the quote panel snapshot and failed periods never show an old chart', async ({page}) => {
+    await fixture(page);
+    await page.addInitScript(()=>localStorage.setItem('aureon.currency','USD'));
+    await page.route('**/api/v1/assets/AAPL/quote',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({price:125,last_price:125,open:120,currency:'USD',source:'fixture',last_updated:'2026-11-17T10:00:00Z'})}));
+    await page.route('**/api/v1/assets/AAPL/chart?**',route=>{
+        const days=new URL(route.request().url()).searchParams.get('days');
+        return route.fulfill({status:days==='7'?503:200,contentType:'application/json',body:JSON.stringify(days==='7'?{detail:'Provider unavailable'}:[{time:1794816000,close:100},{time:1794902400,close:125}])});
+    });
+    await page.goto('/assets/AAPL');
+    await expect(page.getByTestId('asset-current-price')).toHaveText('$125.00');
+    await expect(page.locator('#section-quote')).toContainText('$120.00');
+    await expect(page.getByText(/Latest chart observation:/)).toBeVisible();
+    await page.getByRole('button',{name:'1W',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Retry chart',exact:true})).toBeVisible();
+    await expect(page.getByText(/Latest chart observation:/)).toHaveCount(0);
+});
+
+
+test('portfolio cost and unrealized P&L use current holdings rather than an older snapshot', async ({page}) => {
+    await fixture(page);
+    await page.addInitScript(()=>localStorage.setItem('aureon.currency','USD'));
+    await page.route('**/api/v1/portfolio/portfolios/*/positions',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:'fixture-position',symbol:'AAPL',quantity:2,avg_buy_price:90,price:125,price_source:'market',currency:'USD',wallet:'spot'}])}));
+    await page.route('**/api/v1/portfolio/portfolios/*/snapshot',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({market_value:1,total_return:-999,realized_pnl:0,cash_balance:null})}));
+    await page.goto('/portfolio');
+    await expect(page.getByText('$180',{exact:true}).first()).toBeVisible();
+    await expect(page.getByText('$70',{exact:true}).first()).toBeVisible();
+    await expect(page.getByText('$250',{exact:true}).first()).toBeVisible();
+});

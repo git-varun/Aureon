@@ -213,7 +213,6 @@ function positionPriceFromData(
   pos: Position,
   asset: Asset | null,
   quote: LatestQuote | null,
-  tzName: string,
 ): PositionPrice {
   const currency = inferCurrency(asset?.assetClass ?? null, pos.symbol, asset?.metadata ?? null);
   const isManual = isManualAsset(asset);
@@ -225,7 +224,8 @@ function positionPriceFromData(
     if (Number(quote.price) === 0) {
       return { price: null, price_source: "unavailable", quote_age_status: null, quote_updated_at: null, epf_estimate_basis: null, currency, unavailable_reason: null };
     }
-    const updatedAt = naiveToUtc(quote.updatedAt, tzName);
+    if (quote.provider?.endsWith('_import')) return {price:Number(quote.price),price_source:'imported',quote_age_status:null,quote_updated_at:null,epf_estimate_basis:null,currency,unavailable_reason:'Undated imported valuation; market observation time unknown'};
+    const updatedAt = quote.updatedAt; // Quote writes store UTC fields; do not reinterpret them in the DB session timezone.
     const assetClass = asset?.assetClass ?? null;
     return { price: Number(quote.price), price_source: "market", quote_age_status: quoteAgeStatus(updatedAt, assetClass), quote_updated_at: updatedAt, epf_estimate_basis: null, currency, unavailable_reason: null };
   }
@@ -243,7 +243,7 @@ export async function resolvePositionPrice(pos: Position): Promise<PositionPrice
     return estimateEpfPrice(pos, tzName);
   }
   const quote = await prisma.latestQuote.findUnique({ where: { symbol: pos.symbol } });
-  return positionPriceFromData(pos, asset, quote, tzName);
+  return positionPriceFromData(pos, asset, quote);
 }
 
 /** Native-currency market value of a position, kept identical to
@@ -302,7 +302,7 @@ export async function resolvePositionsPriceMap(positionsList: Position[]): Promi
       result.set(pos.id, await estimateEpfPrice(pos, tzName));
       continue;
     }
-    result.set(pos.id, positionPriceFromData(pos, asset, quotesBySymbol.get(pos.symbol) ?? null, tzName));
+    result.set(pos.id, positionPriceFromData(pos, asset, quotesBySymbol.get(pos.symbol) ?? null));
   }
   return result;
 }

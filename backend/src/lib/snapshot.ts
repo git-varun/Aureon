@@ -1,13 +1,13 @@
 import { prisma } from "../prisma";
 import { resolvePositionsPriceMap } from "./prices";
-import { toInr } from "./fx";
+import { getFxRates } from "./fx";
 import { clampTrendDates, getPortfolioStateAtDate, indexPriceHistoryByAsset } from "./ai/intelligence";
 
 export interface SnapshotResult {
   portfolio_id: string;
   market_value: number;
   cash_balance: number | null;
-  daily_return: number;
+  daily_return: number | null;
   total_return: number;
   realized_pnl: number | null;
   updated_at: string;
@@ -26,6 +26,8 @@ export async function generatePortfolioSnapshot(portfolioId: string): Promise<Sn
   const positions = await prisma.position.findMany({ where: { portfolioId } });
   const prices = await resolvePositionsPriceMap(positions);
 
+  const fxRates = await getFxRates();
+  const convertToInr = (amount:number,currency:string) => amount * (fxRates[currency] ?? 1);
   let marketValue = 0;
   let totalInvested = 0;
 
@@ -50,8 +52,8 @@ export async function generatePortfolioSnapshot(portfolioId: string): Promise<Sn
       cost = qty * Number(pos.avgBuyPrice);
     }
 
-    marketValue += await toInr(val, pp.currency);
-    totalInvested += await toInr(cost, pp.currency);
+    marketValue += convertToInr(val, pp.currency);
+    totalInvested += convertToInr(cost, pp.currency);
   }
 
   // All-time realized futures PnL/funding/commission — summed here rather
@@ -70,10 +72,10 @@ export async function generatePortfolioSnapshot(portfolioId: string): Promise<Sn
     where: { portfolioId, kind: "broker_income", wallet: "futures_usdm", transactionType: { in: REALIZED_PNL_TYPES } },
   });
   const realizedPnlUsd = Number(incomeAgg._sum.quantity ?? 0);
-  const realizedPnlInr = await toInr(realizedPnlUsd, "USD");
+  const realizedPnlInr = convertToInr(realizedPnlUsd, "USD");
 
   const totalReturn = marketValue - totalInvested + realizedPnlInr;
-  const dailyReturn = 0.0; // Placeholder — no historical daily metrics in quotes, matches Python
+  const dailyReturn = null; // Daily performance is unavailable without a cash-flow-aware return series.
   const now = new Date();
 
   const saved = await prisma.snapshots.upsert({
@@ -128,7 +130,7 @@ export async function generatePortfolioSnapshot(portfolioId: string): Promise<Sn
     portfolio_id: saved.portfolio_id,
     market_value: Number(saved.market_value),
     cash_balance: saved.cash_balance !== null ? Number(saved.cash_balance) : null,
-    daily_return: Number(saved.daily_return),
+    daily_return: saved.daily_return == null ? null : Number(saved.daily_return),
     total_return: Number(saved.total_return),
     realized_pnl: saved.realized_pnl !== null ? Number(saved.realized_pnl) : null,
     updated_at: saved.updated_at.toISOString(),

@@ -1,6 +1,7 @@
+import {invalidatePortfolioCaches} from "../lib/portfolioCache";
 import { prisma } from "../prisma";
 import { getAllNavRecords } from "../lib/marketProviders/amfi";
-import { listMutualFundAssetsWithQuotes, recordPriceHistory } from "../lib/jobs/ingestionRepo";
+import { listMutualFundAssetsWithQuotes, recordPriceHistory, upsertQuote } from "../lib/jobs/ingestionRepo";
 import { wrapJobExecution, skipIfDisabled } from "../lib/jobs/wrapJobExecution";
 import { logger } from "../lib/logger";
 
@@ -37,11 +38,7 @@ async function refreshMutualFundNavs(): Promise<RefreshResult> {
         continue;
       }
       const nav = record.nav, navTimestamp=record.date;
-      await tx.latestQuote.upsert({
-        where: { symbol },
-        create: { symbol, assetId, price: nav, volume: null, provider: "amfi", createdAt: navTimestamp, updatedAt: navTimestamp },
-        update: { price: nav, assetId, provider: "amfi", updatedAt: navTimestamp },
-      });
+      await upsertQuote(tx,{symbol,price:nav,volume:null,provider:"amfi",currency:"INR",timestamp:navTimestamp},assetId);
       // Forward-only: latest_quotes always held today's real NAV, but
       // price_history was never appended before this fix, so day-over-day
       // change/charts/theme NAV compositing were permanently empty for
@@ -50,6 +47,9 @@ async function refreshMutualFundNavs(): Promise<RefreshResult> {
       matched += 1;
     }
   });
+
+  const affected = await prisma.position.findMany({where:{symbol:{in:assets.map(a=>a.symbol)}},select:{portfolioId:true},distinct:["portfolioId"]});
+  await Promise.all(affected.map(p=>invalidatePortfolioCaches(p.portfolioId)));
 
   if (unmatched.length > 0) {
     logger.warn({ job: "refresh_mutual_fund_navs", unmatchedCount: unmatched.length, unmatched }, "no AMFI NAV match for symbol(s)");

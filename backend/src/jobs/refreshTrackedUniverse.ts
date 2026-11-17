@@ -2,7 +2,6 @@ import { prisma } from "../prisma";
 import { ProviderError } from "../lib/errors";
 import { skipQuoteIngestion, resolveQuoteProvider } from "../lib/marketProviders/routing";
 import { getQuotesByIds, SYMBOL_TO_COINGECKO_ID } from "../lib/marketProviders/coingecko";
-import { cacheQuote } from "../lib/marketProviders/redisRateLimit";
 import { listTrackedSymbolsForRefresh, saveQuote, recordPriceHistory, recordFailure, getOrCreateProvider } from "../lib/jobs/ingestionRepo";
 import { quotesQueue, watchlistAlertsQueue } from "../lib/jobs/queues";
 import { wrapJobExecution, skipIfDisabled } from "../lib/jobs/wrapJobExecution";
@@ -69,7 +68,6 @@ async function refreshTrackedCryptoBulk(symbols: string[]): Promise<void> {
     const quote: NormalizedQuote = { symbol, provider: "coingecko", timestamp: now, price: data.price, volume: data.volume, currency: null };
     const assetId = await saveQuote("coingecko", quote);
     await prisma.$transaction((tx) => recordPriceHistory(tx, assetId, symbol, data.price, now));
-    await cacheQuote(symbol, quote as unknown as Record<string, unknown>);
     await watchlistAlertsQueue.add("evaluateWatchlistAlerts", { symbol });
     quoted += 1;
   }

@@ -11,30 +11,19 @@ function sectorOf(metadata: unknown): string | null {
   return typeof sector === "string" && sector ? sector : null;
 }
 
-/** Port of MarketService._compute_day_pct. Latest PriceHistory sample vs.
- * the nearest sample >=24h prior. Returns null when no real change can be
- * computed — callers must not treat that as 0%. */
+/** Latest canonical quote versus the last positive observation before its UTC
+ * calendar day, no older than seven days. No first-ever or synthetic-zero fallback. */
 export async function computeDayPct(assetId: string | null): Promise<number | null> {
   if (!assetId) return null;
-  const latest = await prisma.priceHistory.findFirst({
-    where: { assetId },
-    orderBy: { timestamp: "desc" },
+  const quote = await prisma.latestQuote.findFirst({where:{assetId}});
+  if (!quote || !Number.isFinite(Number(quote.price)) || Number(quote.price) <= 0) return null;
+  const day = new Date(quote.updatedAt.toISOString().slice(0,10));
+  const prior = await prisma.priceHistory.findFirst({
+    where:{assetId,timestamp:{lt:day,gte:new Date(day.getTime()-7*86400000)},price:{gt:0}},
+    orderBy:{timestamp:"desc"},
   });
-  if (!latest) return null;
-  const cutoff = new Date(latest.timestamp.getTime() - 24 * 60 * 60 * 1000);
-  let prior = await prisma.priceHistory.findFirst({
-    where: { assetId, timestamp: { lte: cutoff } },
-    orderBy: { timestamp: "desc" },
-  });
-  if (!prior) {
-    prior = await prisma.priceHistory.findFirst({
-      where: { assetId },
-      orderBy: { timestamp: "asc" },
-    });
-  }
-  if (!prior || Number(prior.price) === 0 || prior.id === latest.id) return null;
-  const pct = (Number(latest.price) - Number(prior.price)) / Number(prior.price);
-  return pyRound(pct, 4);
+  if (!prior || !Number.isFinite(Number(prior.price))) return null;
+  return pyRound((Number(quote.price) - Number(prior.price))/Number(prior.price),4);
 }
 
 export interface SectorSummary {

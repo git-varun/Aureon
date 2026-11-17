@@ -1,4 +1,6 @@
 import { v4 as uuidv4, v5 as uuidv5 } from "uuid";
+import {invalidatePortfolioCaches} from "../portfolioCache";
+import {invalidateQuoteCache} from "../marketProviders/redisRateLimit";
 import { prisma } from "../../prisma";
 import { Prisma } from "../../generated/prisma";
 import type { Provider, Asset } from "../../generated/prisma";
@@ -106,26 +108,17 @@ export async function ensureTrackedAsset(symbol: string, name: string, assetClas
 }
 
 /** Port of IngestionRepository.upsert_quote. */
-export async function upsertQuote(tx: Tx, quote: NormalizedQuote, assetId: string): Promise<void> {
-  await tx.latestQuote.upsert({
-    where: { symbol: quote.symbol },
-    create: {
-      symbol: quote.symbol,
-      assetId,
-      price: quote.price,
-      volume: quote.volume,
-      provider: quote.provider,
-      createdAt: quote.timestamp,
-      updatedAt: quote.timestamp,
-    },
-    update: {
-      price: quote.price,
-      volume: quote.volume,
-      assetId,
-      provider: quote.provider,
-      updatedAt: quote.timestamp,
-    },
-  });
+export async function upsertQuote(tx: Tx, quote: NormalizedQuote, assetId: string): Promise<boolean> {
+  if (!Number.isFinite(quote.price) || quote.price <= 0 || !Number.isFinite(quote.timestamp.getTime())) throw new Error("Invalid market quote");
+  const written = await tx.$executeRaw`
+    INSERT INTO market.latest_quotes (symbol,asset_id,price,volume,provider,created_at,updated_at)
+    VALUES (${quote.symbol},${assetId}::uuid,${quote.price},${quote.volume},${quote.provider},${quote.timestamp.toISOString()}::timestamp,${quote.timestamp.toISOString()}::timestamp)
+    ON CONFLICT (symbol) DO UPDATE SET asset_id=EXCLUDED.asset_id,price=EXCLUDED.price,
+      volume=EXCLUDED.volume,provider=EXCLUDED.provider,updated_at=EXCLUDED.updated_at
+    WHERE RIGHT(market.latest_quotes.provider,7) = '_import' OR market.latest_quotes.updated_at < EXCLUDED.updated_at
+       OR (market.latest_quotes.updated_at = EXCLUDED.updated_at AND
+         (market.latest_quotes.price IS DISTINCT FROM EXCLUDED.price OR market.latest_quotes.volume IS DISTINCT FROM EXCLUDED.volume OR market.latest_quotes.provider IS DISTINCT FROM EXCLUDED.provider))`;
+  return written > 0;
 }
 
 /** Port of IngestionRepository.record_failure. */
@@ -146,8 +139,8 @@ export async function recordFailure(tx: Tx, providerName: string, symbol: string
 }
 
 /** Port of IngestionRepository.record_price_history — deterministic id
- * (symbol + date), on-conflict-do-nothing so calling this more than once for
- * the same symbol+day is safe (no duplicate rows). */
+ * (symbol + date), upserted so the same day can be corrected without creating
+ * another deterministic daily row. */
 export async function recordPriceHistory(tx: Tx, assetId: string, symbol: string, price: number, timestamp: Date): Promise<void> {
   const dateStr = timestamp.toISOString().slice(0, 10);
   const id = uuidv5(`${symbol}-${dateStr}`, UUID_NAMESPACE_DNS);
@@ -158,17 +151,23 @@ export async function recordPriceHistory(tx: Tx, assetId: string, symbol: string
  * both ingestQuote (per-symbol) and the tracked-crypto bulk refresh, so the
  * two never diverge on what a "saved quote" looks like. Returns the asset id. */
 export async function saveQuote(providerName: string, quote: NormalizedQuote): Promise<string> {
-  const { assetId, providerId } = await prisma.$transaction(async (tx) => {
+  const { assetId, providerId, accepted } = await prisma.$transaction(async (tx) => {
     const provider = await getOrCreateProvider(tx, providerName);
     await trackUsage(tx, provider.id, "get_quote");
     const asset = await getOrCreateAsset(tx, quote.symbol);
-    await upsertQuote(tx, quote, asset.id);
-    if (quote.currency !== null) {
+    const accepted = await upsertQuote(tx, quote, asset.id);
+    if (accepted && quote.currency !== null) {
       const payload = { ...((asset.metadata as Record<string, unknown>) ?? {}), currency: quote.currency };
       await tx.asset.update({ where: { id: asset.id }, data: { metadata: payload } });
     }
-    return { assetId: asset.id, providerId: provider.id };
+    return { assetId: asset.id, providerId: provider.id, accepted };
   });
+
+  if (accepted) {
+    await invalidateQuoteCache(quote.symbol);
+    const portfolios = await prisma.position.findMany({where:{OR:[{assetId},{symbol:quote.symbol}]},select:{portfolioId:true},distinct:["portfolioId"]});
+    await Promise.all(portfolios.map(p => invalidatePortfolioCaches(p.portfolioId)));
+  }
 
   try {
     await markProviderHealthy(providerId);

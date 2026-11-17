@@ -70,7 +70,7 @@ export function startAnalysisWorker() {
    if(prior){await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"SUCCESS",endedAt:new Date()}});return(prior.content as {result:unknown}).result;}
    const result=await generateAssetAnalysis(evidence,userId);
    const generation=await prisma.ai_generations.findUniqueOrThrow({where:{id:String(result.generation_id)}});
-   const now=new Date();const data={...result,generated_at:now.toISOString(),model:generation.model};
+   const now=new Date();const data={...result,generated_at:now.toISOString(),model:generation.model,price_snapshot:{value:evidence.price.value,currency:evidence.price.currency,as_of:evidence.price.as_of,source:evidence.price.source}};
    await prisma.ai_briefings.create({data:{id:generation.id,symbol:evidence.asset.symbol,briefing_type:"single",content:JSON.parse(JSON.stringify({scope:evidence.portfolio_id ?? "all",fingerprint,result:data})),model_used:generation.model,created_at:now,updated_at:now}});
    await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"SUCCESS",endedAt:now,resultSummary:{symbol:evidence.asset.symbol,generation_id:String(result.generation_id),model:generation.model}}});
    return data;

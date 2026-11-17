@@ -1,6 +1,7 @@
 import { prisma } from "../prisma";
 
-/** Positions/transactions/quotes use TIMESTAMP WITHOUT TIME ZONE columns.
+/** Legacy positions/transactions use TIMESTAMP WITHOUT TIME ZONE columns.
+ * Canonical market quotes store UTC fields and must NOT use this reinterpretation.
  * Prisma reads the naive value back as a Date whose UTC getters equal the
  * raw column value (verified empirically) — so it must be reinterpreted as
  * wall-clock time in the session's TimeZone GUC and converted to a true UTC

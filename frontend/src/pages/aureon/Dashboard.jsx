@@ -27,7 +27,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { allRecs, active, apply, undo } = useApp();
   const {
-    holdings, netWorth, dayDelta,
+    holdings, netWorth, dayDelta, valuationCoverage,
     portfolioRec, freshness, loading, error,
   } = useAureonData();
   const { activePortfolioId } = usePortfolio();
@@ -60,13 +60,14 @@ export default function Dashboard() {
       refetch: handleRefresh,
       data: {
         value:       netWorth,
-        dayDelta:    dayDelta?.dollars ?? 0,
-        dayDeltaPct: dayDelta?.pct ?? 0,
-        lastUpdated: freshness?.portfolio_snapshot ?? null,
+        dayDelta:    dayDelta?.dollars ?? null,
+        dayDeltaPct: dayDelta?.pct ?? null,
+        lastUpdated: freshness?.refresh_prices ?? null,
+        valuationCoverage,
         snapshots:   historySnapshots,
       },
     };
-  }, [netWorth, dayDelta, loading, historySnapshots, historyLoading, historyError, handleRefresh, freshness?.portfolio_snapshot]);
+  }, [netWorth, dayDelta, loading, historySnapshots, historyLoading, historyError, handleRefresh, freshness?.refresh_prices, valuationCoverage]);
 
   const recs     = useMemo(() => allRecs.filter(r => active.includes(r.id)), [allRecs, active]);
   const dashRecs = recs.filter(r => r.confidence >= 50).slice(0, 3);

@@ -46,6 +46,7 @@ describe("durable analysis lifecycle", () => {
     expect(logs.every(l=>l.status==="SUCCESS")).toBe(true);
     const saved = await getAssetAnalysisState(symbol, null);
     expect(saved.data?.take).toBe("Fixture analysis");
+    expect(saved.data?.price_snapshot).toMatchObject({value:100,source:"test"});
     // Simulate a stale initial read just before the completed job is observed.
     const staleRead = vi.spyOn(prisma.ai_briefings, "findMany").mockResolvedValueOnce([]);
     expect((await getAssetAnalysisState(symbol, null)).data?.take).toBe("Fixture analysis");

@@ -51,10 +51,13 @@ export function getQuoteCacheKey(symbol: string): string {
   return `market:quote:${symbol.toUpperCase().trim()}`;
 }
 
-/** TTL-only cache (60s) — nothing invalidates this key on write from
- * elsewhere (a broker-sync price write, a manual correction, etc.), so a
- * stale quote can be served for up to 60s after such a write. Matches
- * Python's behavior; flagged here as a known gap, not fixed in this phase. */
+export async function invalidateQuoteCache(symbol: string): Promise<void> {
+  try { await redis.del(getQuoteCacheKey(symbol)); }
+  catch (err) { logger.warn({err, symbol}, "quote_cache_invalidation_failed"); }
+}
+
+/** Legacy 60s quote cache helper. Canonical saveQuote invalidates this key;
+ * quote API reads use the database rather than trusting a separate cached price. */
 export async function cacheQuote(symbol: string, quoteData: Record<string, unknown>): Promise<void> {
   try {
     await redis.setex(getQuoteCacheKey(symbol), 60, JSON.stringify(quoteData));

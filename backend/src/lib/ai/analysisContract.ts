@@ -11,7 +11,7 @@ export const analysisSchema = z.object({
 export type AssetAnalysis = z.infer<typeof analysisSchema>;
 export const analysisModelSchema = analysisSchema.extend({ missing_data: z.array(z.string()).max(50).default([]) });
 export const analysisJsonSchema = z.toJSONSchema(analysisModelSchema, {target: "draft-7"});
-export const savedAnalysisSchema = analysisSchema.extend({ generation_id: z.uuid(), generated_at: z.iso.datetime(), model: z.string() });
+export const savedAnalysisSchema = analysisSchema.extend({ generation_id: z.uuid(), generated_at: z.iso.datetime(), model: z.string(), price_snapshot:z.object({value:z.number().nullable(),currency:z.string(),as_of:z.string().nullable(),source:z.string().nullable()}).nullable().optional() });
 export const analysisRequestSchema = z.object({
   portfolio_id: z.uuid().nullable().optional(),
 }).strict();

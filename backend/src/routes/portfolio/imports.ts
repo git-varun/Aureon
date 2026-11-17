@@ -159,7 +159,7 @@ async function importGrowwHoldingsPayloads(
       await tx.latestQuote.upsert({
         where: { symbol: p.symbol },
         create: { symbol: p.symbol, assetId, price: p.current_price, volume: null, provider: `${broker}_import`, createdAt: new Date(), updatedAt: new Date() },
-        update: { price: p.current_price, provider: `${broker}_import`, updatedAt: new Date() },
+        update: {}, // An undated export must not overwrite an existing dated market observation.
       });
     }
 
