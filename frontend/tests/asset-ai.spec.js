@@ -242,3 +242,47 @@ test('Terminal shows calculated indicators from the technical endpoint without g
     await expect(panel).toContainText('Needs 200 daily closes; 30 available');
     expect(aiPosts).toBe(0);
 });
+
+
+test('saving a Massive key updates the row in place and never crashes Connections', async ({page}) => {
+    await fixture(page);
+    const provider={provider_name:'polygon',display_name:'Massive',provider_type:'price',enabled:false,key_names:['api_key'],keys_status:{api_key:false},keys_health:{api_key:'not_set'},config:{},status:'ACTIVE',capabilities:['PRICE'],priority:25};
+    let providerReads=0,healthChecks=0,failSave=false;
+    await page.route('**/api/v1/config/providers**',async route=>{
+        const path=new URL(route.request().url()).pathname;
+        if(path.endsWith('/providers')){providerReads++;return route.fulfill({json:{providers:[provider]}});}
+        if(path.endsWith('/health-check')){healthChecks++;return route.fulfill({json:{healthy:true,checked_at:'2026-11-18T10:00:00Z'}});}
+        if(path.endsWith('/keys')){
+            if(failSave){failSave=false;return route.fulfill({status:503,json:{detail:'Credential store unavailable'}});}
+            provider.keys_status.api_key=true;provider.keys_health.api_key='ok';
+            return route.fulfill({json:{provider}});
+        }
+        return route.fallback();
+    });
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await page.goto('/settings#provider-list');
+    const row=page.getByTestId('provider-row-polygon');
+    await expect(row).toContainText('Massive');
+    await row.getByRole('button',{name:'Check',exact:true}).click();
+    await expect(row).toContainText('Check passed');
+    const initialProviderReads=providerReads;
+    await row.getByRole('button',{name:'Configure',exact:true}).click();
+    const input=row.getByLabel('Massive API Key',{exact:true});
+    await input.fill('fixture-new-key');
+    await row.getByRole('button',{name:'Save Massive API Key',exact:true}).click();
+    await expect(row.getByRole('status')).toContainText('Saved. Use Check');
+    await expect(input).toHaveValue('');
+    await expect(row.getByRole('button',{name:'Save Massive API Key',exact:true})).toBeDisabled();
+    await expect(page.getByText('Something went wrong',{exact:false})).toHaveCount(0);
+    await row.getByRole('button',{name:'Check',exact:true}).click();
+    await expect(row).toContainText('Check passed');
+    expect(healthChecks).toBe(2);expect(providerReads).toBe(initialProviderReads);
+    failSave=true;
+    await input.fill('fixture-retry-key');
+    await row.getByRole('button',{name:'Save Massive API Key',exact:true}).click();
+    await expect(row.getByRole('alert')).toContainText('Credential store unavailable');
+    await expect(input).toHaveValue('fixture-retry-key');
+    await row.getByRole('button',{name:'Save Massive API Key',exact:true}).click();
+    await expect(row.getByRole('status')).toContainText('Saved. Use Check');
+    expect(errors).toEqual([]);
+});

@@ -81,6 +81,7 @@ export function providerToDict(p: ProviderConfig) {
   }
   return {
     provider_name: p.providerName,
+    display_name: p.providerName === "polygon" ? "Massive" : p.providerName,
     provider_type: p.providerType,
     enabled: p.enabled,
     key_names: keyNames,

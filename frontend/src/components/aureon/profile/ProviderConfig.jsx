@@ -3,6 +3,8 @@ import {useQuery} from '@tanstack/react-query';
 import {toast} from 'react-hot-toast';
 import {apiService} from '@/api/apiService';
 
+const displayProvider = provider => provider.display_name || (provider.provider_name === 'polygon' ? 'Massive' : provider.provider_name);
+
 const PROVIDER_TYPE_LABELS = {
     broker: 'Broker', ai: 'AI Model', notification: 'Notifier',
     price: 'Price Feed', news: 'News', valuation: 'Valuation', config: 'Config',
@@ -22,6 +24,7 @@ const categoryFor = (providerType) => {
 };
 
 const PROVIDER_BRAND = {
+    polygon:   {color: '#0B5FFF', letter:'M'},
     zerodha:   {color: '#387ED1', letter: 'Z'},
     groww:     {color: '#00D09C', letter: 'G'},
     binance:   {color: '#F0B90B', letter: 'B'},
@@ -101,7 +104,7 @@ function ProviderSummaryChip({provider}) {
     return (
         <div style={{display: 'flex', alignItems: 'center', gap: 7, padding: '5px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)'}}>
             <span style={{width: 6, height: 6, borderRadius: 999, background: statusColor, flexShrink: 0}}/>
-            <span style={{fontSize: 11.5, color: 'var(--ink-10)', fontWeight: 500}}>{provider.provider_name}</span>
+            <span style={{fontSize: 11.5, color: 'var(--ink-10)', fontWeight: 500}}>{displayProvider(provider)}</span>
             <span style={{fontFamily: 'var(--font-mono)', fontSize: 10.5}}>
                 {keyNames.map(k => (
                     <span key={k} style={{color: keysStatus[k] ? 'var(--sage-500)' : 'var(--crimson-500)', marginLeft: 2}}>{keysStatus[k] ? '●' : '○'}</span>
@@ -203,6 +206,7 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
     const [toggling, setToggling] = useState(false);
     const [keyDrafts, setKeyDrafts] = useState({});
     const [saving, setSaving] = useState({});
+    const [keyFeedback,setKeyFeedback]=useState({});
     const [showValues, setShowValues] = useState({});
     const [checking, setChecking] = useState(false);
 
@@ -225,13 +229,18 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
     };
 
     const handleSetKey = async (keyName) => {
-        const val = keyDrafts[keyName] ?? '';
+        const val = (keyDrafts[keyName] ?? '').trim();
+        if(!val)return;
+        setKeyFeedback(previous=>({...previous,[keyName]:null}));
         setSaving(s => ({...s, [keyName]: true}));
         try {
             await onSetKey(provider.provider_name, keyName, val);
             setKeyDrafts(d => ({...d, [keyName]: ''}));
+            setKeyFeedback(previous=>({...previous,[keyName]:{ok:true,message:'Saved. Use Check to verify the connection.'}}));
             toast.success(`${KEY_LABELS[keyName] || keyName} saved.`);
-        } catch {
+        } catch(e) {
+            const message=e?.response?.data?.detail || e.message || 'Could not save the key. Try again.';
+            setKeyFeedback(previous=>({...previous,[keyName]:{ok:false,message}}));
             toast.error('Failed to save key.');
         } finally {
             setSaving(s => ({...s, [keyName]: false}));
@@ -256,7 +265,7 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
     const expandable = keyNames.length > 0 || isEpfRates;
 
     return (
-        <div style={{borderBottom: '1px solid rgba(255,255,255,0.04)'}}>
+        <div data-testid={`provider-row-${provider.provider_name}`} style={{borderBottom: '1px solid rgba(255,255,255,0.04)'}}>
             <div style={{display: 'grid', gridTemplateColumns: 'auto 1fr auto auto auto auto', gap: 14, padding: '14px 18px', alignItems: 'center'}}>
                 <div style={{
                     width: 36, height: 36, borderRadius: 8,
@@ -270,7 +279,7 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
                 </div>
                 <div style={{minWidth: 0, cursor: expandable ? 'pointer' : 'default'}} onClick={() => expandable && setExpanded(v => !v)}>
                     <div style={{display: 'flex', alignItems: 'baseline', gap: 10}}>
-                        <span style={{fontFamily: 'var(--font-heading)', fontSize: 14, fontWeight: 600, color: 'var(--ink-00)'}}>{provider.provider_name}</span>
+                        <span style={{fontFamily: 'var(--font-heading)', fontSize: 14, fontWeight: 600, color: 'var(--ink-00)'}}>{displayProvider(provider)}</span>
                         <span style={{fontSize: 10.5, letterSpacing: '0.10em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600}}>
                             {PROVIDER_TYPE_LABELS[provider.provider_type] ?? provider.provider_type}
                         </span>
@@ -285,7 +294,7 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
                     <span style={{width: 6, height: 6, borderRadius: 999, background: statusColor}}/> {statusLabel}
                 </span>
                 <div style={{display: 'flex', alignItems: 'center', gap: 8, minWidth: 96}}>
-                    {health === undefined ? null : health.healthy === null ? (
+                    {health == null ? null : health.error ? <span role="alert" style={{fontSize:10.5,color:'var(--crimson-500)'}}>Check unavailable</span> : health.healthy === null ? (
                         <span style={{fontSize: 10.5, color: 'var(--ink-40)'}}>Presence-only</span>
                     ) : (
                         <span style={{fontSize: 10.5, color: health.healthy ? 'var(--sage-500)' : 'var(--crimson-500)'}}>
@@ -336,6 +345,7 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
                                     <div style={{position: 'relative', flex: 1}}>
                                         <input
                                             type={show ? 'text' : 'password'}
+                                            aria-label={`${displayProvider(provider)} ${KEY_LABELS[keyName] || keyName}`}
                                             placeholder={isSet ? '•••••••• (leave blank to keep)' : `Enter ${KEY_LABELS[keyName] || keyName}`}
                                             value={draft}
                                             onChange={e => setKeyDrafts(d => ({...d, [keyName]: e.target.value}))}
@@ -350,14 +360,18 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
                                         </button>
                                     </div>
                                     <button
-                                        onClick={() => (draft === '' && isSet ? handleRemoveKey(keyName) : handleSetKey(keyName))}
-                                        disabled={saving[keyName] || (draft === '' && !isSet)}
+                                        onClick={() => handleSetKey(keyName)}
+                                        aria-label={`Save ${displayProvider(provider)} ${KEY_LABELS[keyName] || keyName}`}
+                                        disabled={saving[keyName] || !draft.trim()}
                                         className="du3-cta primary"
                                         style={{height: 34, padding: '0 14px', whiteSpace: 'nowrap'}}
                                     >
-                                        {saving[keyName] ? '…' : (draft === '' && isSet ? 'Remove' : 'Save')}
+                                        {saving[keyName] ? 'Saving…' : 'Save'}
                                     </button>
+                                    {isSet && <button className="du3-cta ghost" disabled={saving[keyName]} onClick={()=>handleRemoveKey(keyName)} aria-label={`Remove ${displayProvider(provider)} ${KEY_LABELS[keyName] || keyName}`}>Remove</button>}
                                 </div>
+                                {keyFeedback[keyName] && <p role={keyFeedback[keyName].ok?'status':'alert'} style={{fontSize:12,lineHeight:1.5,color:keyFeedback[keyName].ok?'var(--sage-500)':'var(--crimson-500)'}}>{keyFeedback[keyName].message}</p>}
+                                {provider.provider_name === 'polygon' && <p style={{fontSize:11,color:'var(--ink-40)',lineHeight:1.5}}>Massive accepts existing Polygon keys. Check verifies reference access; quote availability depends on your plan.</p>}
                             </div>
                         );
                     })}
@@ -607,6 +621,7 @@ export default function ProviderConfig({onNavigate}) {
     const [providers, setProviders] = useState([]);
     const [syncStatus, setSyncStatus] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadError,setLoadError]=useState(null);
     const [health, setHealth] = useState({}); // {provider_name: {healthy, checked_at} | null}
     const [showInert, setShowInert] = useState(false);
     const {data: aiStatus} = useQuery({queryKey: ['ai-provider'], queryFn: apiService.getAIProvider});
@@ -614,12 +629,14 @@ export default function ProviderConfig({onNavigate}) {
 
     const load = useCallback(async () => {
         setLoading(true);
+        setLoadError(null);
         try {
             const [prov, sync] = await Promise.allSettled([
                 apiService.getProviders(),
                 apiService.getSyncStatus(),
             ]);
             if (prov.status === 'fulfilled') setProviders(prov.value.providers);
+            else setLoadError(prov.reason?.message || 'Could not load connections.');
             if (sync.status === 'fulfilled') setSyncStatus(Array.isArray(sync.value) ? sync.value : []);
         } catch {
             toast.error('Failed to load providers.');
@@ -701,13 +718,14 @@ export default function ProviderConfig({onNavigate}) {
     const handleCheckHealth = async (providerName) => {
         try {
             const res = await apiService.checkProviderHealth(providerName);
-            setHealth(prev => ({...prev, [providerName]: {healthy: res.healthy, checked_at: res.checked_at}}));
+            setHealth(prev => ({...prev, [providerName]: {healthy: res.healthy, checked_at: res.checked_at, message:res.message}}));
             if (res.healthy === null) {
                 toast(`${providerName} has no live health check — presence-only.`, {icon: 'ℹ️'});
             } else {
-                toast[res.healthy ? 'success' : 'error'](`${providerName}: ${res.healthy ? 'connection check passed' : 'connection check failed'}.`);
+                toast[res.healthy ? 'success' : 'error'](`${providerName === "polygon" ? "Massive" : providerName}: ${res.healthy ? 'connection check passed' : 'connection check failed'}.`);
             }
         } catch (e) {
+            setHealth(previous=>({...previous,[providerName]:{healthy:null,error:e.message,checked_at:new Date().toISOString()}}));
             toast.error(e?.message || 'Health check failed.');
         }
     };
@@ -752,6 +770,7 @@ export default function ProviderConfig({onNavigate}) {
                 )}
             </div>
 
+            {loadError && <div role="alert" style={{padding:18}}>{loadError} <button className="du3-cta ghost" onClick={load}>Retry connections</button></div>}
             {loading ? (
                 <div style={{padding: 40, textAlign: 'center', color: 'var(--ink-40)', fontSize: 13}}>Loading providers…</div>
             ) : (

@@ -14,6 +14,8 @@ import { logger } from "../../lib/logger";
 const FRONTEND_BASE_URL = process.env.FRONTEND_BASE_URL ?? "http://localhost:3000";
 
 export const providersRouter = Router();
+// Brand alias without moving or overwriting the user's existing credential row.
+providersRouter.param("name",(req,_res,next,name:string)=>{req.params.name=name === "massive" ? "polygon" : name;next();});
 
 providersRouter.get("/providers", async (_req, res) => {
   res.json({ providers: await getAllProviders() });
@@ -58,7 +60,7 @@ providersRouter.post("/providers/:name/health-check", async (req, res) => {
   const disabled = provider.status === "PLANNED" || provider.status === "DISABLED";
   const healthy = !check || disabled ? null : await check();
 
-  res.json({ provider_name: name, healthy, checked_at: new Date().toISOString() });
+  res.json({ provider_name: name, display_name:name === "polygon" ? "Massive" : name, healthy, checked_at: new Date().toISOString(), ...(name === "polygon" ? {message:"Checks Massive reference access; live or delayed prices depend on your plan."}: {}) });
 });
 
 // Port of get_zerodha_login_url. Pure string construction (ZerodhaClient.

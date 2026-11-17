@@ -218,7 +218,8 @@ export async function getHealth() {
   const configuration = {
     debug_mode: process.env.DEBUG === "true",
     finnhub_api_configured: Boolean(process.env.FINNHUB_API_KEY),
-    polygon_api_configured: Boolean(process.env.POLYGON_API_KEY),
+    massive_api_configured: Boolean(process.env.MASSIVE_API_KEY || process.env.POLYGON_API_KEY),
+    polygon_api_configured: Boolean(process.env.MASSIVE_API_KEY || process.env.POLYGON_API_KEY),
     cors_origins_configured: Boolean(process.env.CORS_ALLOWED_ORIGINS),
   };
 

@@ -101,7 +101,7 @@ export async function assertProviderEnableAllowed(providerName: string): Promise
   if (await probe()) return;
 
   const storedKeys = safeParse<Record<string, string>>(cfg.encryptedKeys, {});
-  const envVar = PROVIDER_ENV_KEY_VARS[providerName];
+  const envVar = providerName === "polygon" && process.env.MASSIVE_API_KEY ? "MASSIVE_API_KEY" : PROVIDER_ENV_KEY_VARS[providerName];
   const hasKey = keyNames.some((k) => storedKeys[k]) || Boolean(envVar && process.env[envVar]);
 
   throw new ValidationError(enableRejectionMessage(providerName, keyNames, hasKey, envVar));
