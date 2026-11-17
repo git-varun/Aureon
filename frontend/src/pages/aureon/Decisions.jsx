@@ -27,7 +27,7 @@ const DECISION_TABS = [
     { id: 'signals',         label: 'Signals',          getBadge: (s) => s.signals?.length ?? 0 },
     { id: 'briefings',       label: 'Briefings',        getBadge: null },
     { id: 'outcomes',        label: 'Outcomes',         getBadge: null },
-    { id: 'ai-performance',  label: 'AI Performance',   getBadge: null },
+    { id: 'ai-performance',  label: 'AI Usage',   getBadge: null },
     { id: 'accuracy',        label: 'Historical Accuracy', getBadge: null },
     { id: 'history',         label: 'History',          getBadge: null },
 ];

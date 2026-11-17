@@ -13,13 +13,10 @@ const _fmtAgo = (ts) => {
     return Math.floor(sec / 86400) + 'd ago';
 };
 
-export const _jobProgress = (r) => Math.min(0.98, (Date.now() - r.startedAt) / r.durationMs);
-
 export const RunMenu = ({screen, ticker}) => {
     const navigate = useNavigate();
     const {running, jobHistory, runJob} = useV4();
     const [open, setOpen] = useState(false);
-    const [, tick] = useState(0);
     const ref = useRef(null);
     const jobs = V4_JOB_DEFS[screen] || [];
 
@@ -29,13 +26,6 @@ export const RunMenu = ({screen, ticker}) => {
         document.addEventListener('mousedown', onDoc);
         return () => document.removeEventListener('mousedown', onDoc);
     }, [open]);
-
-    useEffect(() => {
-        const myRunning = running.filter(r => r.screen === screen && (!ticker || r.ticker === ticker));
-        if (myRunning.length === 0) return;
-        const t = setInterval(() => tick(n => n + 1), 80);
-        return () => clearInterval(t);
-    }, [running.length, screen, ticker]);
 
     if (jobs.length === 0) return null;
 
@@ -58,18 +48,14 @@ export const RunMenu = ({screen, ticker}) => {
                 <span className={`${s.spinner}${isRunning ? ' ' + s.spinnerRunning : ''}`}>{I.spinner}</span>
                 <span>{isRunning ? `Running · ${myRunning.length}` : 'Run'}</span>
                 <span className={`${s.chevron}${open ? ' ' + s.chevronOpen : ''}`}>{I.chevronDown}</span>
-                {isRunning && (
-                    <span className={s.progressBar} style={{
-                        width: (myRunning.reduce((sum, r) => sum + _jobProgress(r), 0) / myRunning.length * 100) + '%',
-                    }}/>
-                )}
+
             </button>
 
             {open && (
                 <div className={s.dropdown}>
                     <div className={s.dropdownHeader}>
                         <span className={s.dropdownLabel}>Run · this screen</span>
-                        <button onClick={() => { navigate('/settings'); setOpen(false); }} className={s.allJobsBtn}>
+                        <button onClick={() => { navigate('/settings#job-status'); setOpen(false); }} className={s.allJobsBtn}>
                             All jobs →
                         </button>
                     </div>
@@ -89,13 +75,10 @@ export const RunMenu = ({screen, ticker}) => {
                                     <span className={dotClass}/>
                                     <span className={s.jobName}>{j.name}</span>
                                     <span className={`${s.jobStatus}${status === 'running' ? ' ' + s.jobStatusRunning : ''}`}>
-                                        {status === 'running' ? `${Math.round(_jobProgress(r) * 100)}%` : (status === 'error' ? `Failed: ${hist.error || 'Check history'}` : hist ? _fmtAgo(hist.last) : 'never')}
+                                        {status === 'running' ? 'Working…' : (status === 'error' ? `Failed: ${hist.error || 'Check history'}` : hist ? _fmtAgo(hist.last) : 'never')}
                                     </span>
                                 </div>
                                 <div className={s.jobDesc}>{j.desc}</div>
-                                {r && (
-                                    <span className={s.jobProgress} style={{width: (_jobProgress(r) * 100) + '%'}}/>
-                                )}
                             </button>
                         );
                     })}

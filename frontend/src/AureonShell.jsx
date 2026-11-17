@@ -1,5 +1,5 @@
 /* Aureon shell — composes sidebar/topbar/router/pages. */
-import React, {lazy, Suspense} from 'react';
+import React, {lazy, Suspense, useEffect, useRef} from 'react';
 import {Routes, Route, Navigate, useLocation} from 'react-router-dom';
 import {AppProvider} from '@/components/aureon/store';
 import {V4Provider} from '@/contexts/V4Context';
@@ -31,6 +31,8 @@ const PageSkeleton = () => (
 function AureonShellInner({userName}) {
     const {holdings, signals, activity, unreadCount} = useAureonData();
     const location = useLocation();
+    const contentRef = useRef(null);
+    useEffect(() => { contentRef.current?.scrollTo({top:0,left:0}); }, [location.pathname]);
 
     return (
         <div style={{display: 'flex', height: '100vh', overflow: 'hidden', background: 'var(--canvas)', color: 'var(--ink-10)'}}>
@@ -41,7 +43,7 @@ function AureonShellInner({userName}) {
             />
             <main style={{flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden'}}>
                 <TopBar/>
-                <div style={{flex: 1, overflowY: 'auto', padding: '22px 28px 40px'}}>
+                <div ref={contentRef} style={{flex: 1, overflowY: 'auto', padding: '22px 28px 88px'}}>
                     <div style={{maxWidth: 1280, width: '100%', margin: '0 auto'}}>
                         <ErrorBoundary resetKey={location.pathname}>
                             <Suspense fallback={<PageSkeleton/>}>

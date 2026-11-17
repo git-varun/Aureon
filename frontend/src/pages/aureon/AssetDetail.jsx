@@ -944,8 +944,7 @@ export default function AssetDetail() {
                     <section className="layer-1" style={{padding: '14px 18px 4px', marginTop: 10}}>
                         <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6}}>
                             <div>
-                                <div style={{fontFamily: 'var(--font-heading)', fontSize: 14, fontWeight: 600, color: 'var(--ink-00)'}}>Price · {period}</div>
-                                {h && <div style={{fontSize: 11.5, color: 'var(--ink-30)', marginTop: 3}}>Markers show prior decisions applied to this position</div>}
+                                <div style={{fontFamily: 'var(--font-heading)', fontSize: 14, fontWeight: 600, color: 'var(--ink-00)'}}>Price · {period} · {currency}</div>
                             </div>
                             <div style={{display: 'flex', gap: 0}}>
                                 {['1D', '1W', '1M', '3M', '1Y', 'ALL'].map(p => (

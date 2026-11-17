@@ -18,7 +18,6 @@ import {PfActivityFeed} from '@/components/aureon/portfolio/PfActivityFeed';
 import {ManualAssetModal} from '@/components/aureon/portfolio/ManualAssetModal';
 import {PfConcentrationSection} from '@/components/aureon/portfolio/PfConcentrationSection';
 import {PfTrendChart} from '@/components/aureon/portfolio/PfTrendChart';
-import OutcomesTab from '@/components/aureon/decisions/tabs/OutcomesTab';
 import {Cerr, Sk} from '@/components/aureon/ui';
 import {toast} from 'react-hot-toast';
 
@@ -193,11 +192,6 @@ export default function Portfolio() {
       {/* 9 · Trend Analysis */}
       <PfSection eyebrow="Intelligence" title="Portfolio Trend Analysis">
         <PfTrendChart refreshTick={refreshTick} />
-      </PfSection>
-
-      {/* 10 · Recommendation Outcomes */}
-      <PfSection eyebrow="Decisions" title="Recommendation Outcomes">
-        <OutcomesTab />
       </PfSection>
 
       {/* 11 · Import shortcut */}

@@ -95,6 +95,7 @@ export const Sidebar = ({userName, portfolioCount, transactionCount}) => {
 
             <SidebarLabel>Markets</SidebarLabel>
             <SidebarItem path={ROUTES.MARKETS}    label="Markets"    icon={I.markets}/>
+            <SidebarItem path={ROUTES.WATCHLIST} label="Watchlist" icon={I.watchlist}/>
             <SidebarItem path={ROUTES.TERMINAL}   label="Terminal"   icon={I.terminal}/>
 
             <SidebarLabel>You</SidebarLabel>

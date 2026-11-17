@@ -298,9 +298,9 @@ export const PriceChart = ({series, events = [], height = 220, color}) => {
                     </g>
                 );
             })}
-            <text x={pad.l} y={h - 6} fontSize="10" fontFamily="var(--font-mono)" fill="var(--ink-40)">60d ago</text>
+            <text x={pad.l} y={h - 6} fontSize="10" fontFamily="var(--font-mono)" fill="var(--ink-40)">First observation</text>
             <text x={w - pad.r} y={h - 6} textAnchor="end" fontSize="10" fontFamily="var(--font-mono)"
-                  fill="var(--ink-40)">today
+                  fill="var(--ink-40)">Latest observation
             </text>
         </svg>
     );

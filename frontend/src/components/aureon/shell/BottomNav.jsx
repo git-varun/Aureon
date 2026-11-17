@@ -36,7 +36,7 @@ export function BottomNav({unreadCount, signalCount, userName}) {
             <nav className={s.bottomNav}>
                 {tab(ROUTES.DASHBOARD,  I.dash,      'Home')}
                 {tab(ROUTES.PORTFOLIO,  I.portfolio, 'Portfolio')}
-                {tab(ROUTES.SIGNALS,    I.signals,   'Signals', signalCount || null)}
+                {tab(ROUTES.DECISIONS,  I.recs,      'Decisions', signalCount || null)}
                 {tab(ROUTES.TERMINAL,   I.terminal,  'Terminal')}
                 <button className={s.tab} onClick={() => setAccountOpen(true)}>
                     <span className={s.tabIcon}>

@@ -3,7 +3,7 @@ import React from 'react';
 import { SectionHead, RBtn } from '../ui';
 
 const FRESH = {
-  live:    { color: 'var(--sage-500)',  rgb: '111,174,136', label: 'Live'    },
+  live:    { color: 'var(--sage-500)',  rgb: '111,174,136', label: 'Recent'    },
   fresh:   { color: 'var(--aurum-100)', rgb: '201,168,106', label: 'Fresh'   },
   stale:   { color: 'var(--dusk-500)',  rgb: '212,162,87',  label: 'Stale'   },
   unknown: { color: 'var(--ink-40)',    rgb: '111,116,128', label: 'Unknown' },

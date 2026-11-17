@@ -135,3 +135,20 @@ test('shared chat renders Markdown and ignores raw HTML in saved answers', async
     expect(await page.evaluate(() => window.chatInjected)).toBeUndefined();
     await expect(answer).not.toContainText('**');
 });
+
+
+test('empty dashboard prioritizes setup and retains a working import path', async ({page}) => {
+    await fixture(page);
+    await page.goto('/dashboard');
+    await expect(page.getByRole('heading',{name:'Start your portfolio'})).toBeVisible();
+    await expect(page.getByText('Health data unavailable',{exact:true})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Watchlist',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Import holdings',exact:true}).click();
+    await expect(page).toHaveURL(/settings#import-data$/);
+    await page.getByRole('button',{name:'History',exact:true}).press('Enter');
+    await expect(page).toHaveURL(/settings#job-history$/);
+    await expect(page.getByRole('heading',{name:'Run History',exact:true})).toBeVisible();
+    await page.setViewportSize({width:390,height:844});
+    await page.getByRole('button',{name:'Decisions',exact:true}).click();
+    await expect(page).toHaveURL(/decisions$/);
+});

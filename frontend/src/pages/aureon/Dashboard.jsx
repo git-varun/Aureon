@@ -28,7 +28,7 @@ export default function Dashboard() {
   const { allRecs, active, apply, undo } = useApp();
   const {
     holdings, netWorth, dayDelta,
-    portfolioRec, freshness, loading,
+    portfolioRec, freshness, loading, error,
   } = useAureonData();
   const { activePortfolioId } = usePortfolio();
   const [modal, setModal] = useState(null);
@@ -62,11 +62,11 @@ export default function Dashboard() {
         value:       netWorth,
         dayDelta:    dayDelta?.dollars ?? 0,
         dayDeltaPct: dayDelta?.pct ?? 0,
-        lastUpdated: new Date(),
+        lastUpdated: freshness?.portfolio_snapshot ?? null,
         snapshots:   historySnapshots,
       },
     };
-  }, [netWorth, dayDelta, loading, historySnapshots, historyLoading, historyError, handleRefresh]);
+  }, [netWorth, dayDelta, loading, historySnapshots, historyLoading, historyError, handleRefresh, freshness?.portfolio_snapshot]);
 
   const recs     = useMemo(() => allRecs.filter(r => active.includes(r.id)), [allRecs, active]);
   const dashRecs = recs.filter(r => r.confidence >= 50).slice(0, 3);
@@ -74,6 +74,18 @@ export default function Dashboard() {
   const openModal   = (rec, onConfirm) => setModal({ rec, onConfirm });
   const closeModal  = () => setModal(null);
   const confirmModal = () => { modal?.onConfirm?.(); setModal(null); };
+
+  if (!loading && !error && !historyError && (!activePortfolioId || !historyLoading) && !holdings.length && !netWorth && !historySnapshots.some(s => Number(s.value) > 0)) return (
+    <section className="layer-1" style={{padding:28}}>
+      <h2>Start your portfolio</h2>
+      <p style={{color:'var(--ink-30)',lineHeight:1.6}}>Import holdings or record your first transaction to see portfolio value, performance and risk. You can explore markets without adding a holding.</p>
+      <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
+        <button className="du3-cta" onClick={()=>navigate('/settings#import-data')}>Import holdings</button>
+        <button className="du3-cta ghost" onClick={()=>navigate('/portfolio')}>Record a transaction</button>
+        <button className="du3-cta ghost" onClick={()=>navigate('/markets')}>Explore markets</button>
+      </div>
+    </section>
+  );
 
   return (
     <>
@@ -86,7 +98,7 @@ export default function Dashboard() {
       />
 
       {/* 2 · Health · Diversification · Concentration · Allocation Drift */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 12, marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 12, marginBottom: 16 }}>
         <PortfolioHealthCard />
         <DiversificationCard />
         <ConcentrationCard />
@@ -125,7 +137,7 @@ export default function Dashboard() {
       {(() => {
         const showPortRec = portfolioRec && active.includes(portfolioRec.id);
         const hasAnything = showPortRec || dashRecs.length > 0;
-        if (!hasAnything) return <EmptyDecisions />;
+        if (!hasAnything) return <EmptyDecisions onReviewSignals={() => navigate('/decisions?tab=signals')} />;
         return (
           <>
             {showPortRec && (

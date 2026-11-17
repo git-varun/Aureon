@@ -871,12 +871,12 @@ function DangerZoneSection() {
 function SettingNavItem({id, label, icon, active, onClick}) {
     const [hovered, setHovered] = useState(false);
     return (
-        <div
+        <button type="button" aria-current={active ? 'page' : undefined}
             onClick={() => onClick(id)}
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
             style={{
-                display: 'flex', alignItems: 'center', gap: 9, padding: '8px 12px',
+                display: 'flex', width:'100%', textAlign:'left', font:'inherit', alignItems: 'center', gap: 9, padding: '8px 12px',
                 borderRadius: 7, cursor: 'pointer', marginBottom: 2,
                 background: active ? 'rgba(201,168,106,0.09)' : hovered ? 'rgba(255,255,255,0.03)' : 'transparent',
                 border: active ? '1px solid rgba(201,168,106,0.22)' : '1px solid transparent',
@@ -886,7 +886,7 @@ function SettingNavItem({id, label, icon, active, onClick}) {
             {active && <span style={{width: 3, height: 3, borderRadius: 999, background: 'var(--aurum-500)', flexShrink: 0}}/>}
             {icon && <span style={{flexShrink: 0, opacity: active ? 1 : 0.6, lineHeight: 0}}>{icon}</span>}
             <span style={{fontSize: 13, fontFamily: 'var(--font-ui)', fontWeight: active ? 500 : 400, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{label}</span>
-        </div>
+        </button>
     );
 }
 

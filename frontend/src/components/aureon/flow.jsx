@@ -485,14 +485,12 @@ export const PortfolioDecisionUnit = ({rec, onCommit, onUndo, openModal}) => {
     );
 };
 
-export const EmptyDecisions = () => (
+export const EmptyDecisions = ({onReviewSignals}) => (
     <div className="empty">
         <h3>No active recommendations</h3>
-        <p>Aureon is monitoring your portfolio. New decisions surface here when signals warrant action — typically
-            several times per day. Until then, your allocation is on target and no action is required.</p>
+        <p>No eligible recommendations are available. Review signals and data coverage before drawing a conclusion about your allocation.</p>
         <div className="row">
-            <button className="du3-cta">Review recent signals</button>
-            <button className="du3-cta ghost">Adjust alert sensitivity</button>
+            <button className="du3-cta" onClick={onReviewSignals}>Review recent signals</button>
         </div>
     </div>
 );

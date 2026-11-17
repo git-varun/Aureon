@@ -6,7 +6,7 @@ import { useFmtMoney } from '@/hooks/useFmtMoney';
 
 const agoFmt = d => {
   if (!d) return '—';
-  const s = Math.floor((Date.now() - new Date(d)) / 1000);
+  const s = Math.max(0, Math.floor((Date.now() - new Date(d)) / 1000));
   return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)}m ago` : `${Math.floor(s / 3600)}h ago`;
 };
 
@@ -54,9 +54,9 @@ export function PortfolioSummaryHero({ data: D, status: S, error: E, refetch }) 
             <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-50)', fontWeight: 600 }}>Last updated</div>
               <div style={{ marginTop: 4, fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink-30)' }}>
-                {new Date(D.lastUpdated).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                {D.lastUpdated ? new Date(D.lastUpdated).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Unavailable'}
                 <span style={{ color: 'var(--ink-60)', margin: '0 5px' }}>·</span>
-                {new Date(D.lastUpdated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                {D.lastUpdated ? new Date(D.lastUpdated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}
               </div>
             </div>
           </div>

@@ -56,20 +56,17 @@ export function PortfolioProgress({ summData, summStatus }) {
           </span>
           <div>
             <div style={{ fontFamily: 'var(--font-heading)', fontSize: 14, fontWeight: 600, color: 'var(--ink-00)', letterSpacing: '-0.005em' }}>Portfolio progress</div>
-            <div style={{ fontSize: 11.5, color: 'var(--ink-30)', marginTop: 2 }}>90-day history · vs benchmark</div>
+            <div style={{ fontSize: 11.5, color: 'var(--ink-30)', marginTop: 2 }}>Recorded portfolio history</div>
           </div>
         </div>
         <div style={{ flex: 1 }} />
         <div style={{ display: 'flex', gap: 24, alignItems: 'baseline' }}>
           <SummaryStat label="90d Δ" value={deltaPct != null ? `${deltaPct >= 0 ? '+' : ''}${(deltaPct * 100).toFixed(1)}%` : '—'} tone={deltaPct != null ? (deltaPct >= 0 ? 'pos' : 'neg') : 'neu'} />
-          {/* TODO(feature): no benchmark-comparison or drift-vs-target data source exists yet — these are permanent placeholders, not loading states. See frontend audit finding "PortfolioProgress placeholder stats". */}
-          <SummaryStat label="vs Bench" value="—" tone="neu" />
-          <SummaryStat label="Drift" value="—" tone="neu" />
           {summStatus === 'loading'
             ? <Sk h={28} w={120} r={4} />
             : hasSnaps
               ? <Sparkline data={trend} w={120} h={28} />
-              : <Sk h={28} w={120} r={4} />}
+              : <span style={{fontSize:11,color:'var(--ink-40)'}}>No history yet</span>}
         </div>
         <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 24, height: 24, borderRadius: 6, background: 'rgba(255,255,255,0.04)', color: 'var(--ink-30)', transform: open ? 'rotate(180deg)' : 'rotate(0)', transition: 'transform 220ms var(--ease-std)' }}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -109,11 +106,9 @@ export function PortfolioProgress({ summData, summStatus }) {
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <ProgressStat label="Start"   value={startVal != null ? fmt(startVal, 'INR', { dp: 0 }) : '—'} sub="90d ago" />
-                <ProgressStat label="Current" value={endVal   != null ? fmt(endVal,   'INR', { dp: 0 }) : '—'} sub="today" highlight />
+                <ProgressStat label="Start"   value={startVal != null ? fmt(startVal, 'INR', { dp: 0 }) : '—'} sub="First observation" />
+                <ProgressStat label="Current" value={endVal   != null ? fmt(endVal,   'INR', { dp: 0 }) : '—'} sub="Latest observation" highlight />
                 <ProgressStat label="Δ"       value={delta != null ? `${delta >= 0 ? '+' : '−'}${fmt(Math.abs(delta), 'INR', { dp: 0 })}` : '—'} sub={deltaPct != null ? `${deltaPct >= 0 ? '+' : ''}${(deltaPct * 100).toFixed(2)}%` : undefined} tone={delta != null ? (delta >= 0 ? 'pos' : 'neg') : 'neu'} />
-                {/* TODO(feature): no benchmark-comparison data source exists yet — permanent placeholder, not a loading state. */}
-                <ProgressStat label="vs Bench" value="—" sub="backend provides" tone="neu" />
               </div>
             </div>
           )}
