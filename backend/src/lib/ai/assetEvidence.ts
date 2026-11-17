@@ -15,7 +15,7 @@ export async function buildAssetEvidence(symbolRaw: string, portfolioId: string 
   const [quote, fundamentals, history, positions, links, preferences] = await Promise.all([
     prisma.latestQuote.findUnique({ where: { symbol } }),
     getFundamentals(symbol),
-    prisma.priceHistory.findMany({ where: { assetId: asset.id }, orderBy: { timestamp: "desc" }, take: 90 }),
+    prisma.priceHistory.findMany({ where: { assetId: asset.id }, orderBy: { timestamp: "desc" }, take: 900 }),
     prisma.position.findMany({ where: { assetId: asset.id, portfolio: { isArchived: false }, ...(portfolioId ? { portfolioId } : {}) }, include: { portfolio: true } }),
     prisma.news_assets.findMany({ where: { asset_id: asset.id }, include: { news: true }, orderBy: { news: { published_at: "desc" } }, take: 10 }),
     prisma.user_preferences.findFirst(),
@@ -33,14 +33,16 @@ export async function buildAssetEvidence(symbolRaw: string, portfolioId: string 
   for (const [field, info] of Object.entries(coverage)) {
     if (info.state !== "available" && info.state !== "not_applicable") missing.push(`fundamentals.${field}:${info.state}`);
   }
+  const dailyHistory = [...new Map([...history].reverse().map(p => [p.timestamp.toISOString().slice(0, 10), p])).values()].slice(-90);
   return {
     schema_version: "asset-evidence-v1",
     asset: { id: asset.id, symbol, name: asset.name, asset_class: asset.assetClass, currency, metadata: asset.metadata },
     portfolio_id: portfolioId,
-    price: { id: "price", value: quote ? Number(quote.price) : null, currency, source: quote?.provider ?? null, as_of: quote?.updatedAt.toISOString() ?? null, state: quoteState },
+    price: { id: "price", value: quote ? Number(quote.price) : null, volume: quote?.volume == null ? null : Number(quote.volume), currency, source: quote?.provider ?? null, as_of: quote?.updatedAt.toISOString() ?? null, state: quoteState },
     fundamentals,
     technicals,
-    history: history.map(p => ({ date: p.timestamp.toISOString(), price: Number(p.price), currency })).reverse(),
+    history: dailyHistory.map(p => ({ date: p.timestamp.toISOString(), price: Number(p.price), volume: p.volume == null ? null : Number(p.volume), currency })),
+    history_scope: { cadence: 'Latest stored observation per UTC calendar day; at most 90 days from the latest 900 stored rows', calendar_validation: 'Not exchange-calendar validated. Missing dates, weekend dates or equal prices alone do not establish corruption or a refresh bug.' },
     holdings: await Promise.all(positions.map(async pos => {
       const valuation = await resolvePositionPrice(pos);
       return { portfolio_id: pos.portfolioId, portfolio_name: pos.portfolio.name, wallet: pos.wallet, quantity: Number(pos.quantity), average_cost: pos.avgBuyPrice == null ? null : Number(pos.avgBuyPrice), currency: valuation.currency, price: valuation.price, price_source: valuation.price_source, price_as_of: valuation.quote_updated_at, leverage: pos.leverage == null ? null : Number(pos.leverage), margin_usd: pos.marginUsd == null ? null : Number(pos.marginUsd), unrealized_pnl: pos.unrealizedPnl == null ? null : Number(pos.unrealizedPnl) };

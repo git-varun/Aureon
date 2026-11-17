@@ -117,3 +117,21 @@ test('terminal uses full-catalog results and keeps the selected context in the U
     await expect(page).toHaveURL(/\/terminal\/MSFT$/);
     await expect(page.getByRole('button',{name:'Candle',exact:true})).toBeVisible();
 });
+
+
+test('shared chat renders Markdown and ignores raw HTML in saved answers', async ({page}) => {
+    await fixture(page);
+    await page.addInitScript(() => sessionStorage.setItem('aureon-research-chat-v1', JSON.stringify({shared:[{
+        question:'What is missing?', context:'signal:AAPL',
+        answer:'**Data gaps**\n\n- News is unavailable.\n- Volume is `12345`.\n\n<script>window.chatInjected = true</script>'
+    }]})));
+    await page.goto('/assets/AAPL');
+    await page.getByRole('button', {name:'Ask Aureon', exact:true}).click();
+    const answer = page.getByTestId('aureon-answer');
+    await expect(answer.locator('strong')).toHaveText('Data gaps');
+    await expect(answer.locator('li')).toHaveCount(2);
+    await expect(answer.locator('code')).toHaveText('12345');
+    await expect(answer.locator('script')).toHaveCount(0);
+    expect(await page.evaluate(() => window.chatInjected)).toBeUndefined();
+    await expect(answer).not.toContainText('**');
+});

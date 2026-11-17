@@ -170,7 +170,18 @@ export async function buildQaContext(contextType: string, contextId: string): Pr
       quote = await prisma.latestQuote.findUnique({ where: { symbol: contextId } });
     }
     lines.push("=== ASSET EVIDENCE ===");
-    lines.push(JSON.stringify(await buildAssetEvidence(quote?.symbol ?? contextId)));
+    const evidence = await buildAssetEvidence(quote?.symbol ?? contextId);
+    lines.push(JSON.stringify(evidence));
+    lines.push("=== PAGE CAPABILITIES (implementation description, not a live DOM inspection) ===");
+    lines.push(JSON.stringify({
+      scope: 'Asset detail or Terminal; do not claim to have inspected the rendered page or tested a button.',
+      asset_detail_sections: ['quote including volume when available', '52-week low/high and range indicator', 'fundamentals with per-field availability and retrieval dates', 'technical analysis with RSI-based signal and MACD/signal', 'saved AI analysis and history', 'news', 'related themes'],
+      actions: ['refresh market data', 'historical backfill', 'generate signal', 'run AI analysis', 'add to watchlist', 'record a holding'],
+      unheld_asset: evidence.holdings.length === 0 ? 'No active holding found. Missing position/cost/P&L is expected for an unheld asset, not a broken feature.' : 'Active holdings supplied in evidence.',
+      portfolio_scope: 'portfolio_id null means no single-portfolio filter; holdings are queried across active portfolios.',
+      objectives_scope: 'Savings and profit targets are portfolio preferences, not promises of per-asset SIP allocation or target tracking.',
+      limitations: ['Missing evidence is not proof of missing UI or broken functionality.', 'A null reporting date is unknown, not the retrieval date.', 'A bounded technical sample is a calculation window, not proof that history is incomplete.', 'No exchange holiday calendar is supplied; do not label weekend or absent dates as erroneous.'],
+    }));
   } else if (contextType === "recommendation") {
     const rec = await prisma.recommendations.findUnique({ where: { id: contextId } });
     if (!rec) throw new NotFoundError("Recommendation not found");

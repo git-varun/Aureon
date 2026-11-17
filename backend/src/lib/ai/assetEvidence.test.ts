@@ -10,7 +10,12 @@ describe('canonical investment evidence', () => {
         const now = new Date();
         await prisma.asset.create({data: {id: assetId, symbol, name: 'Evidence fixture', assetClass: 'equity', metadata: {currency: 'INR'}, createdAt: now, updatedAt: now}});
         await prisma.assetSnapshot.create({data: {assetId, createdAt: now, updatedAt: now}});
-        await prisma.latestQuote.create({data: {symbol, assetId, price: 100, provider: 'fixture', createdAt: now, updatedAt: now}});
+        await prisma.latestQuote.create({data: {symbol, assetId, price: 100, volume: 12345, provider: 'fixture', createdAt: now, updatedAt: now}});
+        await prisma.priceHistory.createMany({data: [
+            {id: randomUUID(), assetId, symbol, price: 98, volume: 1000, timestamp: new Date('2026-11-08T00:00:00Z')},
+            {id: randomUUID(), assetId, symbol, price: 99, volume: 2000, timestamp: new Date('2026-11-17T00:00:00Z')},
+            {id: randomUUID(), assetId, symbol, price: 100, volume: 3000, timestamp: new Date('2026-11-17T10:00:00Z')},
+        ]});
         for (const [id, isArchived] of [[active, false], [archived, true]] as const) {
             await prisma.portfolio.create({data: {id, name: 'Evidence portfolio', isArchived, createdAt: now, updatedAt: now}});
             await prisma.position.create({data: {id: randomUUID(), portfolioId: id, symbol, assetId, quantity: 2, avgBuyPrice: 90, wallet: 'earn', createdAt: now, updatedAt: now}});
@@ -34,6 +39,19 @@ describe('canonical investment evidence', () => {
         expect(context).toContain('"wallet":"earn"');
         expect(context).toContain('"currency":"INR"');
         expect(context).toContain('"missing_data"');
+    });
+    it('provides daily history and volume without diagnosing raw ticks as corruption', async () => {
+        const evidence = await buildAssetEvidence(symbol);
+        expect(evidence.price.volume).toBe(12345);
+        expect(evidence.history).toHaveLength(2);
+        expect(evidence.history[1]).toMatchObject({price: 100, volume: 3000});
+        expect(evidence.history[0].date).toContain('2026-11-08');
+        expect(evidence.history_scope.calendar_validation).toContain('do not establish corruption');
+        const context = await buildQaContext('signal', symbol);
+        expect(context).toContain('52-week low/high and range indicator');
+        expect(context).toContain('quote including volume');
+        expect(context).toContain('not proof of missing UI');
+        expect(context).toContain('no single-portfolio filter');
     });
     it('refuses an archived portfolio as the active analysis scope', async () => {
         await expect(buildPortfolioEvidence(archived)).rejects.toThrow('Active portfolio not found');
