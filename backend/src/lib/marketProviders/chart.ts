@@ -1,32 +1,43 @@
+import {bulkInsertPriceHistory} from "../jobs/ingestionRepo";
+import {v5 as uuidv5} from "uuid";
+import {resolveAssetIdentity} from "../market/assetIdentity";
 import { Prisma } from "../../generated/prisma";
 import { prisma } from "../../prisma";
+import { getMarketChart } from "./yahoo";
+import { skipQuoteIngestion, yahooCanServeCryptoSymbol } from "./routing";
 import { NotFoundError } from "../errors";
 
 export interface ChartPoint {
   time: number;
   close: number;
+  open?: number | null;
+  high?: number | null;
+  low?: number | null;
   volume: number | null;
 }
 
-/** Port of AssetsService.get_chart. market.price_history has no open/high/
- * low columns — only one `price` sample per timestamp. Only real close/
- * volume are exposed here; no OHLC fabrication (no fake candlestick wicks)
- * — the frontend renders a line/area series, not candles.
- *
- * price_history.timestamp is a naive column whose raw value is already a
- * UTC wall-clock (unlike positions/quotes, which need session-TimeZone
- * reinterpretation) — Prisma's naive Date already has UTC getters equal to
- * the raw column value, so no naiveToUtc() conversion is applied here. */
+/** Prefer genuine provider OHLC, falling back to stored close samples when
+ * the source is disabled or unavailable. Never synthesize candle wicks. */
 export async function getChart(symbol: string, days: number): Promise<ChartPoint[]> {
-  const sym = symbol.toUpperCase().trim();
+  const identity = await resolveAssetIdentity(symbol).catch(e=>{if(e instanceof NotFoundError)return null;throw e;});
+  const sym = identity?.symbol ?? symbol.toUpperCase().trim();
   const quote = await prisma.latestQuote.findUnique({ where: { symbol: sym } });
-  if (!quote) throw new NotFoundError("Asset not found");
-  // Python's get_chart only 404s when the LatestQuote row itself is missing
-  // (`if not quote`) — asset_id is nullable on LatestQuote, and a quote with
-  // a null asset_id still 200s with an empty list (get_price_history_since
-  // is queried with asset_id=None, matching zero rows), not a 404. Mirrored
-  // here rather than treating a null assetId as "not found".
-  if (!quote.assetId) return [];
+  if (!quote && !identity) throw new NotFoundError("Asset not found");
+  const asset = identity ?? (quote?.assetId ? await prisma.asset.findUnique({where: {id: quote.assetId}}) : null);
+  const assetId = asset?.id ?? quote?.assetId;
+  const config = await prisma.providerConfig.findUnique({where: {providerName: "yahoo"}});
+  const supported = asset && !skipQuoteIngestion(sym, asset.assetClass) && asset.assetClass !== "crypto_futures"
+    && (!["crypto", "stablecoin"].includes(asset.assetClass) || yahooCanServeCryptoSymbol(sym));
+  if (supported && config?.enabled !== false) {
+    try {
+      const live = await getMarketChart(sym, days);
+      if (live.bars.length) {
+        if(days>1&&assetId)await bulkInsertPriceHistory(live.bars.map(b=>({id:uuidv5(`${sym}-${new Date(b.time*1000).toISOString().slice(0,10)}`,uuidv5.DNS),assetId,symbol:sym,price:b.close,volume:b.volume,timestamp:new Date(b.time*1000)})));
+        return live.bars;
+      }
+    } catch { /* Provider failure must not hide the stored chart. */ }
+  }
+  if (!assetId) return [];
 
   const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   // Prisma's Decimal layer silently coerces Postgres NUMERIC 'NaN' to 0 on
@@ -39,7 +50,7 @@ export async function getChart(symbol: string, days: number): Promise<ChartPoint
   const history = await prisma.$queryRaw<Array<{ price: Prisma.Decimal; volume: Prisma.Decimal | null; timestamp: Date }>>`
     SELECT price, volume, timestamp
     FROM market.price_history
-    WHERE asset_id = ${quote.assetId}::uuid
+    WHERE asset_id = ${assetId}::uuid
       AND timestamp >= ${cutoff}
       AND price <> 'NaN'::numeric
     ORDER BY timestamp ASC

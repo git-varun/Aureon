@@ -1,5 +1,5 @@
 import { prisma } from "../prisma";
-import { getAllNavs } from "../lib/marketProviders/amfi";
+import { getAllNavRecords } from "../lib/marketProviders/amfi";
 import { listMutualFundAssetsWithQuotes, recordPriceHistory } from "../lib/jobs/ingestionRepo";
 import { wrapJobExecution, skipIfDisabled } from "../lib/jobs/wrapJobExecution";
 import { logger } from "../lib/logger";
@@ -23,20 +23,20 @@ async function refreshMutualFundNavs(): Promise<RefreshResult> {
     return { matched: 0, total: 0, unmatched: [] };
   }
 
-  const isinToNav = await getAllNavs();
+  const isinToNav = await getAllNavRecords();
 
   let matched = 0;
   const unmatched: string[] = [];
-  const navTimestamp = new Date();
 
   await prisma.$transaction(async (tx) => {
     for (const { id: assetId, symbol } of assets) {
       const isin = symbol.endsWith("_MF") ? symbol.slice(0, -3) : symbol;
-      const nav = isinToNav.get(isin);
-      if (nav === undefined) {
+      const record = isinToNav.get(isin);
+      if (record === undefined) {
         unmatched.push(symbol);
         continue;
       }
+      const nav = record.nav, navTimestamp=record.date;
       await tx.latestQuote.upsert({
         where: { symbol },
         create: { symbol, assetId, price: nav, volume: null, provider: "amfi", createdAt: navTimestamp, updatedAt: navTimestamp },

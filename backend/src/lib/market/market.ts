@@ -1,3 +1,5 @@
+import {getUSMovers} from "../marketProviders/usMovers";
+import { getCatalogPage } from "./catalog";
 import { prisma } from "../../prisma";
 import { NotFoundError } from "../errors";
 import { computeDayPct } from "../marketProviders/sectors";
@@ -5,8 +7,6 @@ import { getCachedAssetSnapshot, getCachedAssetFeatures } from "../marketProvide
 import { inferExchangeRegion } from "../currency";
 import { classify } from "./classify";
 import { SYMBOL_SECTOR_MAP, INDEX_META } from "./constants";
-import { looksLikeSymbol } from "../marketProviders/routing";
-import { resolveAndTrackSymbol } from "./resolveAndTrack";
 import { ingestQuote } from "../../jobs/ingestQuote";
 import { backfillHistory } from "./backfillHistory";
 import { ensureTrackedAsset } from "../jobs/ingestionRepo";
@@ -80,6 +80,8 @@ export async function getIndices(): Promise<IndexOut[]> {
 }
 
 export interface MoverOut {
+  source?: string|null;
+  as_of?: string;
   sym: string;
   name: string;
   price: number;
@@ -91,47 +93,52 @@ export interface MoverOut {
 }
 
 /** Port of MarketService.get_movers. */
-export async function getMovers(): Promise<{ gainers: MoverOut[]; losers: MoverOut[] }> {
-  // Inner-join semantics matching MarketRepository.list_assets_with_latest_quote's
-  // SQL join (LatestQuote.asset_id == Asset.id), NOT a join on symbol — a
-  // LatestQuote row with a null asset_id (nullable in the schema, same real
-  // state handled in getChart) is excluded by Python's join and must be
-  // excluded here too. Asset has no declared Prisma relation to LatestQuote,
-  // so the join is done in JS, keyed on asset_id like the SQL join is.
-  const quotes = (await prisma.latestQuote.findMany()).filter(
-    (q): q is typeof q & { assetId: string } => q.assetId !== null,
-  );
-  const assets = await prisma.asset.findMany({
-    where: { id: { in: quotes.map((q) => q.assetId) }, assetClass: { not: "index" } },
+export async function getMovers(region = "ALL"): Promise<{ gainers: MoverOut[]; losers: MoverOut[]; coverage:{source:string;as_of:string|null;warning:string|null} }> {
+  // Resolve the previous trading-day sample in one indexed lateral join.
+  // Quote prices and timestamps come from the same snapshot; stale or
+  // missing comparisons never become synthetic zero-percent movers.
+  const rows = await prisma.$queryRaw<Array<{
+    symbol: string; name: string; assetClass: string; metadata: unknown;
+    price: unknown; previous: unknown; updatedAt: Date; provider: string | null;
+  }>>`
+    SELECT a.symbol, a.name, a.asset_class AS "assetClass", a.metadata,
+           q.price, prior.price AS previous, q.updated_at AS "updatedAt", q.provider
+    FROM market.assets a
+    JOIN market.latest_quotes q ON q.asset_id = a.id
+    JOIN LATERAL (
+      SELECT h.price FROM market.price_history h
+      WHERE h.asset_id = a.id AND h.timestamp < CASE
+        WHEN a.asset_class IN ('crypto', 'stablecoin') THEN q.updated_at - interval '24 hours'
+        ELSE date_trunc('day', q.updated_at) END
+        AND h.price > 0 AND h.price <> 'NaN'::numeric
+      ORDER BY h.timestamp DESC LIMIT 1
+    ) prior ON true
+    WHERE a.asset_class IN ('equity', 'etf', 'crypto', 'stablecoin')
+      AND q.price > 0 AND q.price <> 'NaN'::numeric
+      AND q.updated_at >= NOW() - interval '7 days'
+  `;
+  const scored = rows.flatMap(row => {
+    const location = inferExchangeRegion(row.symbol);
+    if (region !== "ALL" && location.region !== region) return [];
+    const price = Number(row.price), previous = Number(row.previous);
+    if (!Number.isFinite(price) || !Number.isFinite(previous) || previous <= 0) return [];
+    const metadata = isPlainObject(row.metadata) ? row.metadata : {};
+    return [{sym: row.symbol, name: row.name, price, dayPct: (price - previous) / previous,
+      ex: typeof metadata.exchange === "string" ? metadata.exchange : location.exchange,
+      region: location.region, class: classify(row.assetClass, row.symbol),
+      sector: typeof metadata.sector === "string" ? metadata.sector : SYMBOL_SECTOR_MAP[row.symbol] ?? "General",
+      as_of: row.updatedAt.toISOString(), source: row.provider,
+    }];
   });
-  const quoteByAssetId = new Map(quotes.map((q) => [q.assetId, q]));
-
-  const scored: MoverOut[] = [];
-  for (const asset of assets) {
-    const quote = quoteByAssetId.get(asset.id);
-    if (!quote) continue;
-    const { exchange, region } = inferExchangeRegion(asset.symbol);
-    scored.push({
-      sym: asset.symbol,
-      name: asset.name,
-      price: Number(quote.price),
-      dayPct: await computeDayPct(quote.assetId),
-      ex: isPlainObject(asset.metadata) && typeof asset.metadata.exchange === "string" ? asset.metadata.exchange : exchange,
-      region,
-      class: classify(asset.assetClass, asset.symbol),
-      sector: SYMBOL_SECTOR_MAP[asset.symbol] ?? "General",
-    });
-  }
-
-  scored.sort((a, b) => (b.dayPct ?? 0.0) - (a.dayPct ?? 0.0));
-  const n = Math.min(5, Math.floor(scored.length / 2));
-  const gainers = scored.slice(0, n);
-  // n===0 guard: scored.slice(-0) would return the WHOLE array (JS quirk),
-  // matching Python's `scored[-n:]` under n=0 giving the whole list too —
-  // Python's source explicitly guards this with `if n else []`.
-  const losers = n > 0 ? scored.slice(-n).reverse() : [];
-
-  return { gainers, losers };
+  const snapshot=region==="US"||region==="ALL"?await getUSMovers():null;
+  const merged=new Map(scored.map(a=>[a.sym,a as MoverOut]));
+  for(const row of snapshot?.rows||[])merged.set(row.sym,row);
+  const ranked=[...merged.values()];
+  return {
+    gainers: ranked.filter(a => a.dayPct != null && a.dayPct > 0).sort((a,b)=>b.dayPct!-a.dayPct!).slice(0,5),
+    losers: ranked.filter(a => a.dayPct != null && a.dayPct < 0).sort((a,b)=>a.dayPct!-b.dayPct!).slice(0,5),
+    coverage:{source:snapshot?.rows.length?"Yahoo predefined US screening snapshots plus stored observations":"Stored observations with prior trading-day comparisons",as_of:ranked.map(a=>a.as_of||"").sort().at(-1)||null,warning:snapshot?.warning||null},
+  };
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -139,6 +146,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 export interface SearchResultOut {
+  currency?: string;
+  price_as_of?: string|null;
+  quote_source?: string|null;
+  mcap?: string|null;
   sym: string;
   name: string;
   price: number | null;
@@ -149,95 +160,14 @@ export interface SearchResultOut {
   sector: string;
 }
 
-interface AssetRow {
-  id: string;
-  symbol: string;
-  name: string;
-  assetClass: string;
-  metadata: unknown;
-}
-
 /** Port of MarketService.search. */
 export async function searchMarket(qRaw: string): Promise<SearchResultOut[]> {
-  const qClean = qRaw.toUpperCase().trim();
-
-  // Exact match first, then LIMIT — matches Python's
-  // `.order_by(Asset.symbol != q_clean).limit(10)`, which requires ordering
-  // to happen strictly before the row cap. A findMany+take(10) with a
-  // client-side sort would truncate to an arbitrary 10 rows first whenever
-  // more than 10 rows match.
-  const assets = await prisma.$queryRaw<AssetRow[]>`
-    SELECT id, symbol, name, asset_class AS "assetClass", metadata
-    FROM market.assets
-    WHERE symbol ILIKE '%' || ${qClean} || '%' OR name ILIKE '%' || ${qRaw} || '%'
-    ORDER BY (UPPER(symbol) <> ${qClean}), symbol
-    LIMIT 25
-  `;
-
-  if (assets.length === 0) {
-    // Phase D lazy on-demand tracking: no DB match, but the query might be
-    // a real, not-yet-seen symbol — resolve it in the background. Must stay
-    // fire-and-forget: a live provider call (0.3-8s) must never block the
-    // search response the user is already looking at.
-    if (looksLikeSymbol(qClean)) {
-      resolveAndTrackSymbol(qClean).catch(() => {
-        // resolveAndTrackSymbol already swallows its own expected failures;
-        // this is a last-resort guard against an unexpected throw.
-      });
-    }
-  }
-
-  const results: SearchResultOut[] = [];
-  for (const a of assets) {
-    const quote = await prisma.latestQuote.findUnique({ where: { symbol: a.symbol } });
-    const price = quote && quote.price !== null && Number(quote.price) !== 0 ? Number(quote.price) : null;
-    const { exchange, region } = inferExchangeRegion(a.symbol);
-    const sector = isPlainObject(a.metadata) && typeof a.metadata.sector === "string" ? a.metadata.sector : "General";
-    results.push({
-      sym: a.symbol,
-      name: a.name,
-      price,
-      dayPct: quote ? await computeDayPct(quote.assetId) : null,
-      ex: isPlainObject(a.metadata) && typeof a.metadata.exchange === "string" ? a.metadata.exchange : exchange,
-      region,
-      class: classify(a.assetClass, a.symbol),
-      sector,
-    });
-  }
-  return results;
+  return (await getCatalogPage({search:qRaw,pageSize:25})).items;
 }
 
-/** Search the entire catalog, applying region before the result limit. */
+/** Compatibility helper for service callers; HTTP uses the paginated envelope. */
 export async function getUniverse(search = "", region = "ALL"): Promise<SearchResultOut[]> {
-  const assets = await prisma.$queryRaw<AssetRow[]>`
-    SELECT id, symbol, name, asset_class AS "assetClass", metadata FROM market.assets
-    WHERE (symbol ILIKE '%' || ${search.trim()} || '%' OR name ILIKE '%' || ${search.trim()} || '%')
-    AND (${region} = 'ALL' OR CASE
-      WHEN symbol LIKE '%.NS' OR symbol LIKE '%.BO' THEN 'IN'
-      WHEN symbol LIKE '%-USD' OR symbol LIKE '%-USDM' OR symbol LIKE '%-COINM' OR symbol LIKE '^%' THEN 'GLOBAL'
-      ELSE 'US' END = ${region})
-    ORDER BY (UPPER(symbol) <> ${search.trim().toUpperCase()}), is_tracked DESC, symbol
-    LIMIT 50
-  `;
-
-  const results: SearchResultOut[] = [];
-  for (const a of assets) {
-    const quote = await prisma.latestQuote.findUnique({ where: { symbol: a.symbol } });
-    const price = quote && quote.price !== null && Number(quote.price) !== 0 ? Number(quote.price) : null;
-    const { exchange, region } = inferExchangeRegion(a.symbol);
-    const sector = isPlainObject(a.metadata) && typeof a.metadata.sector === "string" ? a.metadata.sector : "General";
-    results.push({
-      sym: a.symbol,
-      name: a.name,
-      price,
-      dayPct: quote ? await computeDayPct(quote.assetId) : null,
-      ex: isPlainObject(a.metadata) && typeof a.metadata.exchange === "string" ? a.metadata.exchange : exchange,
-      region,
-      class: classify(a.assetClass, a.symbol),
-      sector,
-    });
-  }
-  return results;
+  return (await getCatalogPage({search,region})).items;
 }
 
 /** Port of POST /market/refresh's Celery dispatch (refresh_prices_task.delay()).
@@ -245,7 +175,7 @@ export async function getUniverse(search = "", region = "ALL"): Promise<SearchRe
  * frontend's apiService.refreshMarket()/AdminPanel button never reads
  * task_id (fire-and-forget UI state only), so null here is not a
  * regression, just an honest reflection of what actually exists. */
-export async function refreshMarket() {
+export async function refreshMarket(logId?: number) {
   const results: Array<{symbol: string; status: string; error?: string}> = [];
   const watchlisted = await prisma.watchlistSymbol.findMany({select:{symbol:true}});
   const tracked = await prisma.asset.findMany({where: {OR: [{isTracked: true}, {symbol:{in:watchlisted.map(w=>w.symbol)}}, {id: {in: (await prisma.position.findMany({select:{assetId:true}})).flatMap(p=>p.assetId?[p.assetId]:[])}}]}});
@@ -258,6 +188,7 @@ export async function refreshMarket() {
       await backfillHistory(stored.id,asset.symbol,provider);
       results.push({symbol:asset.symbol,status:'updated'});
     } catch(e) {results.push({symbol:asset.symbol,status:'failed',error:e instanceof Error?e.message:'Refresh failed'});}
+    if (logId) await prisma.jobLog.update({where:{id:logId},data:{resultSummary:{total:targets.size,processed:results.length,updated:results.filter(r=>r.status==='updated').length,failed:results.filter(r=>r.status==='failed').length}}});
   }
   return {status: results.every(r=>r.status==='updated')?'completed':'partial', results};
 }

@@ -1,3 +1,4 @@
+import {AureonChat} from '@/components/aureon/AureonChat';
 import ConciseAnalysis from '@/components/aureon/ConciseAnalysis';
 import {useAssetAnalysis} from '@/hooks/useAssetAnalysis';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -24,7 +25,7 @@ const Clock  = ({ sz = 10 }) => <svg width={sz} height={sz} viewBox="0 0 24 24" 
 const ChevDown = ({ up = false }) => <svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ transform: up ? 'rotate(180deg)' : 'none', transition: 'transform 140ms', flexShrink: 0 }}><polyline points="6 9 12 15 18 9" /></svg>;
 
 /* ── PanelSection: loading / error / ok shell ─────────────────────────────── */
-const PanelSection = ({ label, status, retry, action, pb = 14, children }) => (
+const PanelSection = ({ label, status, retry, action, error, pb = 14, children }) => (
     <div style={{ marginBottom: pb }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7, gap: 6 }}>
             <span style={{ fontSize: 9.5, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600 }}>{label}</span>
@@ -38,7 +39,7 @@ const PanelSection = ({ label, status, retry, action, pb = 14, children }) => (
             )}
             {status === 'error' && (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '7px 10px', background: 'rgba(209,107,107,0.04)', border: '1px solid rgba(209,107,107,0.12)', borderRadius: 7, gap: 8 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--crimson-500)', fontSize: 11.5 }}><Alert sz={11} /> Failed to load</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--crimson-500)', fontSize: 11.5 }}><Alert sz={11} /> {error || 'Failed to load'}</div>
                     {retry && <button onClick={retry} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 22, padding: '0 8px', borderRadius: 4, cursor: 'pointer', background: 'transparent', border: '1px solid rgba(209,107,107,0.25)', color: 'var(--crimson-500)', fontSize: 10.5, fontFamily: 'var(--font-ui)' }}><Refresh sz={10} /> Retry</button>}
                 </div>
             )}
@@ -74,7 +75,7 @@ const RangeMeter = ({ label, low, high, value, fmt }) => {
 
 function QuotePanel({ quote, quoteStatus, quoteRetry, fmtPrice }) {
     const updatedAt = quote?.last_updated
-        ? new Date(quote.last_updated).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+        ? new Date(quote.last_updated).toLocaleString('en-US', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
         : null;
     const action = updatedAt != null && (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-mono)', fontSize: 9.5, color: 'var(--ink-40)' }}>
@@ -82,7 +83,7 @@ function QuotePanel({ quote, quoteStatus, quoteRetry, fmtPrice }) {
         </span>
     );
     return (
-        <PanelSection label="Quote" status={quoteStatus} retry={quoteRetry} action={action}>
+        <PanelSection label="Quote" error={quote?.error} status={quoteStatus} retry={quoteRetry} action={action}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '7px 14px' }}>
                 {[
                     ['Open',   quote?.open           != null ? fmtPrice(quote.open)           : '—'],
@@ -255,7 +256,7 @@ function SignalsPanel({ sym, signal, signalStatus, signalRetry }) {
     };
 
     return (
-        <PanelSection label="Active signals" status={signalStatus} retry={signalRetry} pb={0}>
+        <PanelSection label="Active signals" error={signal?.error} status={signalStatus} retry={signalRetry} pb={0}>
             {!signal?.signal_type ? (
                 <div style={{ fontSize: 12, color: 'var(--ink-40)' }}>No active signals for {sym}</div>
             ) : (
@@ -344,7 +345,7 @@ function TechnicalIndicatorsSection({ signal, signalState, onGenerate }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {isOk && signal?.created_at && (
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-mono)', fontSize: 9.5, color: 'var(--ink-40)' }}>
-                            <Clock sz={9} />{new Date(signal.created_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                            <Clock sz={9} />{new Date(signal.created_at).toLocaleString('en-US', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}
                         </span>
                     )}
                     <button disabled={isLoading} onClick={onGenerate} style={{
@@ -406,11 +407,11 @@ function TechnicalIndicatorsSection({ signal, signalState, onGenerate }) {
     );
 }
 
-function CenterPanel({ sym, picked, signal, signalState, onGenerateSignal }) {
+function CenterPanel({ sym, picked, signal, signalState, onGenerateSignal, refreshTick, nativeCurrency }) {
     const [showInd, setShowInd] = useState(false);
     return (
         <div>
-            <TerminalChart sym={sym} dayPct={picked.dayPct} />
+            <TerminalChart key={`${sym}-${refreshTick}`} sym={sym} dayPct={picked.dayPct} currency={nativeCurrency} />
             <div style={{ marginTop: 14 }}>
                 <button onClick={() => setShowInd(s => !s)} style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%',
@@ -440,7 +441,7 @@ function CenterPanel({ sym, picked, signal, signalState, onGenerateSignal }) {
 function AIAnalysisPanel({ sym, aiData, aiStatus, aiError, onRun, onRetry }) {
     const action = aiData?.generatedAt
         ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-mono)', fontSize: 9.5, color: 'var(--ink-40)' }}>
-            <Clock sz={9} />{new Date(aiData.generatedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+            <Clock sz={9} />{new Date(aiData.generatedAt).toLocaleString('en-US', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}
           </span>
         : null;
 
@@ -647,76 +648,7 @@ function ThemeExposurePanel({ sym, themes, themesStatus, themesRetry }) {
     );
 }
 
-function AskAureonPanel({ sym, assetId }) {
-    const [msgs, setMsgs]       = useState(() => [
-        { id: 'q0', role: 'user', text: `What's the investment case for ${sym}?` },
-        { id: 'a0', role: 'ai',   text: `Ask me anything about ${sym} — signals, risks, entry timing, or sector context.` },
-    ]);
-    const [input, setInput]     = useState('');
-    const [thinking, setThinking] = useState(false);
-    const scrollRef             = useRef(null);
-
-    useEffect(() => {
-        if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }, [msgs, thinking]);
-
-    const send = () => {
-        const q = input.trim();
-        if (!q || thinking || !assetId) return;
-        setMsgs(m => [...m, { id: 'q' + Date.now(), role: 'user', text: q }]);
-        setInput('');
-        setThinking(true);
-        apiService.askAboutContext('signal', assetId, q)
-            .then(res => {
-                const reply = res?.answer || res?.response || res?.content || 'No response from AI.';
-                setMsgs(m => [...m, { id: 'a' + Date.now(), role: 'ai', text: reply }]);
-            })
-            .catch(() => {
-                setMsgs(m => [...m, { id: 'a' + Date.now(), role: 'ai', text: 'Could not reach AI — check your connection.' }]);
-            })
-            .finally(() => setThinking(false));
-    };
-
-    return (
-        <div style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 9.5, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, marginBottom: 7 }}>Ask Aureon</div>
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: 10 }}>
-                <div ref={scrollRef} style={{ display: 'flex', flexDirection: 'column', gap: 7, maxHeight: 200, overflowY: 'auto', scrollbarWidth: 'none', marginBottom: 8 }}>
-                    {msgs.map(m => (
-                        <div key={m.id} style={{
-                            padding: '8px 10px',
-                            borderRadius: m.role === 'user' ? '8px 8px 2px 8px' : '2px 8px 8px 8px',
-                            background: m.role === 'user' ? 'rgba(201,168,106,0.07)' : 'rgba(255,255,255,0.03)',
-                            border: `1px solid ${m.role === 'user' ? 'rgba(201,168,106,0.14)' : 'rgba(255,255,255,0.06)'}`,
-                            fontSize: 12, lineHeight: 1.5,
-                            color: m.role === 'user' ? 'var(--ink-10)' : 'var(--ink-20)',
-                            alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
-                            maxWidth: '92%',
-                        }}>{m.text}</div>
-                    ))}
-                    {thinking && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '2px 8px 8px 8px', fontSize: 11.5, color: 'var(--ink-40)', alignSelf: 'flex-start' }}>
-                            <Spin sz={10} /> Thinking…
-                        </div>
-                    )}
-                </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                    <input
-                        value={input}
-                        onChange={e => setInput(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
-                        disabled={!assetId}
-                        placeholder={assetId ? 'Ask about this asset…' : 'Loading asset data…'}
-                        style={{ flex: 1, height: 32, padding: '0 10px', borderRadius: 7, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.10)', color: 'var(--ink-00)', fontSize: 12, fontFamily: 'var(--font-ui)', outline: 'none' }}
-                    />
-                    <button onClick={send} disabled={!input.trim() || thinking || !assetId} style={{ width: 32, height: 32, borderRadius: 7, display: 'flex', alignItems: 'center', justifyContent: 'center', background: input.trim() && assetId ? 'rgba(201,168,106,0.12)' : 'rgba(255,255,255,0.03)', border: `1px solid ${input.trim() && assetId ? 'rgba(201,168,106,0.25)' : 'rgba(255,255,255,0.08)'}`, color: input.trim() && assetId ? 'var(--aurum-100)' : 'var(--ink-40)', cursor: input.trim() && assetId ? 'pointer' : 'default', flexShrink: 0 }}>
-                        <Send sz={11} />
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-}
+function AskAureonPanel({sym}) { return <AureonChat contextType="signal" contextId={sym} title={`Ask about ${sym}`}/>; }
 
 function AnalysisHistoryPanel({ history }) {
     const [open, setOpen] = useState(false);
@@ -797,6 +729,8 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
     const [quote,       setQuote]       = useState(null);
     const [quoteStatus, setQuoteStatus] = useState('loading');
     const [quoteAttempt, setQuoteAttempt] = useState(0);
+    const [refreshingAsset,setRefreshingAsset]=useState(false);
+    const [dataMessage,setDataMessage]=useState(null);
 
     const [signal,       setSignal]       = useState(null);
     const [signalStatus, setSignalStatus] = useState('loading');
@@ -822,7 +756,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
         let cancelled = false;
         apiService.getAssetQuote(sym)
             .then(res => { if (!cancelled) { setQuote(res); setQuoteStatus('ok'); } })
-            .catch(() => { if (!cancelled) setQuoteStatus('error'); });
+            .catch(e => { if (!cancelled) {setQuote({error:e.message});setQuoteStatus('error');} });
         return () => { cancelled = true; };
     }, [sym, quoteAttempt]);
 
@@ -831,7 +765,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
         let cancelled = false;
         apiService.getAssetSignal(sym)
             .then(res => { if (!cancelled) { setSignal(res || null); setSignalStatus('ok'); } })
-            .catch(() => { if (!cancelled) setSignalStatus('error'); });
+            .catch(e => { if (!cancelled) {setSignal({error:e.message});setSignalStatus('error');} });
         return () => { cancelled = true; };
     }, [sym, sigAttempt]);
 
@@ -913,6 +847,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
                 )}
             </div>
 
+            <div style={{display:'flex',gap:12,marginBottom:10}}><button className="du3-cta ghost" disabled={refreshingAsset} onClick={async()=>{setRefreshingAsset(true);setDataMessage(null);try{const r=await apiService.refreshAssetData(sym);setDataMessage(Object.entries(r.steps||{}).map(([name,step])=>`${name}: ${step.status}${step.error?' · '+step.error:''}`).join(' | '));setQuoteAttempt(a=>a+1);setSigAttempt(a=>a+1);setNewsAttempt(a=>a+1);setThemesAttempt(a=>a+1);}catch(e){setDataMessage(e.message);}finally{setRefreshingAsset(false);}}}>{refreshingAsset?'Refreshing asset…':'Refresh asset data'}</button>{dataMessage&&<small role="status">{dataMessage}</small>}</div>
             {/* Symbol strip */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, flexWrap: 'wrap', marginBottom: 14 }}>
                 <div style={{ width: 32, height: 32, borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-mono)', fontSize: 9.5, fontWeight: 600, color: 'var(--ink-00)', flexShrink: 0 }}>
@@ -949,7 +884,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
                     onToggleWatchlist={handleToggleWatchlist}
                     onCreateWatchlist={handleCreateWatchlist}
                 />
-                <CenterPanel
+                <CenterPanel refreshTick={quoteAttempt} nativeCurrency={picked.class==='index'?'index points':quote?.currency || picked.currency || 'native currency'}
                     sym={sym}
                     picked={picked}
                     signal={signal}
@@ -983,15 +918,17 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
    TERMINAL — page root
    ═══════════════════════════════════════════════════════════════════════════ */
 export default function Terminal() {
+    const navigate=useNavigate();
     const { sym: initialSym } = useParams();
     const [query,       setQuery]       = useState('');
     const [pickedSym,   setPickedSym]   = useState(() => initialSym ? initialSym.trim() : null);
 
     useEffect(() => {
-        if (initialSym) setPickedSym(initialSym.trim()); // eslint-disable-line react-hooks/set-state-in-effect
+        setPickedSym(initialSym?.trim() || null); // eslint-disable-line react-hooks/set-state-in-effect
     }, [initialSym]);
 
     const [universe,    setUniverse]    = useState([]);
+    const [catalogTotal, setCatalogTotal] = useState(0);
     const [indices,     setIndices]     = useState([]);
     const [watchlists,  setWatchlists]  = useState([]);
     const [loading,     setLoading]     = useState(true);
@@ -1005,8 +942,10 @@ export default function Terminal() {
             apiService.getMarketIndices(),
             apiService.getWatchlists(),
         ]).then(([univR, idxR, wlR]) => {
-            const univ = univR.status === 'fulfilled' ? univR.value : [];
+            const payload = univR.status === 'fulfilled' ? univR.value : [];
+            const univ = payload.items || payload;
             setUniverse(univ);
+            setCatalogTotal(payload.total ?? univ.length);
             if (idxR.status === 'fulfilled') setIndices(idxR.value || []);
             if (wlR.status === 'fulfilled') setWatchlists(wlR.value || []);
 
@@ -1024,34 +963,37 @@ export default function Terminal() {
         return [...universe, ...portfolioEntries, ...indexEntries];
     }, [universe, holdings, indices]);
 
-    const [liveResults, setLiveResults] = useState([]);
-    const results = useMemo(() => {
-        const q = query.trim().toLowerCase();
-        if (!q) return [];
-        const local = fullUniverse.filter(u => (u.sym + ' ' + u.name + ' ' + (u.sector || '')).toLowerCase().includes(q)).slice(0, 12);
-        const localSyms = new Set(local.map(u => u.sym));
-        return [...local, ...liveResults.filter(r => !localSyms.has(r.sym))].slice(0, 14);
-    }, [query, fullUniverse, liveResults]);
+    const [remote,setRemote]=useState({query:'',items:[],error:null});
+    const results=useMemo(()=>remote.query===query.trim()?remote.items:[],[remote,query]);
+    useEffect(()=>{
+        const q=query.trim();if(!q)return;
+        let cancelled=false;
+        const timer=setTimeout(()=>{apiService.searchGlobalSymbol(q).then(data=>{if(!cancelled)setRemote({query:q,items:Array.isArray(data)?data:[],error:null});}).catch(e=>{if(!cancelled)setRemote({query:q,items:[],error:e.message});});},300);
+        return()=>{cancelled=true;clearTimeout(timer);};
+    },[query]);
 
+    const selectedExists=fullUniverse.some(u=>u.sym===pickedSym);
     useEffect(() => {
+        if (!pickedSym || selectedExists) return;
         let cancelled = false;
-        const q = query.trim();
-        const local = q.length >= 2 ? fullUniverse.filter(u => (u.sym + ' ' + u.name).toLowerCase().includes(q.toLowerCase())) : [];
-        if (q.length < 2 || local.length >= 5) { const t = setTimeout(() => setLiveResults([]), 0); return () => clearTimeout(t); }
-        const timer = setTimeout(() => {
-            apiService.searchGlobalSymbol(q)
-                // A slower earlier request can resolve after a newer one —
-                // discard it instead of letting it overwrite fresher results.
-                .then(data => { if (!cancelled) setLiveResults(Array.isArray(data) ? data : []); })
-                .catch(() => { if (!cancelled) setLiveResults([]); });
-        }, 400);
-        return () => { cancelled = true; clearTimeout(timer); };
-    }, [query, fullUniverse]);
+        const canonical = pickedSym.toUpperCase().replace(/\.BS$/, '.BO').replace(/^([A-Z]{1,5})\.([ABC])$/, '$1-$2');
+        apiService.searchGlobalSymbol(canonical).then(data => {
+            if (cancelled || !Array.isArray(data)) return;
+            const exact = data.find(a => a.sym.toUpperCase() === canonical);
+            const aliases = data.filter(a => [canonical + '.NS', canonical + '.BO'].includes(a.sym.toUpperCase()));
+            const asset = exact || (aliases.length === 1 ? aliases[0] : null);
+            if (asset) {
+                setUniverse(prev => prev.some(a => a.sym === asset.sym) ? prev : [...prev, asset]);
+                setPickedSym(asset.sym);
+            }
+        }).catch(() => {});
+        return () => { cancelled = true; };
+    }, [pickedSym, selectedExists]);
 
     const fmt = useFmtMoney();
     const picked = fullUniverse.find(u => u.sym === pickedSym) || null;
-    const fmtPrice = useCallback(n => n == null ? '—' : (picked?.class === 'index' || picked?.sym?.startsWith('^')) ? `${Number(n).toLocaleString()} pts` : picked?.region === 'IN' ? fmt(n, 'INR') : fmt(n, 'USD'), [picked?.region, picked?.class, picked?.sym, fmt]);
-    const selectSym = useCallback((sym) => { const selected = results.find(r=>r.sym===sym); if(selected) setUniverse(prev=>prev.some(a=>a.sym===sym)?prev:[...prev,selected]); setPickedSym(sym); setQuery(''); }, [results]);
+    const fmtPrice = useCallback(n => n == null ? '—' : (picked?.class === 'index' || picked?.sym?.startsWith('^')) ? `${Number(n).toLocaleString()} pts` : fmt(n,picked?.currency || (picked?.region === 'IN'?'INR':'USD')), [picked?.region, picked?.class, picked?.sym, picked?.currency, fmt]);
+    const selectSym = useCallback((sym) => { const selected = results.find(r=>r.sym===sym); if(selected) setUniverse(prev=>prev.some(a=>a.sym===sym)?prev:[...prev,selected]); setPickedSym(sym); setQuery(''); navigate('/terminal/'+encodeURIComponent(sym)); }, [results,navigate]);
 
     if (loading) return (
         <div style={{ padding: '64px 20px', textAlign: 'center', color: 'var(--ink-40)', fontSize: 13 }}>
@@ -1068,7 +1010,7 @@ export default function Terminal() {
                         <button key={idx.sym} onClick={() => selectSym(idx.symbol || idx.sym)} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '5px 11px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'inherit', cursor: 'pointer', fontSize: 11.5 }}>
                             <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--ink-10)' }}>{idx.sym}</span>
                             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: (idx.dayPct ?? 0) >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)' }}>
-                                {(idx.dayPct ?? 0) >= 0 ? '▲' : '▼'} {(Math.abs(idx.dayPct ?? 0) * 100).toFixed(2)}%
+                                {idx.dayPct == null ? '—' : `${idx.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(idx.dayPct) * 100).toFixed(2)}%`}
                             </span>
                         </button>
                     ))}
@@ -1087,7 +1029,7 @@ export default function Terminal() {
                         placeholder="Search symbol or company name…"
                         style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--ink-00)', fontSize: 15, fontFamily: 'var(--font-ui)' }}
                     />
-                    <span style={{ fontSize: 10.5, color: 'var(--ink-40)' }}>{fullUniverse.length} symbols</span>
+                    <span style={{ fontSize: 10.5, color: 'var(--ink-40)' }}>{catalogTotal.toLocaleString()} catalog symbols{query.trim() && ` · ${remote.query!==query.trim()?'Searching…':remote.error?'Search unavailable':results.length+' matches'}`}</span>
                 </div>
                 {results.length > 0 && (
                     <div className="layer-1" style={{ position: 'absolute', left: 0, right: 0, top: 60, zIndex: 10, padding: 6, maxHeight: 340, overflowY: 'auto', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12 }}>

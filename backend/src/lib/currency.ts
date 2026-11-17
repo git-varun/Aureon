@@ -47,12 +47,16 @@ export function inferCurrency(
 }
 
 // Port of app/modules/market/services/market.py infer_exchange_region.
-export function inferExchangeRegion(symbol: string): { exchange: string; region: string } {
+export function inferExchangeRegion(symbolRaw: string): { exchange: string; region: string } {
+  const symbol = symbolRaw.toUpperCase().replace(/\.BS$/, ".BO");
+  if (symbol.endsWith("_MF")) return {exchange:"AMFI",region:"IN"};
   if (symbol.endsWith(".NS")) return { exchange: "NSE", region: "IN" };
   if (symbol.endsWith(".BO")) return { exchange: "BSE", region: "IN" };
-  if (symbol.endsWith("-USD") || symbol.endsWith("-USDM") || symbol.endsWith("-COINM")) {
-    return { exchange: "CRYPTO", region: "GLOBAL" };
-  }
-  if (symbol.startsWith("^")) return { exchange: "INDEX", region: "GLOBAL" };
-  return { exchange: "NASDAQ", region: "US" };
+  if (symbol.endsWith("-USD") || symbol.endsWith("-USDM") || symbol.endsWith("-COINM")) return { exchange: "CRYPTO", region: "GLOBAL" };
+  const indexRegions: Record<string, string> = {"^NSEI": "IN", "^BSESN": "IN", "^NSEBANK": "IN", "^CNXIT": "IN", "^GSPC": "US", "^IXIC": "US", "^FTSE": "EU", "^N225": "AS"};
+  if (symbol.startsWith("^")) return {exchange: "INDEX", region: indexRegions[symbol] ?? "GLOBAL"};
+  const exchanges: Record<string, [string, string]> = {".L": ["LSE", "EU"], ".T": ["TSE", "AS"], ".HK": ["HKEX", "AS"], ".DE": ["XETRA", "EU"], ".PA": ["EURONEXT", "EU"], ".AS": ["EURONEXT", "EU"], ".MI": ["MILAN", "EU"], ".MC": ["MADRID", "EU"], ".ST": ["STOCKHOLM", "EU"], ".CO": ["COPENHAGEN", "EU"], ".HE": ["HELSINKI", "EU"], ".BR": ["BRUSSELS", "EU"], ".LS": ["LISBON", "EU"], ".VI": ["VIENNA", "EU"], ".OL": ["OSLO", "EU"], ".SW": ["SIX", "EU"]};
+  for (const [suffix, [exchange, region]] of Object.entries(exchanges)) if (symbol.endsWith(suffix)) return {exchange, region};
+  // A bare US symbol does not establish its listing exchange.
+  return { exchange: "US", region: "US" };
 }

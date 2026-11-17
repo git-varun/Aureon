@@ -1,16 +1,17 @@
+import {AureonChat} from '@/components/aureon/AureonChat';
 /* Aureon — Theme Detail Page (Production)
    Full tab-based layout, UI parity with frozen prototype.
    Connects to real backend endpoints; never fabricates chart or metric data. */
-import React, {useState, useEffect, useRef, useCallback} from 'react';
+import React, {useState, useEffect, useCallback} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
 import {Eyebrow, Empty} from '@/components/aureon/ui';
 import {apiService} from '@/api/apiService';
-import {useApp} from '@/components/aureon/store';
 import {ThemeForkDrawer} from '@/components/aureon/market/ThemeForkDrawer';
 import toast from 'react-hot-toast';
 
 /* ─── Signal metadata ────────────────────────────────────── */
 const SKIND = {
+    technical:   {label:'Technical', c:'var(--aurum-500)', bg:'rgba(201,168,106,0.08)'},
     momentum:    {label:'Momentum',     c:'var(--aurum-500)',  bg:'rgba(201,168,106,0.08)'},
     sentiment:   {label:'Sentiment',    c:'var(--sage-500)',   bg:'rgba(111,174,136,0.07)'},
     macro:       {label:'Macro',        c:'#7AA8D4',           bg:'rgba(122,168,212,0.07)'},
@@ -71,6 +72,7 @@ function normalizeTheme(raw, isSector) {
         annReturn:    raw.ann_return  ?? raw.annReturn  ?? raw.annualized_return ?? null,
         constituents,
         fundamentals: raw.fundamentals || {},
+        related: raw.related || [],
         tags:         raw.tags || [],
         type:         isSector ? 'Sector' : raw.ai_details ? 'Theme · AI-generated' : 'Theme · Curated',
     };
@@ -79,7 +81,7 @@ function normalizeTheme(raw, isSector) {
 function normalizeNav(raw) {
     const pts = raw?.nav || raw?.snapshots || raw?.history || [];
     if (pts.length < 2) return null;
-    return pts.map(p => p.value ?? p.nav_value ?? p.nav ?? 0);
+    return pts.map(p => typeof p === 'number' ? p : p.value ?? p.nav_value ?? p.nav).filter(Number.isFinite);
 }
 
 function normalizeSignals(raw) {
@@ -166,8 +168,8 @@ const ThemeDualChart = ({series, benchSeries, height=200}) => {
             <path d={p1+` L${xi(series.length-1)} ${h-pad.b} L${xi(0)} ${h-pad.b} Z`} fill="url(#themeAreaGradProd)"/>
             {p2 && <path d={p2} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="1.2" strokeDasharray="4 3"/>}
             <path d={p1} fill="none" stroke="var(--aurum-500)" strokeWidth="1.8"/>
-            <text x={pad.l} y={h-5} fontSize="10" fontFamily="var(--font-mono)" fill="var(--ink-40)">90d ago</text>
-            <text x={w-pad.r} y={h-5} textAnchor="end" fontSize="10" fontFamily="var(--font-mono)" fill="var(--ink-40)">today</text>
+            <text x={pad.l} y={h-5} fontSize="10" fontFamily="var(--font-mono)" fill="var(--ink-40)">First observation</text>
+            <text x={w-pad.r} y={h-5} textAnchor="end" fontSize="10" fontFamily="var(--font-mono)" fill="var(--ink-40)">Latest observation</text>
         </svg>
     );
 };
@@ -299,127 +301,13 @@ const CollectionConstituents = ({rows, show={}, onOpen, emptyText}) => {
     );
 };
 
-/* ─── CollectionTechnical (inline port) ─────────────────── */
-const CollectionTechnical = ({intro, ctaLabel='Generate Signal', run}) => {
-    const [phase, setPhase] = useState('idle');
-    const [signals, setSignals] = useState(null);
-
-    const start = () => {
-        setPhase('fetching');
-        Promise.resolve(run()).then(s=>{setSignals(s);setPhase('done');});
-    };
-
-    if (phase==='idle'||(phase==='fetching'&&!signals)) {
-        const busy = phase==='fetching';
-        return (
-            <div style={{padding:'44px 24px',textAlign:'center',background:'rgba(255,255,255,0.015)',border:'1px dashed rgba(255,255,255,0.10)',borderRadius:12}}>
-                <div style={{width:48,height:48,borderRadius:999,background:'rgba(201,168,106,0.08)',display:'inline-flex',alignItems:'center',justifyContent:'center',marginBottom:16}}>
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--aurum-500)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                </div>
-                <div style={{fontFamily:'var(--font-heading)',fontSize:17,fontWeight:600,color:'var(--ink-00)',marginBottom:6}}>No signal generated yet</div>
-                <div style={{fontSize:13,color:'var(--ink-30)',maxWidth:320,margin:'0 auto 20px',lineHeight:1.5}}>{intro}</div>
-                <button disabled={busy} onClick={start} style={{display:'inline-flex',alignItems:'center',gap:8,height:36,padding:'0 20px',borderRadius:8,background:'rgba(201,168,106,0.12)',border:'1px solid rgba(201,168,106,0.28)',color:'var(--aurum-100)',fontSize:13,fontFamily:'var(--font-ui)',fontWeight:500,cursor:busy?'not-allowed':'pointer',opacity:busy?0.7:1}}>
-                    {busy ? <><CSpinner s={14}/>Generating…</> : ctaLabel}
-                </button>
-            </div>
-        );
-    }
-
-    const {cards=[]} = signals||{};
-    return (
-        <div>
-            <div style={{display:'grid',gridTemplateColumns:`repeat(${cards.length||4},1fr)`,gap:12,marginBottom:14}}>
-                {cards.map(([k,v,sub,color]) => (
-                    <div key={k} className="layer-1" style={{padding:'14px 16px'}}>
-                        <div style={{fontSize:10,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--ink-40)',fontWeight:600}}>{k}</div>
-                        <div style={{fontFamily:'var(--font-mono)',fontSize:22,fontWeight:500,color,marginTop:8}}>{v}</div>
-                        <div style={{fontSize:11,color:'var(--ink-40)',marginTop:4}}>{sub}</div>
-                    </div>
-                ))}
-            </div>
-            <div style={{display:'flex',justifyContent:'flex-end'}}>
-                <button onClick={()=>{setSignals(null);setPhase('idle');}} style={{fontSize:12,padding:'6px 14px',borderRadius:6,background:'rgba(255,255,255,0.04)',border:'1px solid rgba(255,255,255,0.06)',color:'var(--ink-30)',cursor:'pointer',fontFamily:'var(--font-ui)'}}>↺ Re-generate</button>
-            </div>
-        </div>
-    );
-};
-
-/* ─── CollectionAIChat (inline, no window.claude) ───────── */
-const CollectionAIChat = ({titleLabel, placeholder, suggestions, aiConf, lastEval}) => {
-    const [chatInput, setChatInput] = useState('');
-    const [chatHistory, setChatHistory] = useState([]);
-    const scrollRef = useRef(null);
-    useEffect(()=>{if(scrollRef.current)scrollRef.current.scrollTop=scrollRef.current.scrollHeight;},[chatHistory]);
-
-    const send = () => {
-        const msg = chatInput.trim();
-        if (!msg) return;
-        setChatInput('');
-        setChatHistory(h=>[...h,{role:'user',text:msg},{role:'ai',text:'AI chat for themes is not yet connected to a backend endpoint. Re-evaluate using the header button to refresh the AI take.'}]);
-    };
-
-    return (
-        <div style={{display:'grid',gridTemplateColumns:'1fr 260px',gap:14,alignItems:'start'}}>
-            <div className="layer-1" style={{padding:'16px 18px'}}>
-                <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:14,paddingBottom:12,borderBottom:'1px solid rgba(255,255,255,0.06)'}}>
-                    <div style={{width:30,height:30,borderRadius:999,background:'rgba(201,168,106,0.12)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0,color:'var(--aurum-500)'}}>{CIcon.chat}</div>
-                    <div>
-                        <div style={{fontSize:13,fontWeight:500,color:'var(--ink-00)'}}>{titleLabel}</div>
-                        <div style={{fontSize:11,color:'var(--ink-40)'}}>Context-aware · AI-powered</div>
-                    </div>
-                </div>
-                <div ref={scrollRef} style={{minHeight:220,maxHeight:340,overflowY:'auto',marginBottom:12,display:'flex',flexDirection:'column',gap:10}}>
-                    {chatHistory.length===0 && (
-                        <div style={{padding:'8px 0',display:'flex',flexDirection:'column',gap:6}}>
-                            <div style={{fontSize:12,color:'var(--ink-40)',marginBottom:8}}>Suggested questions</div>
-                            {suggestions.map(s=>(
-                                <button key={s} onClick={()=>setChatInput(s)} style={{padding:'9px 12px',background:'rgba(255,255,255,0.025)',border:'1px solid rgba(255,255,255,0.06)',borderRadius:8,color:'var(--ink-20)',fontSize:12.5,cursor:'pointer',textAlign:'left',fontFamily:'var(--font-ui)',lineHeight:1.4}}
-                                    onMouseEnter={e=>e.currentTarget.style.background='rgba(255,255,255,0.05)'}
-                                    onMouseLeave={e=>e.currentTarget.style.background='rgba(255,255,255,0.025)'}>{s}</button>
-                            ))}
-                        </div>
-                    )}
-                    {chatHistory.map((m,i)=>(
-                        <div key={i} style={{padding:'10px 14px',borderRadius:10,fontSize:13,lineHeight:1.55,background:m.role==='user'?'rgba(201,168,106,0.08)':'rgba(255,255,255,0.03)',border:'1px solid '+(m.role==='user'?'rgba(201,168,106,0.15)':'rgba(255,255,255,0.06)'),color:m.role==='user'?'var(--aurum-100)':'var(--ink-10)',marginLeft:m.role==='user'?32:0,marginRight:m.role==='ai'?32:0}}>
-                            {m.role==='ai'&&<div style={{fontSize:9.5,letterSpacing:'0.10em',textTransform:'uppercase',color:'var(--ink-40)',fontWeight:600,marginBottom:4}}>Aureon</div>}
-                            {m.text}
-                        </div>
-                    ))}
-                </div>
-                <div style={{display:'flex',gap:8}}>
-                    <input value={chatInput} onChange={e=>setChatInput(e.target.value)} onKeyDown={e=>e.key==='Enter'&&send()} placeholder={placeholder}
-                        style={{flex:1,background:'rgba(255,255,255,0.03)',border:'1px solid rgba(255,255,255,0.08)',borderRadius:8,padding:'9px 14px',color:'var(--ink-00)',fontSize:13,fontFamily:'var(--font-ui)',outline:'none'}}/>
-                    <button onClick={send} disabled={!chatInput.trim()} style={{height:38,padding:'0 16px',borderRadius:8,background:'rgba(201,168,106,0.12)',border:'1px solid rgba(201,168,106,0.28)',color:'var(--aurum-100)',fontSize:13,cursor:'pointer',fontFamily:'var(--font-ui)',opacity:!chatInput.trim()?0.5:1}}>Send</button>
-                </div>
-            </div>
-            <div style={{display:'flex',flexDirection:'column',gap:10}}>
-                <div className="layer-1" style={{padding:'14px 16px'}}>
-                    <Eyebrow>Evaluation</Eyebrow>
-                    <div style={{marginTop:10,display:'flex',flexDirection:'column',gap:8}}>
-                        {aiConf != null ? (
-                            <>
-                                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-                                    <span style={{fontSize:11.5,color:'var(--ink-40)'}}>Confidence</span>
-                                    <span style={{fontFamily:'var(--font-mono)',fontSize:13,color:'var(--ink-00)',fontWeight:500}}>{aiConf}%</span>
-                                </div>
-                                <div style={{height:3,borderRadius:99,background:'rgba(255,255,255,0.06)'}}>
-                                    <div style={{width:`${aiConf}%`,height:'100%',borderRadius:99,background:aiConf>=80?'var(--sage-500)':'var(--aurum-500)'}}/>
-                                </div>
-                            </>
-                        ) : (
-                            <div style={{fontSize:12,color:'var(--ink-40)'}}>No evaluation yet</div>
-                        )}
-                        {lastEval && (
-                            <div style={{display:'flex',justifyContent:'space-between',marginTop:2}}>
-                                <span style={{fontSize:11,color:'var(--ink-40)'}}>Last eval</span>
-                                <span style={{fontSize:11,color:'var(--ink-30)'}}>{lastEval}</span>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
+const ThemeTechnicalTab = ({id}) => {
+ const [state,setState]=useState({loading:true,data:null,error:null});
+ useEffect(()=>{let cancelled=false;apiService.getThemeSignals(id).then(data=>{if(!cancelled)setState({loading:false,data,error:null});}).catch(e=>{if(!cancelled)setState({loading:false,data:null,error:e.message});});return()=>{cancelled=true;};},[id]);
+ if(state.loading)return <TabSkeleton/>;
+ if(state.error)return <TabError msg={state.error}/>;
+ const data=state.data;
+ return <section className="layer-1" style={{padding:18}}><h3>Technical observations</h3><p>Weighted RSI: {data.rsi==null?'Unavailable':Number(data.rsi).toFixed(1)} · Coverage: {((data.coverage_weight||0)*100).toFixed(1)}%</p><p>{data.methodology}</p><table style={{width:'100%',textAlign:'left'}}><thead><tr><th>Constituent</th><th>RSI</th><th>MACD</th><th>Samples / date</th></tr></thead><tbody>{data.observations?.map(o=><tr key={o.symbol}><td>{o.symbol}</td><td>{o.rsi==null?'—':Number(o.rsi).toFixed(1)}</td><td>{o.macd==null?'—':Number(o.macd).toFixed(3)}</td><td>{o.sample_size||0} · {o.as_of||o.error||'No history'}</td></tr>)}</tbody></table></section>;
 };
 
 /* ─── Signal summary bar ─────────────────────────────────── */
@@ -519,8 +407,8 @@ const ThemeFundTab = ({fundamentals}) => {
     const rows = [
         {k:'P/E Ratio',       v:f.pe      ?? f.price_earnings ?? null, note:'Price-to-earnings vs market avg'},
         {k:'P/B Ratio',       v:f.pb      ?? f.price_book     ?? null, note:'Price-to-book; quality premium indicator'},
-        {k:'Return on Equity',v:f.roe                         ?? null, note:'Basket weighted-avg ROE'},
-        {k:'Dividend Yield',  v:f.div_yield ?? f.divYield     ?? null, note:'Trailing 12M yield'},
+        {k:'Return on Equity',v:f.roe==null?null:(f.roe*100).toFixed(1)+'%', note:'Basket weighted-avg ROE'},
+        {k:'Dividend Yield',  v:f.div_yield==null?null:(f.div_yield*100).toFixed(2)+'%', note:'Trailing 12M yield'},
         {k:'Debt / Equity',   v:f.debt_equity ?? f.debtEq     ?? null, note:'Balance sheet leverage proxy'},
         {k:'Beta',            v:f.beta                         ?? null, note:'Sensitivity to index movements'},
     ];
@@ -529,11 +417,12 @@ const ThemeFundTab = ({fundamentals}) => {
         <TabEmpty
             icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>}
             title="No fundamentals data"
-            body="Fundamental metrics for this theme's basket are not yet available from the backend."
+            body="No stored constituent financial observations yet. Refresh basket data; coverage depends on the instruments and configured providers."
         />
     );
     return (
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+            <small style={{gridColumn:'1 / -1'}}>{f.methodology}<br/>Observed weight coverage: {Object.entries(f.coverage||{}).map(([key,value])=>`${({pe:'P/E',pb:'P/B',roe:'ROE',div_yield:'Yield',debt_equity:'Debt/equity',beta:'Beta'})[key]||key} ${(value*100).toFixed(0)}%`).join(' · ')}</small>
             {rows.map(({k,v,note})=>(
                 <div key={k} className="layer-1" style={{padding:'14px 18px'}}>
                     <div style={{fontSize:10,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--ink-40)',fontWeight:600,marginBottom:6}}>{k}</div>
@@ -551,7 +440,7 @@ const ThemeOverviewTab = ({theme, navSeries, constituents, fundamentals}) => {
     return (
         <div style={{display:'grid',gridTemplateColumns:'2fr 1fr',gap:14,alignItems:'start'}}>
             <div style={{display:'flex',flexDirection:'column',gap:12}}>
-                {theme.aiDetails && <section className="layer-1" style={{padding:16}}><h3>AI basket rationale</h3><p>{theme.aiDetails.content?.thesis}</p><p><strong>Risk:</strong> {theme.aiDetails.content?.risk}</p><ul>{theme.aiDetails.content?.constituents?.map(c => <li key={c.symbol}><strong>{c.symbol}</strong> · {(c.weight * 100).toFixed(1)}% · {c.reason}</li>)}</ul><small>{theme.aiDetails.model_used} · {new Date(theme.aiDetails.created_at).toLocaleString()} · {theme.aiDetails.content?.disclosure}</small></section>}
+                {theme.aiDetails && <section className="layer-1" style={{padding:16}}><h3>AI basket rationale</h3><p>{theme.aiDetails.content?.thesis}</p><p><strong>Risk:</strong> {theme.aiDetails.content?.risk}</p><ul>{theme.aiDetails.content?.constituents?.map(c => <li key={c.symbol}><strong>{c.symbol}</strong> · {(c.weight * 100).toFixed(1)}% · {c.reason}</li>)}</ul><details style={{margin:'12px 0'}}><summary>Sources and observations used · {theme.aiDetails.content?.region || 'Earlier catalog-only generation'}</summary>{theme.aiDetails.content?.evidence?.map(a=><div key={a.symbol} style={{padding:'8px 0',borderBottom:'1px solid var(--ink-50)'}}><strong>{a.symbol}</strong><p>Quote: {a.price ? `${a.price.source} · ${a.price.as_of}` : 'Not supplied'} · Financial observations: {a.fundamentals ? `${a.fundamentals.source} · ${a.fundamentals.as_of}` : 'Not supplied'}</p>{a.news?.map(n=><p key={n.url}>{/^https?:\/\//.test(n.url)?<a href={n.url} target="_blank" rel="noreferrer">{n.title}</a>:n.title} · {n.source} · {n.published_at}</p>)}</div>) || <p>This earlier basket used company/coin identities only. Generate a country-scoped basket to use dated stored observations and linked news.</p>}</details><small>{theme.aiDetails.model_used} · {new Date(theme.aiDetails.created_at).toLocaleString()} · {theme.aiDetails.content?.disclosure}</small></section>}
                 <div className="layer-1" style={{padding:'14px 16px'}}>
                     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}>
                         <Eyebrow>Performance vs Benchmark</Eyebrow>
@@ -617,7 +506,7 @@ const ThemeOverviewTab = ({theme, navSeries, constituents, fundamentals}) => {
                     <div className="layer-1" style={{padding:'14px 16px'}}>
                         <Eyebrow>Fundamentals</Eyebrow>
                         <div style={{marginTop:10,display:'flex',flexDirection:'column',gap:9}}>
-                            {[['P/E',f.pe??f.price_earnings],['ROE',f.roe],['Div yield',f.div_yield??f.divYield],['Beta',f.beta]].filter(([,v])=>v!=null).map(([k,v])=>(
+                            {[['P/E',f.pe??f.price_earnings],['ROE',f.roe==null?null:(f.roe*100).toFixed(1)+'%'],['Div yield',(f.div_yield??f.divYield)==null?null:((f.div_yield??f.divYield)*100).toFixed(2)+'%'],['Beta',f.beta]].filter(([,v])=>v!=null).map(([k,v])=>(
                                 <div key={k} style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
                                     <span style={{fontSize:11.5,color:'var(--ink-40)'}}>{k}</span>
                                     <span style={{fontFamily:'var(--font-mono)',fontSize:13,color:'var(--ink-00)',fontWeight:500}}>{v}</span>
@@ -642,45 +531,15 @@ const ThemeOverviewTab = ({theme, navSeries, constituents, fundamentals}) => {
 };
 
 /* ─── Performance tab ────────────────────────────────────── */
-const ThemePerfTab = ({theme, navSeries}) => {
-    const [tf, setTf] = useState('3M');
-    const retColor = theme.ret1m!=null?(theme.ret1m>=0?'var(--sage-500)':'var(--crimson-500)'):'var(--ink-40)';
-    return (
-        <div style={{display:'flex',flexDirection:'column',gap:12}}>
-            <div className="layer-1" style={{padding:'16px 18px'}}>
-                <div style={{display:'flex',alignItems:'center',gap:14,marginBottom:14,flexWrap:'wrap'}}>
-                    <div style={{display:'flex',gap:0}}>
-                        {['1M','3M','6M','YTD','1Y'].map(p=>(
-                            <button key={p} onClick={()=>setTf(p)} style={{padding:'5px 12px',fontSize:11,fontFamily:'var(--font-mono)',background:tf===p?'rgba(201,168,106,0.12)':'transparent',color:tf===p?'var(--aurum-100)':'var(--ink-30)',border:'none',cursor:'pointer',borderRadius:4}}>{p}</button>
-                        ))}
-                    </div>
-                    <div style={{flex:1}}/>
-                    <div style={{display:'flex',gap:16,fontSize:11}}>
-                        <span style={{display:'flex',alignItems:'center',gap:5,color:'var(--ink-30)'}}>
-                            <span style={{width:14,height:2,background:'var(--aurum-500)',display:'inline-block',borderRadius:1}}/>Theme basket
-                        </span>
-                        <span style={{display:'flex',alignItems:'center',gap:5,color:'var(--ink-40)'}}>
-                            <span style={{width:14,height:2,background:'rgba(255,255,255,0.22)',display:'inline-block',borderRadius:1}}/>Benchmark
-                        </span>
-                    </div>
-                </div>
-                <ThemeDualChart series={navSeries} benchSeries={null} height={280}/>
-            </div>
-            <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:10}}>
-                {[
-                    ['1M return',    fmtRet(theme.ret1m),     retColor],
-                    ['vs Benchmark', theme.vsBench    ?? '—', theme.vsBench!=null?(parseFloat(theme.vsBench)>=0?'var(--sage-500)':'var(--crimson-500)'):'var(--ink-40)'],
-                    ['Annualised',   theme.annReturn   ?? '—', 'var(--ink-40)'],
-                    ['Max drawdown', theme.maxDrawdown ?? '—', 'var(--crimson-500)'],
-                ].map(([k,v,c])=>(
-                    <div key={k} className="layer-1" style={{padding:'14px 16px'}}>
-                        <div style={{fontSize:10,color:'var(--ink-40)',letterSpacing:'0.10em',textTransform:'uppercase',fontWeight:600}}>{k}</div>
-                        <div style={{fontFamily:'var(--font-mono)',fontSize:22,fontWeight:500,color:c,marginTop:8}}>{v}</div>
-                    </div>
-                ))}
-            </div>
-        </div>
-    );
+const ThemePerfTab = ({theme}) => {
+ const [tf,setTf]=useState('3M');const [state,setState]=useState({key:null,data:null,error:null});
+ const [yearDays]=useState(()=>Math.ceil((Date.now()-Date.UTC(new Date().getUTCFullYear(),0,1))/86400000)+1);
+ const days={'1M':30,'3M':90,'6M':180,YTD:yearDays,'1Y':365}[tf];
+ useEffect(()=>{let cancelled=false;apiService.getThemeNav(theme.id,days).then(data=>{if(!cancelled)setState({key:tf,data,error:null});}).catch(e=>{if(!cancelled)setState({key:tf,data:null,error:e.message});});return()=>{cancelled=true;};},[theme.id,days,tf]);
+ const data=state.key===tf?state.data:null;const series=normalizeNav(data);const change=series?.length>1?series.at(-1)/series[0]-1:null;
+ let peak=0,drawdown=0;for(const v of series||[]){peak=Math.max(peak,v);if(peak>0)drawdown=Math.min(drawdown,v/peak-1);}
+ const annual=change!=null&&data.span_days>=180?Math.pow(1+change,365/data.span_days)-1:null;
+ return <section className="layer-1" style={{padding:18}}><div style={{display:'flex',gap:8}}>{['1M','3M','6M','YTD','1Y'].map(p=><button key={p} className="du3-cta ghost" aria-pressed={tf===p} onClick={()=>setTf(p)}>{p}</button>)}</div>{state.key!==tf?<p>Loading price history…</p>:state.error?<p>{state.error} · Refresh basket data to fetch available histories.</p>:<><ThemeDualChart series={series} height={260}/><p>{data?.dates?.[0]} — {data?.dates?.at(-1)} · {data?.span_days} days · Weight coverage {((data?.coverage_weight||0)*100).toFixed(1)}%</p><p>Available-period return: {change==null?'—':fmtRet(change)} · Maximum drawdown: {series?fmtRet(drawdown):'—'} · Annualised: {annual==null?'Needs at least 180 days':fmtRet(annual)}</p><small>{data?.methodology}</small></>}</section>;
 };
 
 /* ─── Edit theme drawer ──────────────────────────────────── */
@@ -763,7 +622,7 @@ const ThemeRecsTab = ({theme, allRecs, loading, error, onRetry}) => {
         <TabEmpty
             icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>}
             title="No recommendations"
-            body="No active recommendations linked to this theme or its holdings. Re-run the AI evaluation to generate fresh recommendations."
+            body="No eligible stored rule-engine recommendation for these constituents. Refresh basket data to evaluate available evidence; missing prerequisites do not imply Buy or Sell."
         />
     );
     return (
@@ -791,13 +650,10 @@ const ThemeRecsTab = ({theme, allRecs, loading, error, onRetry}) => {
 };
 
 /* ─── Related tab ────────────────────────────────────────── */
-const ThemeRelatedTab = () => (
-    <TabEmpty
-        icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>}
-        title="No related themes"
-        body="Related theme linking is not yet available. This feature will show themes sharing macro drivers, sector overlap, or signal correlation."
-    />
-);
+const ThemeRelatedTab = ({theme}) => {
+    const navigate=useNavigate();
+    return theme.related?.length ? <div className="layer-1" style={{padding:18}}><h3>Related baskets · shared constituents</h3>{theme.related.map(t=><button className="du3-cta ghost" key={t.id} onClick={()=>navigate('/markets/themes/'+t.id)} style={{display:'block',marginBottom:8}}>{t.name} · {t.shared_symbols.join(', ')}</button>)}</div> : <TabEmpty title="No constituent overlap" body="No other saved or curated basket shares these constituents."/>;
+};
 
 /* ════════════════════════════════════════════════════════════
    ThemeDetail — main page component
@@ -826,7 +682,11 @@ export default function ThemeDetail() {
 
     /* main data — starts loading per Markets.jsx pattern */
     const [themeState, setThemeState] = useState(mkLoading());
-    const [navSeries,  setNavSeries]  = useState(null);
+    const [navData, setNavData] = useState({id:null,series:null});
+    const navSeries=navData.id===themeId?navData.series:null;
+    const [refreshTask,setRefreshTask]=useState(null);
+    const [refreshMessage,setRefreshMessage]=useState(null);
+    const [refreshTick,setRefreshTick]=useState(0);
 
     /* signals */
     const [sigsState, setSigsState] = useState({loading:false, signals:null, summary:null, error:null});
@@ -836,7 +696,10 @@ export default function ThemeDetail() {
     const [forkOpen, setForkOpen] = useState(false);
     const [editOpen, setEditOpen] = useState(false);
 
-    const {allRecs} = useApp();
+    const [recState,setRecState]=useState({data:[],loading:true,error:null});
+    const allRecs=recState.data;
+    useEffect(()=>{let cancelled=false;if(themeId)apiService.getThemeRecommendations(themeId).then(data=>{if(!cancelled)setRecState({data,loading:false,error:null});}).catch(e=>{if(!cancelled)setRecState({data:[],loading:false,error:e.message});});return()=>{cancelled=true;};},[themeId,refreshTick]);
+    useEffect(()=>{if(!refreshTask)return;let cancelled=false;const check=async()=>{try{const r=await apiService.getJobLogs('refresh_theme_assets',10);const log=r.logs?.find(l=>l.task_id===refreshTask);if(!log||cancelled)return;const p=log.result_summary||{};setRefreshMessage(`${log.status}: ${p.processed||0}/${p.total||'?'} assets · details in Settings → Run History`);if(['SUCCESS','FAILED','SKIPPED'].includes(log.status)){setRefreshTask(null);setRefreshTick(t=>t+1);}}catch(e){if(!cancelled)setRefreshMessage(e.message);}};check();const timer=setInterval(check,3000);return()=>{cancelled=true;clearInterval(timer);};},[refreshTask]);
 
     /* ── Load main theme — only setState in callbacks ── */
     useEffect(() => {
@@ -846,15 +709,15 @@ export default function ThemeDetail() {
         fn()
             .then(raw => setThemeState(mkDone(normalizeTheme(raw, isSector))))
             .catch(err => setThemeState(mkErr(err)));
-    }, [themeId, sectorName, isSector]);
+    }, [themeId, sectorName, isSector,refreshTick]);
 
     /* ── Load NAV chart (themes only) ── */
     useEffect(() => {
         if (!themeId) return;
-        apiService.getThemeNav(themeId, 90)
-            .then(raw => setNavSeries(normalizeNav(raw)))
-            .catch(() => {});
-    }, [themeId]);
+        let cancelled=false;
+        apiService.getThemeNav(themeId, 90).then(raw=>{if(!cancelled)setNavData({id:themeId,series:normalizeNav(raw)});}).catch(()=>{if(!cancelled)setNavData({id:themeId,series:null});});
+        return()=>{cancelled=true;};
+    }, [themeId,refreshTick]);
 
     /* ── Load signals on demand ── */
     const loadSignals = useCallback(() => {
@@ -927,50 +790,22 @@ export default function ThemeDetail() {
                 return <ThemeRecsTab
                     theme={theme}
                     allRecs={allRecs}
-                    loading={false}
-                    error={null}
-                    onRetry={()=>{}}/>;
+                    loading={recState.loading}
+                    error={recState.error}
+                    onRetry={()=>setRefreshTick(t=>t+1)}/>;
 
             case 'related':
-                return <ThemeRelatedTab/>;
+                return <ThemeRelatedTab theme={theme}/>;
 
             case 'fundamentals':
                 return <ThemeFundTab fundamentals={theme.fundamentals}/>;
 
             case 'technical':
-                return <CollectionTechnical
-                    key={theme.id}
-                    intro={`Load signal data for the ${theme.count} instruments in this basket from the backend.`}
-                    ctaLabel="Load Theme Signals"
-                    run={() => apiService.getThemeSignals(theme.id)
-                        .then(raw => {
-                            const {signals: sigs} = normalizeSignals(raw);
-                            const count = sigs?.length ?? 0;
-                            const highSev = sigs?.filter(s => s.sev === 'high').length ?? 0;
-                            const pulse = count === 0 ? '—'
-                                : highSev > count / 2 ? 'Bullish'
-                                : highSev > 0 ? 'Mixed' : 'Neutral';
-                            const pc = pulse === 'Bullish' ? 'var(--sage-500)'
-                                : pulse === 'Mixed' ? 'var(--aurum-100)'
-                                : pulse === 'Neutral' ? 'var(--ink-30)'
-                                : 'var(--ink-40)';
-                            return {cards: [
-                                ['RSI · 14',    '—', 'Not exposed by signals endpoint', 'var(--ink-40)'],
-                                ['MACD',        '—', 'Not exposed by signals endpoint', 'var(--ink-40)'],
-                                ['ADX · Trend', '—', 'Not exposed by signals endpoint', 'var(--ink-40)'],
-                                ['Signal pulse', pulse, count > 0 ? `${count} signals · ${highSev} high severity` : 'No signals available', pc],
-                            ]};
-                        })
-                        .catch(() => ({cards: [
-                            ['RSI · 14',    '—', 'Not exposed by signals endpoint', 'var(--ink-40)'],
-                            ['MACD',        '—', 'Not exposed by signals endpoint', 'var(--ink-40)'],
-                            ['ADX · Trend', '—', 'Not exposed by signals endpoint', 'var(--ink-40)'],
-                            ['Signal pulse', '—', 'Failed to load signals',          'var(--ink-40)'],
-                        ]}))}/>;
+                return <ThemeTechnicalTab key={`${theme.id}-${refreshTick}`} id={theme.id}/>;
 
             case 'ai':
-                return <CollectionAIChat
-                    titleLabel={`Ask Aureon about ${theme.name}`}
+                return <AureonChat contextType={isSector ? "sector" : "theme"} contextId={theme.id}
+                    title={`Ask Aureon about ${theme.name}`}
                     placeholder="Ask about constituents, risks, outlook, macro drivers…"
                     suggestions={[
                         `What's driving the ${theme.name} theme right now?`,
@@ -996,6 +831,7 @@ export default function ThemeDetail() {
                 metric={theme.ret1m != null ? {text:fmtRet(theme.ret1m), label:'1M', color:retColor} : null}
                 confidence={null}
                 actions={[
+                    ...(!isSector ? [{label:refreshTask?'Refreshing basket…':'Refresh basket data',onClick:async()=>{if(refreshTask)return;try{const r=await apiService.refreshThemeData(theme.id);setRefreshTask(r.task_id);setRefreshMessage('Queued · quotes, history, fundamentals and evaluation');}catch(e){setRefreshMessage(e.message);}}}] : []),
                     {label:'Fork basket', icon:CIcon.fork, onClick:()=>setForkOpen(true)},
                     {label:'Edit theme',  icon:CIcon.edit,  onClick:()=>setEditOpen(true)},
                     {label:'Ask Aureon →', icon:CIcon.chat, onClick:()=>switchTab('ai')},
@@ -1004,6 +840,7 @@ export default function ThemeDetail() {
                 tabs={TABS}
                 tab={tab}
                 setTab={switchTab}>
+                {refreshMessage && <p role="status">{refreshMessage}</p>}
                 {renderTab()}
             </CollectionScaffold>
 

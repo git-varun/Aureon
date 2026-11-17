@@ -21,8 +21,8 @@ function FlexChart({ data, kind, dayPct }) {
     const w = 800, h = 220, pad = { l: 44, r: 14, t: 12, b: 24 };
     const c = dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)';
 
-    if (kind === 'candle') {
-        const candles = data.filter(d => d.open != null && d.close != null);
+    if (kind === 'candle' || kind === 'bar') {
+        const candles = data.filter(d => [d.open, d.high, d.low, d.close].every(Number.isFinite));
         if (!candles.length) return null;
         const allLows  = candles.map(d => d.low  ?? Math.min(d.open, d.close));
         const allHighs = candles.map(d => d.high ?? Math.max(d.open, d.close));
@@ -50,7 +50,7 @@ function FlexChart({ data, kind, dayPct }) {
                     return (
                         <g key={i}>
                             <line x1={cx} x2={cx} y1={yF(hi)} y2={yF(lo)} stroke={col} strokeWidth="1" />
-                            <rect x={cx - cw / 2} y={y1} width={cw} height={Math.max(1, y2 - y1)} fill={col} opacity=".85" />
+                            {kind === 'bar' ? <><line x1={cx-cw/2} x2={cx} y1={yF(d.open)} y2={yF(d.open)} stroke={col}/><line x1={cx} x2={cx+cw/2} y1={yF(d.close)} y2={yF(d.close)} stroke={col}/></> : <rect x={cx - cw / 2} y={y1} width={cw} height={Math.max(1, y2 - y1)} fill={col} opacity=".85" />}
                         </g>
                     );
                 })}
@@ -84,11 +84,14 @@ function FlexChart({ data, kind, dayPct }) {
                 <path d={d + ` L ${xF(closes.length - 1)} ${h - pad.b} L ${xF(0)} ${h - pad.b} Z`} fill="url(#tcGrad)" />
             )}
             <path d={d} fill="none" stroke={c} strokeWidth={kind === 'line' ? 1.4 : 1.6} />
+            {closes.length === 1 && <circle cx={xF(0)} cy={yF(closes[0])} r="3" fill={c} />}
+            <text x={pad.l} y={h - 3} fontSize="10" fill="var(--ink-40)">{new Date(data[0].time * 1000).toLocaleDateString()}</text>
+            <text x={w - pad.r} y={h - 3} textAnchor="end" fontSize="10" fill="var(--ink-40)">{new Date(data[data.length - 1].time * 1000).toLocaleDateString()}</text>
         </svg>
     );
 }
 
-export function TerminalChart({ sym, dayPct }) {
+export function TerminalChart({ sym, dayPct, currency }) {
     const [tf,   setTf]   = useState('1M');
     const [kind, setKind] = useState('area');
     const [data, setData] = useState(null);
@@ -96,6 +99,8 @@ export function TerminalChart({ sym, dayPct }) {
 
     useEffect(() => {
         let cancelled = false;
+        setStatus('loading'); // eslint-disable-line react-hooks/set-state-in-effect
+        setData(null);
         apiService.fetchChartData(sym, TF_DAYS[tf] ?? 30)
             .then(res => {
                 if (cancelled) return;
@@ -112,12 +117,12 @@ export function TerminalChart({ sym, dayPct }) {
             <SpinKeyframes />
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 9.5, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600 }}>
-                    Price chart · {tf}
+                    Price chart · {tf} · {currency || 'native currency'}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', gap: 0 }}>
                         {Object.keys(TF_DAYS).map(p => (
-                            <button key={p} onClick={() => { setTf(p); setStatus('loading'); setData(null); }} style={{
+                            <button key={p} onClick={() => setTf(p)} style={{
                                 padding: '3px 9px', fontSize: 10.5, fontFamily: 'var(--font-mono)',
                                 background: tf === p ? 'rgba(201,168,106,0.12)' : 'transparent',
                                 color: tf === p ? 'var(--aurum-100)' : 'var(--ink-30)',
@@ -126,7 +131,7 @@ export function TerminalChart({ sym, dayPct }) {
                         ))}
                     </div>
                     <div style={{ display: 'flex', gap: 0, padding: 2, borderRadius: 5, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                        {[['area', 'Area'], ['line', 'Line'], ['candle', 'Candle']].map(([k, l]) => (
+                        {[['area', 'Area'], ['line', 'Line'], ['candle', 'Candle'], ['bar', 'OHLC bar']].map(([k, l]) => (
                             <button key={k} onClick={() => setKind(k)} style={{
                                 padding: '3px 9px', fontSize: 10.5,
                                 background: kind === k ? 'rgba(255,255,255,0.07)' : 'transparent',
@@ -153,9 +158,9 @@ export function TerminalChart({ sym, dayPct }) {
                         No price data for this period
                     </div>
                 )}
-                {status === 'ok' && data && (
-                    <FlexChart data={data} kind={kind} dayPct={dayPct} />
-                )}
+                {status === 'ok' && data && ((kind === 'candle' || kind === 'bar') && !data.some(d => [d.open, d.high, d.low, d.close].every(Number.isFinite)) ? (
+                    <div style={{height: 220, display: 'grid', placeItems: 'center', color: 'var(--ink-40)', fontSize: 12}}>OHLC data unavailable. Select Area or Line to view stored closes.</div>
+                ) : <FlexChart data={data} kind={kind} dayPct={dayPct} />)}
             </div>
         </div>
     );

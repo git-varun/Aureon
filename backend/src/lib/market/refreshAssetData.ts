@@ -1,3 +1,8 @@
+import {getAllNavRecords} from "../marketProviders/amfi";
+import {getSchemeHistory} from "../marketProviders/mfapi";
+import {saveQuote,bulkInsertPriceHistory} from "../jobs/ingestionRepo";
+import {prisma} from "../../prisma";
+import {v5 as uuidv5} from "uuid";
 import { resolveAssetIdentity } from "./assetIdentity";
 import { evaluateStoredAsset } from "./evaluateAsset";
 import { resolveQuoteProvider, skipQuoteIngestion } from "../marketProviders/routing";
@@ -10,6 +15,16 @@ import { fetchAndStore, linkNewsAssets } from "../news/news";
 export async function refreshAssetData(symbolRaw: string) {
   const asset = await resolveAssetIdentity(symbolRaw);
   const symbol = asset.symbol;
+  if(asset.assetClass === "mutual_fund"){
+    const records=await getAllNavRecords();
+    const record=records.get(symbol.replace(/_MF$/,""));
+    if(!record)throw new Error("No AMFI record for this exact ISIN; do not substitute a similarly named fund or share class");
+    await saveQuote("amfi",{symbol,price:record.nav,currency:"INR",volume:null,timestamp:record.date,provider:"amfi"});
+    const history=await getSchemeHistory(record.schemeCode);
+    await bulkInsertPriceHistory(history.filter(p=>p.date.getTime()>=Date.now()-1825*86400000).map(p=>({id:uuidv5(`${symbol}-${p.date.toISOString().slice(0,10)}`,uuidv5.DNS),assetId:asset.id,symbol,price:p.nav,volume:null,timestamp:p.date})));
+    await prisma.asset.update({where:{id:asset.id},data:{isTracked:true}});
+    return {symbol,fundamentals:await getFundamentals(symbol),steps:{quote:{status:"updated",error:null},history:{status:"updated",rows:history.length,error:null},fundamentals:{status:"not_applicable",error:null}},as_of:record.date.toISOString(),source:"amfi+mfapi"};
+  }
   const provider = resolveQuoteProvider(symbol, asset.assetClass);
   const supported = !skipQuoteIngestion(symbol, asset.assetClass);
   const operations = {

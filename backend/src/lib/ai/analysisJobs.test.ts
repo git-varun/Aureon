@@ -41,6 +41,9 @@ describe("durable analysis lifecycle", () => {
     expect(first.job_id).toBe(duplicate.job_id);
     await vi.waitFor(async () => expect((await getAnalysisJob(first.job_id!)).status).toBe("completed"));
     expect(generate).toHaveBeenCalledTimes(1);
+    const logs=await prisma.jobLog.findMany({where:{taskId:first.job_id!}});
+    expect(logs.length).toBeGreaterThan(0);
+    expect(logs.every(l=>l.status==="SUCCESS")).toBe(true);
     const saved = await getAssetAnalysisState(symbol, null);
     expect(saved.data?.take).toBe("Fixture analysis");
     // Simulate a stale initial read just before the completed job is observed.

@@ -1,10 +1,14 @@
+import {inferExchangeRegion} from "../currency";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
-import { NotFoundError } from "../errors";
+import { getTechnicalsFromHistory } from "./assets";
+import { getFundamentals } from "../marketProviders/fundamentals";
+import { NotFoundError, ValidationError } from "../errors";
 import { SYSTEM_THEMES, type SystemTheme } from "./constants";
 import { pyRound } from "./round";
 import { classify } from "./classify";
 
+function basketRegion(symbols:string[]){const regions=[...new Set(symbols.map(s=>inferExchangeRegion(s).region))];return regions.length===1?regions[0]:"GLOBAL";}
 export interface CustomTheme {
   id: string;
   name: string;
@@ -65,6 +69,9 @@ export interface ThemeNavResult {
   nav: number[];
   base: number;
   data_points: number;
+  dates: string[];
+  coverage_weight: number;
+  methodology: string;
 }
 
 /** Port of MarketService.get_theme_nav. */
@@ -81,15 +88,16 @@ export async function getThemeNav(
   const perSymbolSeries: Record<string, Record<string, number>> = {};
 
   for (const sym of theme.symbols) {
-    const quote = await prisma.latestQuote.findUnique({ where: { symbol: sym } });
-    if (!quote || !quote.assetId) continue;
+    const asset = await prisma.asset.findUnique({ where: { symbol: sym } });
+    if (!asset) continue;
     const rows = await prisma.priceHistory.findMany({
-      where: { assetId: quote.assetId, timestamp: { gte: cutoff } },
+      where: { assetId: asset.id, timestamp: { gte: cutoff } },
       orderBy: { timestamp: "asc" },
     });
     if (rows.length === 0) continue;
     const byDate: Record<string, number> = {};
-    for (const r of rows) byDate[r.timestamp.toISOString().slice(0, 10)] = Number(r.price);
+    for (const r of rows) if (Number(r.price) > 0) byDate[r.timestamp.toISOString().slice(0, 10)] = Number(r.price);
+    if (!Object.keys(byDate).length) continue;
     perSymbolSeries[sym] = byDate;
   }
 
@@ -104,7 +112,8 @@ export async function getThemeNav(
 
   const dateAxisSet = new Set<string>();
   for (const series of Object.values(perSymbolSeries)) for (const d of Object.keys(series)) dateAxisSet.add(d);
-  const dateAxis = [...dateAxisSet].sort();
+  const firstCommonDate = Object.values(perSymbolSeries).map(series => Object.keys(series).sort()[0]).sort().at(-1)!;
+  const dateAxis = [...dateAxisSet].filter(date => date >= firstCommonDate).sort();
 
   // Back-fill each symbol flat before its first real sample, forward-fill
   // gaps after — keeps every symbol's weight contributing across the whole
@@ -139,7 +148,7 @@ export async function getThemeNav(
     (Date.parse(dateAxis[dateAxis.length - 1]) - Date.parse(dateAxis[0])) / (24 * 60 * 60 * 1000),
   );
 
-  return { theme_id: themeId, span_days: spanDays, nav, base: 100, data_points: nav.length };
+  return { theme_id: themeId, span_days: spanDays, nav, base: 100, data_points: nav.length, dates: dateAxis, coverage_weight: availableWeightTotal, methodology: "Buy-and-hold local-currency price returns; available constituents renormalized, common observation start, gaps carried forward. Excludes FX, dividends and fees." };
 }
 
 /** Port of MarketService._compute_ret1m. Real 1-month time-weighted return
@@ -169,6 +178,7 @@ export interface ThemeListEntry {
   inception_date: string | null;
   owner_id: string | null;
   forked_from?: string | null;
+  region?: string;
 }
 
 /** Port of MarketService.list_themes. */
@@ -187,6 +197,7 @@ export async function listThemes(
       inception_date: row.inception_date,
       owner_id: userId,
       forked_from: row.forked_from,
+      region: basketRegion(row.symbols),
     });
   }
 
@@ -200,6 +211,7 @@ export async function listThemes(
       count: row.count,
       inception_date: row.inception_date,
       owner_id: null,
+      region: basketRegion(row.symbols),
     });
   }
 
@@ -214,6 +226,8 @@ export interface ThemeConstituent {
   sector: string | null;
   class: string;
   weight: number;
+  ret1m: number | null;
+  signal: string | null;
 }
 
 function isPlainObjectRecord(value: unknown): value is Record<string, unknown> {
@@ -250,8 +264,12 @@ export async function getThemeDetail(
     const snap = quote?.assetId ? await prisma.assetSnapshot.findUnique({ where: { assetId: quote.assetId } }) : null;
     const rsi = snap && snap.rsi !== null ? Number(snap.rsi) : null;
 
+    const history = asset ? await prisma.priceHistory.findMany({where: {assetId: asset.id, timestamp: {gte: new Date(Date.now() - 30 * 86400000)}}, orderBy: {timestamp: "asc"}}) : [];
+    const span = history.length > 1 ? (history.at(-1)!.timestamp.getTime() - history[0].timestamp.getTime()) / 86400000 : 0;
     constituents.push({
       sym,
+      ret1m: span >= 24 && Number(history[0].price) > 0 ? Number(history.at(-1)!.price) / Number(history[0].price) - 1 : null,
+      signal: rsi == null ? null : rsi >= 70 ? "Overbought" : rsi <= 30 ? "Oversold" : "Neutral",
       weight: theme.weights[sym] ?? 0,
       name,
       price,
@@ -261,7 +279,24 @@ export async function getThemeDetail(
     });
   }
 
+  const fundRows = await Promise.all(constituents.map(async c => {
+    try { return {weight: c.weight, data: await getFundamentals(c.sym)}; }
+    catch (e) { if (e instanceof NotFoundError) return {weight: c.weight, data: {} as Record<string, unknown>}; throw e; }
+  }));
+  const fundamentals: Record<string, unknown> = {};
+  const coverage: Record<string, number> = {};
+  for (const [key, source] of Object.entries({pe: 'pe_ratio', pb: 'pb_ratio', roe: 'roe', div_yield: 'dividend_yield', debt_equity: 'de_ratio', beta: 'beta'})) {
+    const rows = fundRows.filter(r => typeof r.data[source] === 'number' && Number.isFinite(r.data[source]));
+    const weight = rows.reduce((n, r) => n + r.weight, 0);
+    coverage[key] = weight;
+    fundamentals[key] = weight > 0 ? pyRound(rows.reduce((n, r) => n + Number(r.data[source]) * r.weight, 0) / weight, 4) : null;
+  }
+  fundamentals.coverage = coverage;
+  fundamentals.methodology = 'Weighted arithmetic average of available constituent observations; missing constituents excluded and remaining weights renormalized. P/E is an average constituent multiple, not an aggregate earnings yield.';
+  fundamentals.observations = fundRows.map((r, i) => ({symbol: constituents[i].sym, source: r.data.provider, as_of: r.data.updated_at, coverage: r.data.coverage}));
+  const related = [...Object.values(SYSTEM_THEMES), ...Object.values(customThemes)].filter(t => t.id !== theme.id).map(t => ({id: t.id, name: t.name, shared_symbols: t.symbols.filter(sym => theme.symbols.includes(sym))})).filter(t => t.shared_symbols.length).sort((a,b) => b.shared_symbols.length - a.shared_symbols.length);
   return {
+    fundamentals, related,
     id: theme.id,
     name: theme.name,
     desc: theme.desc,
@@ -274,42 +309,21 @@ export async function getThemeDetail(
   };
 }
 
-export interface ThemeSignalsResult {
-  rsi: number | null;
-  macd: null;
-  adx: null;
-  conf: number | null;
-  trend: string;
-}
-
-/** Port of MarketService.get_theme_signals. Preserves Python's fabricated
- * avg_rsi=55.0 fallback verbatim (see getThemeDetail's docstring — same
- * inherited no-fake-data violation, not introduced here). macd/adx are
- * genuinely null in Python too (BACKLOG comment there), not a Node gap. */
-export async function getThemeSignals(
-  themeId: string,
-  customThemes: Record<string, CustomTheme>,
-): Promise<ThemeSignalsResult> {
+export async function getThemeSignals(themeId: string, customThemes: Record<string, CustomTheme>) {
   const theme = resolveTheme(themeId, customThemes);
   if (!theme) throw new NotFoundError("Theme not found");
-
-  const rsis: number[] = [];
-  for (const sym of theme.symbols) {
-    const quote = await prisma.latestQuote.findUnique({ where: { symbol: sym } });
-    if (quote?.assetId) {
-      const snap = await prisma.assetSnapshot.findUnique({ where: { assetId: quote.assetId } });
-      if (snap && snap.rsi !== null) rsis.push(Number(snap.rsi));
+  const observations = await Promise.all(theme.symbols.map(async symbol => {
+    try { return {...await getTechnicalsFromHistory(symbol), symbol, weight: theme.weights[symbol] ?? 0, error: null}; }
+    catch (e) {
+      if (!(e instanceof NotFoundError) && !(e instanceof ValidationError)) throw e;
+      return {symbol, weight: theme.weights[symbol] ?? 0, rsi: null, macd: null, macd_signal: null, volatility: null, as_of: null, sample_size: 0, error: e.message};
     }
-  }
-
-  if (!rsis.length) return {rsi:null,macd:null,adx:null,conf:null,trend:"Unavailable"};
-  const avgRsi = rsis.length > 0 ? rsis.reduce((a, b) => a + b, 0) / rsis.length : 55.0;
-  const trend = avgRsi > 55 ? "Bullish" : avgRsi < 45 ? "Bearish" : "Neutral";
-  // Python: min(90, max(50, int(50 + abs(avg_rsi - 50)))) — int() truncates
-  // toward zero, not Math.round.
-  const conf = Math.min(90, Math.max(50, Math.trunc(50 + Math.abs(avgRsi - 50))));
-
-  return { rsi: pyRound(avgRsi, 1), macd: null, adx: null, conf, trend };
+  }));
+  const available = observations.filter(o => o.rsi != null);
+  const coverage = available.reduce((n,o) => n + o.weight, 0);
+  const rsi = coverage ? available.reduce((n,o) => n + Number(o.rsi) * o.weight, 0) / coverage : null;
+  const signals = available.map(o => ({kind: 'technical', sev: Number(o.rsi) >= 70 || Number(o.rsi) <= 30 ? 'high' : 'low', sym: o.symbol, text: `Daily RSI(14) ${Number(o.rsi).toFixed(1)} · ${Number(o.rsi) >= 70 ? 'overbought' : Number(o.rsi) <= 30 ? 'oversold' : 'neutral range'} · ${o.sample_size} observations · ${o.as_of}`}));
+  return {rsi, macd: null, adx: null, conf: null, trend: rsi == null ? 'Unavailable' : rsi > 55 ? 'Bullish momentum' : rsi < 45 ? 'Bearish momentum' : 'Neutral', signals, summary: null, observations, coverage_weight: coverage, methodology: 'Weighted RSI over available daily histories. MACD is shown per constituent because its price units differ; ADX requires unavailable high/low bars.'};
 }
 
 /** Port of MarketService.fork_theme. Returns the new theme_id — the route
@@ -371,12 +385,14 @@ export async function updateTheme(
   name: string | null | undefined,
   weights: Record<string, number> | null | undefined,
   userId: string,
+  description?: string,
 ): Promise<void> {
   const theme = await prisma.market_themes.findFirst({ where: { theme_id: themeId, owner_id: userId } });
   if (!theme) throw new NotFoundError("Not authorized or theme not found");
 
   const updateData: Record<string, unknown> = {};
   if (name != null) updateData.name = name;
+  if (description != null) updateData.desc = description;
   if (weights != null) updateData.symbols = Object.keys(weights);
 
   if (Object.keys(updateData).length > 0) {

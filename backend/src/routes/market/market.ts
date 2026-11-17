@@ -1,3 +1,6 @@
+import {dispatchJob} from "../../lib/settings/jobDispatch";
+import {getMarketCoverage,getMarketServiceStatus} from "../../lib/market/marketStatus";
+import {getCatalogPage} from "../../lib/market/catalog";
 import {Router} from "express";
 import {requireQueryParam, requireUuidParam} from "../../lib/validation";
 import {
@@ -5,8 +8,6 @@ import {
   getAssetSnapshot,
   getIndices,
   getMovers,
-  getUniverse,
-  refreshMarket,
   searchMarket,
   triggerBackfill,
 } from "../../lib/market/market";
@@ -40,8 +41,8 @@ marketRouter.get("/indices", async (_req, res) => {
 });
 
 // Port of MarketService.get_movers.
-marketRouter.get("/movers", async (_req, res) => {
-  res.json(await getMovers());
+marketRouter.get("/movers", async (req, res) => {
+  res.json(await getMovers(typeof req.query.region === "string" ? req.query.region : "ALL"));
 });
 
 // Port of MarketService.search (GET /market/search). Python declares `q` as
@@ -56,8 +57,11 @@ marketRouter.get("/search", async (req, res) => {
 // — same no-op here, not implemented differently.
 marketRouter.get("/universe", async (req, res) => {
   const search = typeof req.query.search === "string" ? req.query.search : undefined;
-  res.json(await getUniverse(search, typeof req.query.region === "string" ? req.query.region : "ALL"));
+  res.json(await getCatalogPage({search,region:typeof req.query.region === "string" ? req.query.region : "ALL",exchange:typeof req.query.exchange === "string" ? req.query.exchange : undefined,category:typeof req.query.category === "string" ? req.query.category : undefined,sector:typeof req.query.sector === "string" ? req.query.sector : undefined,page:Number(req.query.page)||1,pageSize:Number(req.query.page_size)||10,sort:String(req.query.sort || "sym"),direction:String(req.query.direction || "asc")}));
 });
+
+marketRouter.get("/context", async (req,res) => {res.json(await getMarketCoverage(String(req.query.region || "ALL")));});
+marketRouter.get("/status", async (_req,res) => {res.json(await getMarketServiceStatus());});
 
 // Market-wide crypto context (trending coins, global cap/dominance) — new,
 // not a Python port. Redis-cached 5min server-side; the two CoinGecko calls
@@ -68,7 +72,7 @@ marketRouter.get("/crypto-context", async (_req, res) => {
 
 // Port of the POST /market/refresh Celery dispatch.
 marketRouter.post("/refresh", async (_req, res) => {
-  res.json(await refreshMarket());
+  res.status(202).json({status:"queued",task_id:await dispatchJob("refresh_market_data"),job_name:"refresh_market_data"});
 });
 
 // Port of POST /market/symbols/{symbol}/backfill (market.py:142). Cut over

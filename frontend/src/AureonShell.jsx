@@ -6,6 +6,7 @@ import {V4Provider} from '@/contexts/V4Context';
 import {Sidebar, TopBar, Toast, BottomNav} from '@/components/aureon/shell';
 import {ErrorBoundary} from '@/components/aureon/ErrorBoundary';
 import {useAureonData} from '@/hooks/useAureonData';
+import {AureonChatProvider, GlobalAureonChat} from '@/components/aureon/AureonChat';
 import {ROUTES} from '@/routes';
 
 const Dashboard       = lazy(() => import('@/pages/aureon/Dashboard'));
@@ -73,6 +74,7 @@ function AureonShellInner({userName}) {
             </main>
             <BottomNav unreadCount={unreadCount} signalCount={signals.length} userName={userName}/>
             <Toast/>
+            <GlobalAureonChat/>
         </div>
     );
 }
@@ -82,7 +84,7 @@ export default function AureonShell({userName}) {
     return (
         <V4Provider>
             <AppProvider>
-                <AureonShellInner userName={userName}/>
+                <AureonChatProvider><AureonShellInner userName={userName}/></AureonChatProvider>
             </AppProvider>
         </V4Provider>
     );

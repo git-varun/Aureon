@@ -1,3 +1,4 @@
+import {isProviderCoolingDown,setProviderCooldown} from "./redisRateLimit";
 import { ProviderError } from "../errors";
 import type { NormalizedQuote } from "./types";
 
@@ -69,11 +70,12 @@ const PROVIDER_NAME = "nse_direct";
 
 export async function getQuote(symbol: string): Promise<NormalizedQuote> {
   const bare = bareSymbol(symbol);
+  if(await isProviderCoolingDown("nse_direct"))throw new ProviderError("nse_direct is cooling down after a transport failure; use the configured fallback");
   try {
     const data = await stockQuote(bare);
     const meta = data.metaData ?? {};
     const trade = data.tradeInfo ?? {};
-    const price = meta.closePrice || meta.lastPrice;
+    const price = meta.lastPrice ?? meta.closePrice;
     if (!price) throw new ProviderError(`No price returned by nse_direct for symbol ${symbol}`);
     const volume = trade.totalTradedVolume;
     return {
@@ -85,6 +87,7 @@ export async function getQuote(symbol: string): Promise<NormalizedQuote> {
       currency: null,
     };
   } catch (e) {
+    if(/timed?\s*out|timeout|abort|fetch|HTTP (403|429|5)/i.test(e instanceof Error?e.message:String(e)))await setProviderCooldown("nse_direct",300);
     if (e instanceof ProviderError) throw e;
     throw new ProviderError(`nse_direct get_quote failed for ${symbol}: ${(e as Error).message}`);
   }
@@ -195,6 +198,7 @@ export async function getPriceHistory(symbol: string, period: string = "3mo", in
     throw new ProviderError(`nse_direct only supports daily price history, got interval=${interval}`);
   }
   const bare = bareSymbol(symbol);
+  if(await isProviderCoolingDown("nse_direct"))throw new ProviderError("nse_direct is cooling down after a transport failure; use the configured fallback");
   const days = HISTORY_PERIOD_TO_DAYS[period] ?? 90;
   try {
     const toDate = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()));
@@ -221,6 +225,7 @@ export async function getPriceHistory(symbol: string, period: string = "3mo", in
     }
     return rows;
   } catch (e) {
+    if(/timed?\s*out|timeout|abort|fetch|HTTP (403|429|5)/i.test(e instanceof Error?e.message:String(e)))await setProviderCooldown("nse_direct",300);
     if (e instanceof ProviderError) throw e;
     throw new ProviderError(`nse_direct get_price_history failed for ${symbol}: ${(e as Error).message}`);
   }

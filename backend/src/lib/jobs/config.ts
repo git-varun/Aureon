@@ -51,6 +51,17 @@ export async function logJobEnd(
  * RUNNING forever). Returns the number of rows marked. */
 export async function sweepStaleRunningJobs(timeoutSeconds: number): Promise<number> {
   const cutoff = new Date(Date.now() - timeoutSeconds * 1000);
+  const pending=await prisma.jobLog.findMany({where:{status:"PENDING",startedAt:{lt:cutoff}}});
+  if(pending.length){
+    const {analysisQueue}=await import("../ai/analysisJobs");
+    const {scheduledJobsQueue}=await import("./queues");
+    for(const log of pending){
+      const queue=log.jobName==="asset_ai_analysis"?analysisQueue:scheduledJobsQueue;
+      const job=log.taskId?await queue.getJob(log.taskId):null;
+      const state=job?await job.getState():"missing";
+      if(["completed","failed","missing"].includes(state))await prisma.jobLog.update({where:{id:log.id},data:{status:state==="completed"?"SUCCESS":"FAILED",endedAt:new Date(),errorMessage:state==="completed"?null:job?.failedReason || "Queue entry missing; retry the job explicitly"}});
+    }
+  }
   const stale = await prisma.jobLog.findMany({ where: { status: "RUNNING", startedAt: { lt: cutoff } } });
   if (stale.length === 0) return 0;
 

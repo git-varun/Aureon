@@ -26,7 +26,7 @@ export function skipQuoteIngestion(symbol: string, assetClass: string | null): b
 // alphavantage/yahoo as fallbacks in that order — live-tested free-tier
 // budgets (finnhub 60/min, twelvedata 8/min, alphavantage 25/day) drove the
 // ordering, not alphabetical/arbitrary placement. yahoo stays last as the
-// unlimited, always-available final fallback.
+// best-effort final fallback, subject to availability and provider terms.
 // coingecko falls back to yahoo (yfinance genuinely serves BTC-USD-style
 // tickers) rather than finnhub/twelvedata/alphavantage, which are equity-only
 // and were confirmed live to return a zero/garbage price for crypto symbols.

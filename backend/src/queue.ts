@@ -1,3 +1,5 @@
+import {refreshThemeAssetsTask} from "./jobs/refreshThemeAssets";
+import {refreshMarketDataTask} from "./jobs/refreshMarketData";
 import { discoverAssetCatalogTask } from "./jobs/discoverAssetCatalog";
 import { prisma } from "./prisma";
 import { Worker, type Job } from "bullmq";
@@ -204,6 +206,8 @@ const SCHEDULED_JOB_HANDLERS: Record<string, (logId?: number | null) => Promise<
   // and losing it on every restart.
   seedTrackedUniverses: seedTrackedUniversesTask,
   discoverAssetCatalog: discoverAssetCatalogTask,
+  refreshMarketData: refreshMarketDataTask,
+  refreshThemeAssets: refreshThemeAssetsTask,
   generateSnapshotHistory: generateSnapshotHistoryTask,
 };
 

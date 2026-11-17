@@ -19,35 +19,51 @@ function parseDdMmYyyy(s: string): Date {
   return new Date(Date.UTC(yyyy, mm - 1, dd));
 }
 
-/** Full scheme list (~5.7MB) from the community-run mfapi.in (sourced from
- * AMFI data) — used to match a held MF's ISIN to a scheme code. AMFI's own
- * per-scheme history page (DownloadNAVHistoryReport_Po.aspx) was live-checked
- * during design and returns an empty JS-driven frameset with no data, so
- * mfapi.in is used instead. refreshMutualFundNavs itself sources NAVs from
- * AMFI's NAVAll.txt directly (amfi.ts) and tags LatestQuote.provider as
- * "amfi" (BUG-H) — this adapter is only the ISIN->scheme-code lookup, a
- * separate mfapi.in-served concern.
- * Fetched fresh per call — no persistent cache, since callers are
- * manually-triggered/infrequent jobs, not a hot path. */
+const CATALOG_TTL_MS = 24 * 60 * 60 * 1000;
+const PAGE_SIZE = 1000;
+const MAX_PAGES = 100;
+let catalogCache: { expires: number; rows: MfapiSchemeListEntry[] } | undefined;
+let catalogRequest: Promise<MfapiSchemeListEntry[]> | undefined;
+
+/** In-process daily cache and single-flight prevent repeated full-catalog downloads.
+ * Pagination is documented by MFapi; a hard bound prevents an ignored offset
+ * or malformed service response from creating an unbounded ingestion job. */
+export function clearSchemeListCache(): void {
+  catalogCache = undefined;
+  catalogRequest = undefined;
+}
+
 export async function getSchemeList(): Promise<MfapiSchemeListEntry[]> {
-  try {
-    const res = await fetch(MFAPI_BASE, { signal: AbortSignal.timeout(60_000) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const raw = (await res.json()) as Array<{
-      schemeCode: number;
-      schemeName: string;
-      isinGrowth: string | null;
-      isinDivReinvestment: string | null;
-    }>;
-    return raw.map((r) => ({
-      schemeCode: r.schemeCode,
-      schemeName: r.schemeName,
-      isinGrowth: r.isinGrowth,
-      isinDivReinvestment: r.isinDivReinvestment,
-    }));
-  } catch (e) {
-    throw new ProviderError(`mfapi.in scheme list fetch failed: ${(e as Error).message}`);
-  }
+  if (catalogCache && catalogCache.expires > Date.now()) return catalogCache.rows;
+  if (catalogRequest) return catalogRequest;
+  catalogRequest = (async () => {
+    const rows: MfapiSchemeListEntry[] = [];
+    const seen = new Set<number>();
+    for (let page = 0; page < MAX_PAGES; page++) {
+      // Conservative serial pacing; MFapi publishes no numeric rate allowance.
+      if (page > 0) await new Promise(resolve => setTimeout(resolve, 250));
+      const res = await fetch(`${MFAPI_BASE}?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`, { signal: AbortSignal.timeout(30_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const raw: unknown = await res.json();
+      if (!Array.isArray(raw)) throw new Error("Invalid scheme catalog response");
+      for (const r of raw) {
+        if (!Number.isSafeInteger(r.schemeCode) || r.schemeCode <= 0 || typeof r.schemeName !== "string" || !r.schemeName.trim()) throw new Error("Invalid scheme catalog entry");
+        if (seen.has(r.schemeCode)) throw new Error("Repeated scheme code in paginated catalog");
+        seen.add(r.schemeCode);
+        rows.push({ schemeCode: r.schemeCode, schemeName: r.schemeName,
+          isinGrowth: typeof r.isinGrowth === "string" ? r.isinGrowth : null,
+          isinDivReinvestment: typeof r.isinDivReinvestment === "string" ? r.isinDivReinvestment : null });
+      }
+      if (raw.length < PAGE_SIZE) {
+        catalogCache = { rows, expires: Date.now() + CATALOG_TTL_MS };
+        return rows;
+      }
+    }
+    throw new Error("Scheme catalog exceeded pagination safety limit");
+  })();
+  try { return await catalogRequest; }
+  catch (e) { throw new ProviderError(`mfapi.in scheme list fetch failed: ${(e as Error).message}`); }
+  finally { catalogRequest = undefined; }
 }
 
 /** Full daily NAV history for one scheme code, oldest-to-newest (mfapi.in

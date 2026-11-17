@@ -85,3 +85,35 @@ test('holding navigation retains the exchange identity', async ({page}) => {
     await holding.click();
     await expect(page).toHaveURL(/assets\/RELIANCE\.NS$/);
 });
+
+async function installTerminalCatalog(page) {
+    await fixture(page);
+    const state={searches:0};
+    const asset=(sym)=>({sym,name:`${sym} fixture`,ex:'NASDAQ',region:'US',class:'stocks',sector:'Technology',price:100,dayPct:null,currency:'USD'});
+    await page.route('**/api/v1/market/**',async route=>{
+        const url=new URL(route.request().url());
+        if(url.pathname.endsWith('/universe'))return route.fulfill({json:{items:[asset('AAPL')],total:55000,page:1,page_size:10,total_pages:5500,filters:{}}});
+        if(url.pathname.endsWith('/indices'))return route.fulfill({json:[]});
+        if(url.pathname.endsWith('/search')){state.searches++;return route.fulfill({json:[asset('MSFT')]});}
+        return route.fallback();
+    });
+    return state;
+}
+
+test('terminal deep links resolve outside the warm page without a search request storm',async({page})=>{
+    const state=await installTerminalCatalog(page);
+    await page.goto('/terminal/MSFT');
+    await expect(page.getByRole('button',{name:'Candle',exact:true})).toBeVisible();
+    await expect(page.getByText('55,000 catalog symbols')).toBeVisible();
+    await page.waitForTimeout(1200);
+    expect(state.searches).toBeLessThanOrEqual(2);
+});
+
+test('terminal uses full-catalog results and keeps the selected context in the URL',async({page})=>{
+    await installTerminalCatalog(page);
+    await page.goto('/terminal');
+    await page.getByPlaceholder('Search symbol or company name…').fill('MSFT');
+    await page.getByRole('button',{name:/^MSFT MSFT fixture/}).click();
+    await expect(page).toHaveURL(/\/terminal\/MSFT$/);
+    await expect(page.getByRole('button',{name:'Candle',exact:true})).toBeVisible();
+});

@@ -46,13 +46,14 @@ export interface SectorSummary {
 /** Port of MarketService.get_sectors. Reads the real Asset.metadata.sector
  * value (yfinance's info.sector, persisted by refresh_fundamentals_task). */
 export async function getSectors(): Promise<SectorSummary[]> {
-  const assets = await prisma.asset.findMany();
+  const assets=await prisma.$queryRaw<Array<{symbol:string;metadata:unknown;assetId:string|null;price:unknown}>>`SELECT a.symbol,a.metadata,q.asset_id AS "assetId",q.price FROM market.assets a JOIN market.latest_quotes q ON q.symbol=a.symbol WHERE COALESCE(a.metadata->>'sector','') <> ''`;
+  const quoteBySymbol=new Map(assets.map(a=>[a.symbol,a]));
   const sectorEntries = new Map<string, Array<[number, number | null]>>();
 
   for (const asset of assets) {
     const sector = sectorOf(asset.metadata);
     if (!sector) continue;
-    const quote = await prisma.latestQuote.findUnique({ where: { symbol: asset.symbol } });
+    const quote = quoteBySymbol.get(asset.symbol);
     if (!quote) continue;
     const dayPct = await computeDayPct(quote.assetId);
     const entries = sectorEntries.get(sector) ?? [];
@@ -60,15 +61,11 @@ export async function getSectors(): Promise<SectorSummary[]> {
     sectorEntries.set(sector, entries);
   }
 
-  let totalValue = 0;
-  for (const entries of sectorEntries.values()) {
-    for (const [price] of entries) totalValue += price;
-  }
+  const totalCount = [...sectorEntries.values()].reduce((n,entries)=>n+entries.length,0);
 
   const results: SectorSummary[] = [];
   for (const [sector, entries] of sectorEntries) {
-    const sectorValue = entries.reduce((sum, [price]) => sum + price, 0);
-    const wt = totalValue ? sectorValue / totalValue : 0;
+    const wt = totalCount ? entries.length / totalCount : 0;
     const knownPcts = entries.map(([, pct]) => pct).filter((pct): pct is number => pct !== null);
     const avgDayPct = knownPcts.length ? knownPcts.reduce((a, b) => a + b, 0) / knownPcts.length : null;
     results.push({

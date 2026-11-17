@@ -8,7 +8,9 @@ import {BinanceBackfillRow} from '@/components/aureon/profile/ProviderConfig';
 // every job must resolve to a real label here, never fall back to raw
 // snake_case in the UI.
 export const JOB_LABELS = {
-    discover_asset_catalog: {label: 'Discover asset catalog', desc: 'Import public US, NSE and crypto listing identities for database search. Track an asset to fetch quotes, history and fundamentals.'},
+    refresh_market_data: {label:'Market data refresh',desc:'Background quote and history refresh for indices and tracked assets'},
+    refresh_theme_assets: {label:'Basket data refresh',desc:'Quotes, financial details, history and evaluation for a basket'},
+    discover_asset_catalog: {label: 'Discover asset catalog', desc: 'Import public US, NSE, crypto and mutual-fund identities. Official AMFI NAV observations are included; track other assets for enrichment.'},
     generate_thematic_baskets: {label: 'Generate AI baskets', desc: 'AI basket names, thesis, risks and constituents'},
     sync_zerodha: {label: 'Zerodha Sync', desc: 'Sync holdings from Zerodha — live OAuth sync is currently non-functional; use Import Data instead'},
     sync_binance: {label: 'Binance Sync', desc: 'Sync holdings from Binance'},
@@ -187,16 +189,13 @@ export function JobErrorDetail({message}) {
 
 function JobRow({job, onUpdate, onRun, note}) {
     const {label, desc} = JOB_LABELS[job.job_name] ?? {label: job.job_name, desc: ''};
-    const [enabled, setEnabled] = useState(Boolean(job.enabled));
+    const [enabledOverride, setEnabledOverride] = useState(null);
+    const enabled = enabledOverride ?? Boolean(job.enabled);
     const [saving, setSaving] = useState(false);
     const [running, setRunning] = useState(false);
     const [showLogs, setShowLogs] = useState(false);
     const [logs, setLogs] = useState([]);
     const runTimeoutRef = useRef(null);
-
-    useEffect(() => {
-        setEnabled(Boolean(job.enabled));
-    }, [job.enabled]);
 
     useEffect(() => () => clearTimeout(runTimeoutRef.current), []);
 
@@ -208,6 +207,7 @@ function JobRow({job, onUpdate, onRun, note}) {
         setSaving(true);
         try {
             await onUpdate(job.job_name, enabled);
+            setEnabledOverride(null);
         }
         finally { setSaving(false); }
     };
@@ -259,7 +259,7 @@ function JobRow({job, onUpdate, onRun, note}) {
                 </button>
                 <button
                     disabled={job.internal} title={job.internal ? "Required housekeeping" : "Enable automation"}
-                    onClick={() => setEnabled(e => !e)}
+                    onClick={() => setEnabledOverride(!enabled)}
                     aria-label="toggle"
                     style={{
                         width: 36, height: 20, borderRadius: 999, padding: 2,
@@ -485,7 +485,14 @@ export default function JobConfig() {
         }
     }, []);
 
-    useEffect(() => { load(); const timer = setInterval(() => load(true), 5000); return () => clearInterval(timer); }, [load]);
+    useEffect(() => {
+        let cancelled = false;
+        apiService.getJobs().then(res => { if (!cancelled) setJobs(res.jobs); })
+            .catch(() => { if (!cancelled) toast.error('Failed to load job configs.'); })
+            .finally(() => { if (!cancelled) setLoading(false); });
+        const timer = setInterval(() => load(true), 5000);
+        return () => { cancelled = true; clearInterval(timer); };
+    }, [load]);
 
     const handleUpdate = async (jobName, enabled) => {
         try {

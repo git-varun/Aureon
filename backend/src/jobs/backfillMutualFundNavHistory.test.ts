@@ -1,3 +1,4 @@
+import {clearSchemeListCache} from "../lib/marketProviders/mfapi";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { v4 as uuidv4 } from "uuid";
 import { testPrisma } from "../testUtils/testPrisma";
@@ -18,6 +19,7 @@ describe("backfillMutualFundNavHistoryTask", () => {
   const matchedSlugName = "Quant Small Cap Fund - Direct - Growth";
 
   beforeEach(async () => {
+    clearSchemeListCache();
     portfolioId = uuidv4();
     await testPrisma.portfolio.create({
       data: { id: portfolioId, name: "test-portfolio", createdAt: new Date(), updatedAt: new Date() },
@@ -113,7 +115,7 @@ describe("backfillMutualFundNavHistoryTask", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        if (url === "https://api.mfapi.in/mf") {
+        if (url.startsWith("https://api.mfapi.in/mf?")) {
           return jsonResponse([
             { schemeCode: 100027, schemeName: "Fund A - Growth", isinGrowth: "INF001A01001", isinDivReinvestment: null },
           ]);
@@ -213,6 +215,7 @@ describe("backfillMutualFundNavHistoryTask — zero-resolve coverage gap (BUG-F)
   const slugSymbol = "89452_MF";
 
   beforeEach(async () => {
+    clearSchemeListCache();
     portfolioId = uuidv4();
     await testPrisma.portfolio.create({
       data: { id: portfolioId, name: "test-portfolio-bugf", createdAt: new Date(), updatedAt: new Date() },
@@ -232,7 +235,7 @@ describe("backfillMutualFundNavHistoryTask — zero-resolve coverage gap (BUG-F)
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        if (url === "https://api.mfapi.in/mf") {
+        if (url.startsWith("https://api.mfapi.in/mf?")) {
           return jsonResponse([{ schemeCode: 100027, schemeName: "Fund A - Growth", isinGrowth: "INF001A01001", isinDivReinvestment: null }]);
         }
         if (url.startsWith("https://api.mfapi.in/mf/search")) {

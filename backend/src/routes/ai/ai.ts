@@ -60,13 +60,15 @@ aiRouter.post("/ai/monthly", async (req, res, next) => {
 
 aiRouter.post("/ai/qa", async (req, res, next) => {
   try {
-    const { context_type: contextType, context_id: contextId, question } = req.body ?? {};
+    const { context_type: contextType, context_id: contextId, question, history = [] } = req.body ?? {};
     if (typeof contextType !== "string" || typeof contextId !== "string" || typeof question !== "string") {
       throw new RequestValidationError("context_type, context_id, and question are required");
     }
-    requireUuidParam(contextId, "context_id");
+    if (!['global', 'signal', 'recommendation', 'portfolio', 'theme', 'sector'].includes(contextType) || !question.trim() || question.length > 4000 || contextId.length > 200) throw new RequestValidationError("Invalid question context or question length");
+    if (['portfolio', 'recommendation'].includes(contextType)) requireUuidParam(contextId, "context_id");
+    if (!Array.isArray(history) || history.length > 12 || history.some(t => !t || !['user', 'assistant'].includes(t.role) || typeof t.content !== 'string' || t.content.length > 8000)) throw new RequestValidationError("Invalid conversation history");
     const user = await getCurrentUser();
-    const { response, generationId } = await askAureon(contextType, contextId, question, user.id);
+    const { response, generationId } = await askAureon(contextType, contextId, question, user.id, history);
     res.json({ response, generation_id: generationId });
   } catch (e) {
     next(e);

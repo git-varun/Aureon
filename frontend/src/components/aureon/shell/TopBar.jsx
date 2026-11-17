@@ -69,8 +69,10 @@ export const TopBar = () => {
     }, []);
 
     const istTime = now.toLocaleTimeString('en-IN', {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata', hour12: false});
-    const istHour = parseInt(istTime.split(':')[0]);
-    const marketOpen = istHour >= 9 && istHour < 16;
+    const [istHour, istMinute] = istTime.split(':').map(Number);
+    const istDay = now.toLocaleDateString('en-US', {weekday:'short',timeZone:'Asia/Kolkata'});
+    const sessionMinute = istHour * 60 + istMinute;
+    const marketOpen = !['Sat','Sun'].includes(istDay) && sessionMinute >= 555 && sessionMinute < 930;
 
     const routeName = pathname.split('/')[1] || 'dashboard';
     const screenForRunMenu = useMemo(() => {

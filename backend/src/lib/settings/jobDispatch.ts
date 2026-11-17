@@ -56,6 +56,7 @@ const JOB_RUNNERS: Record<string, (logId: number) => Promise<void>> = {
 const QUEUED_JOBS: Record<string, string> = {
   seed_tracked_universes: "seedTrackedUniverses",
   discover_asset_catalog: "discoverAssetCatalog",
+  refresh_market_data: "refreshMarketData",
 };
 
 // Port of ConfigService._PROVIDER_REQUIRED_JOBS — dispatch_job checks the
@@ -155,6 +156,7 @@ export async function dispatchJob(jobName: string): Promise<string> {
 
   const queuedHandler = QUEUED_JOBS[jobName];
   if (queuedHandler) {
+    if (jobName === "refresh_market_data") { const active = await prisma.jobLog.findFirst({where:{jobName,status:{in:["PENDING","RUNNING"]},startedAt:{gte:new Date(Date.now()-7200000)}},orderBy:{id:"desc"}}); if(active?.taskId)return active.taskId; }
     const taskId = uuidv4();
     const log = await prisma.jobLog.create({data: {jobName, taskId, status: "PENDING"}});
     try {

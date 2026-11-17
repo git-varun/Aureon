@@ -241,8 +241,9 @@ export const apiService = {
     runMonthlyAI: () =>
         handleRequest(API.post('/ai/monthly', {}, {timeout: 180000})),
 
-    askAboutContext: (contextType, contextId, question) =>
+    askAboutContext: (contextType, contextId, question, history = []) =>
         handleRequest(API.post('/ai/qa', {
+            history,
             context_type: contextType,
             context_id: contextId,
             question
@@ -281,12 +282,16 @@ export const apiService = {
     getFxRates: () => handleRequest(API.get('/market/fx-rates')),
     getMarketIndices: () => handleRequest(API.get('/market/indices')),
     getMarketSectors: () => handleRequest(API.get('/market/sectors')),
-    getMarketMovers: () => handleRequest(API.get('/market/movers')),
-    generateThematicBaskets: () => handleRequest(API.post('/market/themes/generate', {}, {timeout: 180000})),
+    getMarketMovers: (region = 'ALL') => handleRequest(API.get('/market/movers', {params:{region}})),
+    generateThematicBaskets: (region = 'GLOBAL') => handleRequest(API.post('/market/themes/generate', {region}, {timeout: 180000})),
     getMarketThemes: () => handleRequest(API.get('/market/themes')),
+    getMarketContext: (region='ALL') => handleRequest(API.get('/market/context',{params:{region}})),
+    getMarketStatus: () => handleRequest(API.get('/market/status')),
     getCryptoContext: () => handleRequest(API.get('/market/crypto-context')),
     getMarketTheme: (themeId) => handleRequest(API.get(`/market/themes/${themeId}`)),
     getThemeSignals: (themeId) => handleRequest(API.get(`/market/themes/${themeId}/signals`)),
+    refreshThemeData: (id) => handleRequest(API.post(`/market/themes/${id}/refresh`)),
+    getThemeRecommendations: (id) => handleRequest(API.get(`/market/themes/${id}/recommendations`)),
     getThemeNav: (themeId, days = 365) => handleRequest(API.get(`/market/themes/${themeId}/nav?days=${days}`)),
     forkTheme: (themeId, name) => handleRequest(API.post(`/market/themes/${themeId}/fork`, {name})),
     updateTheme: (themeId, payload) => handleRequest(API.put(`/market/themes/${themeId}`, payload)),

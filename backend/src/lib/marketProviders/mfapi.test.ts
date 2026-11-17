@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { getSchemeList, getSchemeHistory, searchSchemesByName } from "./mfapi";
+import { clearSchemeListCache, getSchemeList, getSchemeHistory, searchSchemesByName } from "./mfapi";
 import { ProviderError } from "../errors";
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
@@ -12,6 +12,7 @@ function jsonResponse(body: unknown, ok = true, status = 200): Response {
 
 describe("mfapi.ts", () => {
   afterEach(() => {
+    clearSchemeListCache();
     vi.unstubAllGlobals();
   });
 
@@ -31,6 +32,23 @@ describe("mfapi.ts", () => {
       { schemeCode: 100027, schemeName: "Fund A", isinGrowth: "INF001A01001", isinDivReinvestment: null },
       { schemeCode: 100028, schemeName: "Fund B", isinGrowth: null, isinDivReinvestment: null },
     ]);
+  });
+
+  it("shares concurrent catalog downloads and caches successful results", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([{ schemeCode: 1, schemeName: "Direct Growth", isinGrowth: null, isinDivReinvestment: null }]));
+    vi.stubGlobal("fetch", fetchMock);
+    await Promise.all([getSchemeList(), getSchemeList()]);
+    await getSchemeList();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain("limit=1000&offset=0");
+  });
+
+  it("rejects invalid catalogs without caching the failure", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({ error: "rate limited" })).mockResolvedValueOnce(jsonResponse([]));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(getSchemeList()).rejects.toThrow("Invalid scheme catalog");
+    await expect(getSchemeList()).resolves.toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("getSchemeList throws ProviderError on a non-OK response", async () => {

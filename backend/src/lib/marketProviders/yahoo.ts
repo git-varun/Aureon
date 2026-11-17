@@ -14,7 +14,10 @@ export interface YahooSearchNewsItem {
   relatedTickers?: string[];
 }
 
-const yf = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
+const yf = new YahooFinance({
+  suppressNotices:["yahooSurvey"],YF_QUERY_HOST:"query1.finance.yahoo.com",queue:{concurrency:2,interval:100},
+  fetch:(input,init)=>globalThis.fetch(input,{...init,signal:init?.signal?AbortSignal.any([init.signal,AbortSignal.timeout(8000)]):AbortSignal.timeout(8000)}),
+});
 
 // LSE (and a handful of other UK-linked listings) quote in pence, not
 // pounds — confirmed live: ordinary .L equities (SHEL, AZN, HSBA, VOD,
@@ -24,6 +27,72 @@ const yf = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
 // unit, so this must be resolved from the real per-symbol currency Yahoo
 // returns, never assumed from the exchange suffix.
 const PENCE_CURRENCIES = new Set(["GBp", "GBX"]);
+
+export interface MarketBar {
+  time: number;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  close: number;
+  volume: number | null;
+}
+interface YahooChartResult {
+  timestamp?: number[];
+  meta: { currency?: string; regularMarketPrice?: number; regularMarketTime?: number; chartPreviousClose?: number; previousClose?: number; regularMarketDayHigh?: number; regularMarketDayLow?: number; regularMarketVolume?: number };
+  indicators: { quote: Array<{ open?: Array<number | null>; high?: Array<number | null>; low?: Array<number | null>; close: Array<number | null>; volume?: Array<number | null> }> };
+}
+
+// Raw OHLC must use raw close, never adjusted close with unadjusted wicks.
+export function parseMarketChart(result: YahooChartResult) {
+  const divisor = result.meta.currency && PENCE_CURRENCIES.has(result.meta.currency) ? 100 : 1;
+  const price = (value: number | null | undefined) => value != null && Number.isFinite(value) ? value / divisor : null;
+  const series = result.indicators.quote[0];
+  const unique = new Map<number, MarketBar>();
+  for (const [i, time] of (result.timestamp ?? []).entries()) {
+    const close = price(series?.close[i]);
+    if (!Number.isFinite(time) || close == null) continue;
+    const open = price(series.open?.[i]), high = price(series.high?.[i]), low = price(series.low?.[i]);
+    const validOhlc = open != null && high != null && low != null && high >= Math.max(open, close) && low <= Math.min(open, close);
+    const volume = series.volume?.[i];
+    unique.set(time, {time, close, open: validOhlc ? open : null, high: validOhlc ? high : null, low: validOhlc ? low : null, volume: volume != null && Number.isFinite(volume) ? volume : null});
+  }
+  const bars = [...unique.values()].sort((a, b) => a.time - b.time);
+  return {bars, quote: {
+    price: price(result.meta.regularMarketPrice),
+    previous_close: price(result.meta.previousClose ?? result.meta.chartPreviousClose),
+    open: bars[0]?.open ?? null,
+    high: price(result.meta.regularMarketDayHigh), low: price(result.meta.regularMarketDayLow),
+    volume: result.meta.regularMarketVolume ?? null,
+    currency: divisor === 100 ? "GBP" : result.meta.currency ?? null,
+    last_updated: result.meta.regularMarketTime ? new Date(result.meta.regularMarketTime * 1000).toISOString() : null,
+  }};
+}
+
+const chartCache = new Map<string, {expires: number; data: ReturnType<typeof parseMarketChart>}>();
+const pendingCharts = new Map<string, Promise<ReturnType<typeof parseMarketChart>>>();
+/** Bounded read-through source cache; daily charts and intraday quote data
+ * stay separate from persisted adjusted closes used for technicals. */
+export async function getMarketChart(symbol: string, days: number) {
+  const key = `${symbol}:${days}`;
+  const cached = chartCache.get(key);
+  if (cached && cached.expires > Date.now()) return cached.data;
+  const pending = pendingCharts.get(key);
+  if (pending) return pending;
+  const request = (async () => {
+    const params = days === 1 ? "range=1d&interval=5m" : `period1=${Math.floor(Date.now() / 1000) - days * 86400}&period2=${Math.floor(Date.now() / 1000)}&interval=1d`;
+    const response = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${params}`, {headers: {"User-Agent": "Mozilla/5.0"}, signal: AbortSignal.timeout(8000)});
+    if (!response.ok) throw new ProviderError(`Yahoo chart HTTP ${response.status}`);
+    const body = await response.json() as {chart?: {result?: YahooChartResult[] | null}};
+    const result = body.chart?.result?.[0];
+    if (!result) throw new ProviderError(`Yahoo chart unavailable for ${symbol}`);
+    const data = parseMarketChart(result);
+    if (chartCache.size >= 200) chartCache.delete(chartCache.keys().next().value!);
+    chartCache.set(key, {expires: Date.now() + 60_000, data});
+    return data;
+  })();
+  pendingCharts.set(key, request);
+  try { return await request; } finally { pendingCharts.delete(key); }
+}
 
 /** Port of _normalize_pence. Returns [price, currency] with pence-
  * denominated quotes converted to pounds — otherwise a portfolio value
@@ -38,6 +107,8 @@ const PROVIDER_NAME = "yahoo";
 
 /** Port of YahooAdapter.get_quote. */
 export async function getQuote(symbol: string): Promise<NormalizedQuote> {
+  // The public chart endpoint avoids the SDK's crumb/query2 dependency.
+  try {const data=(await getMarketChart(symbol,1)).quote;if(data.price != null && data.price>0)return {symbol,provider:PROVIDER_NAME,timestamp:data.last_updated?new Date(data.last_updated):new Date(),price:data.price,volume:data.volume,currency:data.currency};}catch{ /* Retain the configured SDK fallback. */ }
   try {
     const q = await yf.quote(symbol);
     const rawPrice = q.currentPrice ?? q.regularMarketPrice ?? q.ask ?? q.bid ?? q.regularMarketPreviousClose;
@@ -306,13 +377,14 @@ export async function getPriceHistory(symbol: string, period: string = "3mo", in
     throw new ProviderError(`${PROVIDER_NAME} only supports daily price history, got interval=${interval}`);
   }
   const days = PERIOD_TO_DAYS[period] ?? 90;
+  try {const data=await getMarketChart(symbol,Math.max(2,days));if(data.bars.length)return data.bars.map(b=>({timestamp:new Date(b.time*1000),close:b.close,volume:b.volume}));}catch{ /* Fall back to the existing adapter. */ }
   try {
     const period1 = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     const result = await yf.chart(symbol, { period1, interval: "1d", return: "array" });
     const divisor = result.meta.currency && PENCE_CURRENCIES.has(result.meta.currency) ? 100 : 1;
     const rows: PriceHistoryRow[] = [];
     for (const q of result.quotes) {
-      const adjClose = q.adjclose ?? q.close;
+      const adjClose = q.close;
       if (adjClose == null) continue;
       rows.push({ timestamp: q.date, close: adjClose / divisor, volume: q.volume ?? null });
     }

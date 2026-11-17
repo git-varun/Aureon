@@ -20,6 +20,8 @@ export interface DefaultJob {
 }
 
 export const DEFAULT_JOBS: DefaultJob[] = [
+  { jobName: "refresh_theme_assets", enabled: true, jobTier: "user" },
+  { jobName: "refresh_market_data", enabled: true, jobTier: "user" },
   { jobName: "discover_asset_catalog", enabled: true, jobTier: "user" },
   { jobName: "sync_zerodha", enabled: false, jobTier: "user" },
   { jobName: "sync_binance", enabled: false, jobTier: "user" },

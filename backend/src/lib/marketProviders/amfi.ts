@@ -3,46 +3,55 @@ import { ProviderError } from "../errors";
 
 const NAV_ALL_URL = "https://www.amfiindia.com/spages/NAVAll.txt";
 
-/** Port of _parse_navall — parses AMFI's semicolon-delimited NAVAll.txt into
- * an ISIN -> NAV map. Fund-house/category header lines and blank separator
- * lines have no ';' and are skipped. Both ISIN columns (growth and
- * reinvestment plans) are indexed to the same NAV since CDSL CAS statements
- * aren't guaranteed to have parsed one specific variant.
- *
- * NAV is read as the second-to-last column (date is always last): AMFI added
- * Plan/Option columns between Scheme Name and NAV (6-col -> 8-col), so a
- * fixed parts[4] index now reads "Direct Plan" and every row parses as NaN. */
-function parseNavAll(text: string): Map<string, number> {
-  const isinToNav = new Map<string, number>();
-  for (const rawLine of text.split("\n")) {
-    const line = rawLine.trim();
-    if (!line || !line.includes(";")) continue;
-    const parts = line.split(";").map((p) => p.trim());
-    if (parts.length < 5) continue;
-    const [schemeCode, isinGrowth, isinReinvestment] = parts;
-    const navStr = parts[parts.length - 2];
-    if (schemeCode.toLowerCase() === "scheme code") continue;
-    const nav = Number(navStr);
-    if (Number.isNaN(nav)) continue;
-    for (const isin of [isinGrowth, isinReinvestment]) {
-      if (isin && isin !== "-") isinToNav.set(isin, nav);
-    }
-  }
-  return isinToNav;
+export interface AmfiNavRecord {
+  schemeCode: number;
+  schemeName: string;
+  isinGrowth: string | null;
+  isinReinvestment: string | null;
+  plan: string | null;
+  option: string | null;
+  nav: number;
+  date: Date;
 }
 
-/** Port of AmfiAdapter.get_all_navs — AMFI's daily NAVAll.txt is a single
- * bulk file covering every scheme, not a per-symbol API. */
-export async function getAllNavs(): Promise<Map<string, number>> {
-  const config=await prisma.providerConfig.findUnique({where:{providerName:"mfapi"}});
-  if(config && !config.enabled) throw new ProviderError("AMFI NAV feed is disabled in Connections");
+/** Accept both legacy six-column and current eight-column AMFI reports.
+ * Dates belong to each published NAV, never to the time of retrieval. */
+export function parseNavAllRecords(text: string): Map<string, AmfiNavRecord> {
+  const records = new Map<string, AmfiNavRecord>();
+  for (const line of text.split("\n")) {
+    const parts = line.trim().split(";").map(p => p.trim());
+    if (parts.length !== 6 && parts.length !== 8) continue;
+    const schemeCode = Number(parts[0]);
+    const nav = Number(parts[parts.length - 2]);
+    const match = /^(\d{2})-([A-Za-z]{3})-(\d{4})$/.exec(parts[parts.length - 1]);
+    if (!Number.isSafeInteger(schemeCode) || schemeCode <= 0 || !Number.isFinite(nav) || nav <= 0 || !match) continue;
+    const month = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(match[2].toLowerCase());
+    const date = new Date(Date.UTC(Number(match[3]), month, Number(match[1])));
+    if (month < 0 || date.getUTCMonth() !== month || date.getUTCDate() !== Number(match[1])) continue;
+    const isin = (value: string): string | null => /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(value) ? value : null;
+    const record: AmfiNavRecord = { schemeCode, schemeName: parts[3], isinGrowth: isin(parts[1]), isinReinvestment: isin(parts[2]), plan: parts.length === 8 ? parts[4] : null, option: parts.length === 8 ? parts[5] : null, nav, date };
+    for (const key of [record.isinGrowth, record.isinReinvestment]) if (key) records.set(key, record);
+  }
+  return records;
+}
+
+export async function getAllNavRecords(): Promise<Map<string, AmfiNavRecord>> {
+  const config = await prisma.providerConfig.findUnique({ where: { providerName: "mfapi" } });
+  if (config && !config.enabled) throw new ProviderError("AMFI NAV feed is disabled in Connections");
   try {
     const res = await fetch(NAV_ALL_URL, { signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return parseNavAll(await res.text());
+    const records = parseNavAllRecords(await res.text());
+    if (!records.size) throw new Error("No valid NAV records returned");
+    return records;
   } catch (e) {
     throw new ProviderError(`AMFI NAVAll.txt fetch failed: ${(e as Error).message}`);
   }
+}
+
+/** Compatibility facade for existing number-map consumers. */
+export async function getAllNavs(): Promise<Map<string, number>> {
+  return new Map([...await getAllNavRecords()].map(([isin, record]) => [isin, record.nav]));
 }
 
 export async function healthCheck(): Promise<boolean> {

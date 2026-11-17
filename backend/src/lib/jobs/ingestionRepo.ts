@@ -150,10 +150,8 @@ export async function recordFailure(tx: Tx, providerName: string, symbol: string
  * the same symbol+day is safe (no duplicate rows). */
 export async function recordPriceHistory(tx: Tx, assetId: string, symbol: string, price: number, timestamp: Date): Promise<void> {
   const dateStr = timestamp.toISOString().slice(0, 10);
-  await tx.priceHistory.createMany({
-    data: [{ id: uuidv5(`${symbol}-${dateStr}`, UUID_NAMESPACE_DNS), assetId, symbol, price, timestamp }],
-    skipDuplicates: true,
-  });
+  const id = uuidv5(`${symbol}-${dateStr}`, UUID_NAMESPACE_DNS);
+  await tx.priceHistory.upsert({where:{id}, create:{id,assetId,symbol,price,timestamp}, update:{price,timestamp}});
 }
 
 /** Port of QuoteIngestionService.save_quote — the shared write path used by
@@ -215,11 +213,13 @@ export async function listTrackedSymbolsForRefresh(): Promise<Array<{ symbol: st
  * NAV task. Not gated on an existing LatestQuote: mutual_fund Assets are
  * only ever created via a real holdings import. */
 export async function listMutualFundAssetsWithQuotes(): Promise<Array<{ id: string; symbol: string }>> {
-  return prisma.asset.findMany({
-    where: { assetClass: "mutual_fund" },
-    select: { id: true, symbol: true },
-    distinct: ["symbol"],
-  });
+  const [assets,positions,watchlist]=await Promise.all([
+    prisma.asset.findMany({where:{assetClass:"mutual_fund"},select:{id:true,symbol:true,metadata:true,isTracked:true}}),
+    prisma.position.findMany({select:{symbol:true},distinct:["symbol"]}),
+    prisma.watchlistSymbol.findMany({select:{symbol:true},distinct:["symbol"]}),
+  ]);
+  const active=new Set([...positions,...watchlist].map(a=>a.symbol));
+  return assets.filter(a=>a.isTracked || active.has(a.symbol) || !["mfapi","amfi"].includes(String((a.metadata as Record<string,unknown>|null)?.catalog_source))).map(a=>({id:a.id,symbol:a.symbol}));
 }
 
 /** (asset_id, symbol, name, metadata) for every mutual_fund asset actually
@@ -287,7 +287,7 @@ export async function updateAssetSector(assetId: string, sector: string | null |
 /** Port of MarketRepository.bulk_insert_price_history. */
 export async function bulkInsertPriceHistory(rows: PriceHistoryRow[]): Promise<void> {
   if (rows.length === 0) return;
-  await prisma.priceHistory.createMany({ data: rows, skipDuplicates: true });
+  for (let i=0;i<rows.length;i+=100) await prisma.$transaction(rows.slice(i,i+100).map(row=>prisma.priceHistory.upsert({where:{id:row.id},create:row,update:{price:row.price,volume:row.volume,timestamp:row.timestamp}})));
 }
 
 /** Port of IngestionRepository.list_quoted_symbols — up to `limit` symbols

@@ -75,12 +75,16 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "POST", path: "/api/v1/signals/generate/{{symbol}}", folder: "assets", name: "Generate signal (not implemented)", expectStatus: [501] },
 
   // --- market ---
+  {method:"GET",path:"/api/v1/market/context",folder:"market",name:"Stored market coverage context",expectStatus:[200]},
+  {method:"GET",path:"/api/v1/market/status",folder:"market",name:"Market and AI service queue status",expectStatus:[200]},
+  {method:"GET",path:"/api/v1/market/themes/{{themeId}}/recommendations",folder:"market",name:"Basket constituent recommendations",expectStatus:[200,404]},
+  {method:"POST",path:"/api/v1/market/themes/{{themeId}}/refresh",folder:"market",name:"Refresh basket observations",manual:true,expectStatus:[202,404]},
   {method: "POST", path: "/api/v1/market/themes/generate", folder: "market", name: "Generate AI thematic baskets", manual: true, expectStatus: [200]},
   { method: "GET", path: "/api/v1/market/assets/{{assetId}}/features", folder: "market", name: "Get asset features", expectStatus: [200] },
   { method: "GET", path: "/api/v1/market/assets/{{assetId}}/snapshot", folder: "market", name: "Get asset snapshot", expectStatus: [200] },
   { method: "GET", path: "/api/v1/market/indices", folder: "market", name: "Get indices", expectStatus: [200] },
   { method: "GET", path: "/api/v1/market/movers", folder: "market", name: "Get movers", expectStatus: [200] },
-  { method: "POST", path: "/api/v1/market/refresh", folder: "market", name: "Refresh market data", expectStatus: [200] },
+  { method: "POST", path: "/api/v1/market/refresh", folder: "market", name: "Refresh market data", expectStatus: [202] },
   { method: "GET", path: "/api/v1/market/search", folder: "market", name: "Search market", query: { q: "AAPL" }, expectStatus: [200] },
   { method: "GET", path: "/api/v1/market/universe", folder: "market", name: "Get universe", expectStatus: [200] },
   { method: "POST", path: "/api/v1/market/symbols/{{symbol}}/backfill", folder: "market", name: "Backfill symbol", expectStatus: [200] },

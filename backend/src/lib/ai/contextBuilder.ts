@@ -15,7 +15,9 @@ import {
   getGoalProgressMetrics,
 } from "./intelligence";
 import { DEFAULT_USER_ID } from "../users";
-import { NotFoundError } from "../errors";
+import { getCustomThemesForUser, getThemeDetail, getThemeSignals } from "../market/themes";
+import { getSectorDetail } from "../marketProviders/sectors";
+import { NotFoundError, ValidationError } from "../errors";
 
 // Port of app/modules/ai/services/ai.py's PortfolioContextBuilder.
 
@@ -154,15 +156,21 @@ export async function buildQaContext(contextType: string, contextId: string): Pr
   let includeIntelContext = false;
   let portfolioId: string | null = null;
 
-  if (contextType === "signal") {
-    let quote = await prisma.latestQuote.findFirst({ where: { assetId: contextId } });
+  if (contextType === 'global') {
+    return JSON.stringify(await buildPortfolioEvidence());
+  } else if (contextType === 'theme') {
+    const customThemes = await getCustomThemesForUser(DEFAULT_USER_ID);
+    const [detail, signals] = await Promise.all([getThemeDetail(contextId, customThemes), getThemeSignals(contextId, customThemes)]);
+    return JSON.stringify({theme: detail, technicals: signals});
+  } else if (contextType === 'sector') {
+    return JSON.stringify(await getSectorDetail(contextId));
+  } else if (contextType === "signal") {
+    let quote = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(contextId) ? await prisma.latestQuote.findFirst({ where: { assetId: contextId } }) : null;
     if (!quote) {
       quote = await prisma.latestQuote.findUnique({ where: { symbol: contextId } });
     }
-    if (!quote) throw new NotFoundError("Quote not found");
-
     lines.push("=== ASSET EVIDENCE ===");
-    lines.push(JSON.stringify(await buildAssetEvidence(quote.symbol)));
+    lines.push(JSON.stringify(await buildAssetEvidence(quote?.symbol ?? contextId)));
   } else if (contextType === "recommendation") {
     const rec = await prisma.recommendations.findUnique({ where: { id: contextId } });
     if (!rec) throw new NotFoundError("Recommendation not found");
@@ -187,6 +195,8 @@ export async function buildQaContext(contextType: string, contextId: string): Pr
     lines.push(JSON.stringify(await buildPortfolioEvidence(contextId)));
     portfolioId = portfolio.id;
     includeIntelContext = true;
+  } else {
+    throw new ValidationError("Unsupported question context");
   }
 
   let qaContextStr = lines.join("\n");

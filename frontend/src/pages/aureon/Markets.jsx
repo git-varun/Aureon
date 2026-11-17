@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState, useCallback} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {Sparkline} from '@/components/aureon/ui';
 import {ErrorState} from '../../components/aureon/ds';
@@ -76,7 +76,7 @@ const chipStyle = (on) => ({
     transition: 'border-color 100ms, color 100ms, background 100ms',
 });
 
-const CLASS_LABEL = {stocks: 'Stocks', crypto: 'Crypto', bonds: 'Bonds', etf: 'ETFs', commodity: 'Commodities'};
+const CLASS_LABEL = {stocks: 'Stocks', crypto: 'Crypto', bonds: 'Bonds', etf: 'ETFs', funds: 'Mutual funds', insurance: 'Insurance', commodity: 'Commodities'};
 
 const REGIONS = [['IN', 'India'], ['US', 'United States'], ['EU', 'Europe'], ['AS', 'Asia'], ['ALL', 'All regions']];
 
@@ -165,13 +165,16 @@ export default function Markets() {
     const [region, setRegion] = useState('IN');
     const [refreshing,setRefreshing] = useState(false);
     const [refreshMessage,setRefreshMessage] = useState(null);
+    const [refreshTask,setRefreshTask] = useState(null);
+    const [marketContext,setMarketContext] = useState(null);
+    const [serviceStatus,setServiceStatus] = useState(null);
 
     const [indices,  setIndices]  = useState(mkLoading());
     const [movers,   setMovers]   = useState(mkLoading());
     const [sectors,  setSectors]  = useState(mkLoading());
     const [generatingBaskets, setGeneratingBaskets] = useState(false);
     const [basketError, setBasketError] = useState(null);
-    const generateBaskets = async () => { setGeneratingBaskets(true); setBasketError(null); try { const result = await apiService.generateThematicBaskets(); setBasketError(result.warning || null); fetchThemes(); } catch (e) { setBasketError(e.message); } finally { setGeneratingBaskets(false); } };
+    const generateBaskets = async () => { setGeneratingBaskets(true); setBasketError(null); try { const result = await apiService.generateThematicBaskets(region === 'ALL' ? 'GLOBAL' : region); setBasketError(result.warning || null); fetchThemes(); } catch (e) { setBasketError(e.message); } finally { setGeneratingBaskets(false); } };
     const [themes,   setThemes]   = useState(mkLoading());
     const [universe, setUniverse] = useState(mkLoading());
     // Not mkLoading() — this section is on-demand (button-triggered below),
@@ -182,14 +185,16 @@ export default function Markets() {
     const [search,       setSearch]       = useState('');
     const [assetClass,   setAssetClass]   = useState('all');
     const [sectorFilter, setSectorFilter] = useState('all');
+    const [exchange, setExchange] = useState('all');
+    const [page, setPage] = useState(1);
     const [sort,         setSort]         = useState({key: 'sym', dir: 'asc'});
 
     /* Retry handlers — called directly from onClick, no useEffect needed */
-    const fetchIndices  = () => { setIndices(mkLoading());  apiService.getMarketIndices().then(d => setIndices(mkSection(d))).catch(e => setIndices(mkError(e)));  };
-    const fetchMovers   = () => { setMovers(mkLoading());   apiService.getMarketMovers().then(d => setMovers(mkSection(d))).catch(e => setMovers(mkError(e)));    };
-    const fetchSectors  = () => { setSectors(mkLoading());  apiService.getMarketSectors().then(d => setSectors(mkSection(d))).catch(e => setSectors(mkError(e)));  };
-    const fetchThemes   = () => { setThemes(mkLoading());   apiService.getMarketThemes().then(d => setThemes(mkSection(d))).catch(e => setThemes(mkError(e)));    };
-    const fetchUniverse = () => { setUniverse(mkLoading()); apiService.getMarketUniverse({search, region}).then(d => setUniverse(mkSection(d))).catch(e => setUniverse(mkError(e))); };
+    const fetchIndices  = useCallback(() => { setIndices(mkLoading());  apiService.getMarketIndices().then(d => setIndices(mkSection(d))).catch(e => setIndices(mkError(e)));  },[]);
+    const fetchMovers   = useCallback(() => { setMovers(mkLoading());   apiService.getMarketMovers(region).then(d => setMovers(mkSection(d))).catch(e => setMovers(mkError(e)));    },[region]);
+    const fetchSectors  = useCallback(() => { setSectors(mkLoading());  apiService.getMarketSectors().then(d => setSectors(mkSection(d))).catch(e => setSectors(mkError(e)));  },[]);
+    const fetchThemes   = useCallback(() => { setThemes(mkLoading());   apiService.getMarketThemes().then(d => setThemes(mkSection(d))).catch(e => setThemes(mkError(e)));    },[setThemes]);
+    const fetchUniverse = useCallback(() => { setUniverse(mkLoading()); apiService.getMarketUniverse({search, region, category:assetClass, exchange, sector:sectorFilter, page, page_size:10, sort:sort.key, direction:sort.dir}).then(d => setUniverse(mkSection(d))).catch(e => setUniverse(mkError(e))); },[search,region,assetClass,exchange,sectorFilter,page,sort,setUniverse]);
     const fetchCryptoCtx = () => {
         setCryptoCtx(mkLoading());
         apiService.getCryptoContext().then(d => setCryptoCtx(mkSection(d))).catch(e => setCryptoCtx(mkError(e)));
@@ -198,7 +203,6 @@ export default function Markets() {
     /* Initial load — no synchronous setState in effect body; initial mkLoading() set in useState */
     useEffect(() => {
         apiService.getMarketIndices().then(d => setIndices(mkSection(d))).catch(e => setIndices(mkError(e)));
-        apiService.getMarketMovers().then(d => setMovers(mkSection(d))).catch(e => setMovers(mkError(e)));
         apiService.getMarketSectors().then(d => setSectors(mkSection(d))).catch(e => setSectors(mkError(e)));
         apiService.getMarketThemes().then(d => setThemes(mkSection(d))).catch(e => setThemes(mkError(e)));
         // Not auto-fetched on mount, unlike the sections above — CoinGecko's
@@ -210,13 +214,18 @@ export default function Markets() {
     useEffect(() => {
         let cancelled = false;
         const timer = setTimeout(() => {
-            apiService.getMarketUniverse({search, region}).then(d => { if (!cancelled) setUniverse(mkSection(d)); }).catch(e => { if (!cancelled) setUniverse(mkError(e)); });
+            apiService.getMarketUniverse({search, region, category:assetClass, exchange, sector:sectorFilter, page, page_size:10, sort:sort.key, direction:sort.dir}).then(d => { if (!cancelled) setUniverse(mkSection(d)); }).catch(e => { if (!cancelled) setUniverse(mkError(e)); });
         }, 250);
         return () => { cancelled = true; clearTimeout(timer); };
-    }, [search, region]);
+    }, [search, region, assetClass, exchange, sectorFilter, page, sort]);
+
+    useEffect(() => { let cancelled=false; apiService.getMarketMovers(region).then(d=>{if(!cancelled)setMovers(mkSection(d));}).catch(e=>{if(!cancelled)setMovers(mkError(e));}); return ()=>{cancelled=true;}; }, [region]);
+
+    useEffect(()=>{let cancelled=false; Promise.all([apiService.getMarketContext(region),apiService.getMarketStatus()]).then(([context,status])=>{if(!cancelled){setMarketContext(context);setServiceStatus(status);}}).catch(()=>{}); return()=>{cancelled=true;};},[region,refreshTask]);
+    useEffect(()=>{if(!refreshTask)return;let cancelled=false;const check=async()=>{try{const r=await apiService.getJobLogs('refresh_market_data',10);const log=(r.logs||r.data||r||[]).find(l=>l.task_id===refreshTask);if(!log||cancelled)return;const p=log.result_summary||{};setRefreshMessage(`${log.status} · ${p.processed||0}/${p.total||'?'} assets · ${p.updated||0} updated · ${p.failed||0} failed`);if(['SUCCESS','FAILED','SKIPPED'].includes(log.status)){setRefreshTask(null);setRefreshing(false);fetchIndices();fetchMovers();fetchSectors();fetchUniverse();}}catch(e){if(!cancelled)setRefreshMessage(e.message);}};check();const timer=setInterval(check,3000);return()=>{cancelled=true;clearInterval(timer);};},[refreshTask,fetchIndices,fetchMovers,fetchSectors,fetchUniverse]);
 
     /* Region change handler — resets filters inline to avoid setState-in-effect */
-    const changeRegion = (k) => { setRegion(k); setAssetClass('all'); setSectorFilter('all'); };
+    const changeRegion = (k) => { if(k===region)return; setMovers(mkLoading()); setUniverse(mkLoading()); setMarketContext(null); setRegion(k); setAssetClass('all'); setSectorFilter('all'); setExchange('all'); setPage(1); };
 
     /* Derived data */
     const filteredIndices = useMemo(() =>
@@ -230,60 +239,38 @@ export default function Markets() {
     const allSectors = sectors.data || [];
 
     const filteredUniverse = useMemo(() =>
-        (universe.data || []).filter(u => region === 'ALL' || u.region === region),
-        [universe.data, region]
+        (universe.data?.items || []),
+        [universe.data]
     );
 
     const systemThemes = useMemo(() => {
         const d = themes.data;
         if (!d) return [];
-        return Array.isArray(d) ? d : (d.system || []);
-    }, [themes.data]);
+        return (Array.isArray(d) ? d : (d.system || [])).filter(t=>t.count>0&&(region==='ALL'||t.region===region));
+    }, [themes.data,region]);
 
-    const myThemes = themes.data?.mine || [];
+    const myThemes = (themes.data?.mine || []).filter(t=>region==='ALL'||t.region===region);
 
     /* Asset Explorer derived */
     const assetClasses = useMemo(() =>
-        [...new Set(filteredUniverse.map(u => u.class))].filter(Boolean).sort(),
-        [filteredUniverse]
+        ['stocks','etf','funds','crypto','bonds','insurance'],
+        []
     );
     const sectors4filter = useMemo(() => {
-        const base = assetClass === 'all' ? filteredUniverse : filteredUniverse.filter(u => u.class === assetClass);
-        return [...new Set(base.map(u => u.sector))].filter(Boolean).sort();
-    }, [filteredUniverse, assetClass]);
+        return universe.data?.filters?.sectors || [];
+    }, [universe.data]);
 
-    const screened = useMemo(() => {
-        const parseMcap = (m) => {
-            const n = parseFloat((m || '').replace(/[^0-9.]/g, '')) || 0;
-            return /l\s*cr/i.test(m || '') ? n * 1e5 : n;
-        };
-        const val = (u) =>
-            sort.key === 'sym'   ? u.sym    :
-            sort.key === 'price' ? u.price  :
-            sort.key === 'day'   ? u.dayPct :
-            parseMcap(u.mcap);
-
-        let list = filteredUniverse;
-        if (assetClass !== 'all')   list = list.filter(u => u.class === assetClass);
-        if (sectorFilter !== 'all') list = list.filter(u => u.sector === sectorFilter);
-        const q = search.trim().toLowerCase();
-        if (q) list = list.filter(u => ((u.sym || '') + ' ' + (u.name || '')).toLowerCase().includes(q));
-        const dir = sort.dir === 'asc' ? 1 : -1;
-        return [...list].sort((a, b) => {
-            const va = val(a), vb = val(b);
-            return typeof va === 'string' ? va.localeCompare(vb) * dir : ((va || 0) - (vb || 0)) * dir;
-        });
-    }, [filteredUniverse, assetClass, sectorFilter, search, sort]);
+    const screened = filteredUniverse;
 
     const toggleSort = (key) => setSort(s =>
         s.key === key ? {key, dir: s.dir === 'asc' ? 'desc' : 'asc'} : {key, dir: key === 'sym' ? 'asc' : 'desc'}
     );
 
-    const fmtPrice = (u) => u.region === 'IN' ? fmt(u.price, 'INR') : fmt(u.price, 'USD');
+    const fmtPrice = (u) => fmt(u.price,u.currency || (u.region==='IN'?'INR':'USD'));
 
     return (
         <>
-            <div style={{display:'flex',gap:12,alignItems:'center',marginBottom:18}}><button className="du3-cta primary" disabled={refreshing} onClick={async()=>{setRefreshing(true);setRefreshMessage(null);try{const r=await apiService.refreshMarket();setRefreshMessage(`${r.results?.filter(x=>x.status==='updated').length??0} symbols updated${r.status==='partial'?' · Some feeds failed; retry or check Connections':''}`);fetchIndices();fetchMovers();fetchSectors();fetchUniverse();}catch(e){setRefreshMessage(e.message);}finally{setRefreshing(false);}}}>{refreshing?'Refreshing market observations…':'Refresh market data'}</button><span role="status">{refreshMessage||'Refresh indices and tracked assets; missing values stay unavailable.'}</span></div>
+            <div style={{display:'flex',gap:12,alignItems:'center',marginBottom:18}}><button className="du3-cta primary" disabled={refreshing} onClick={async()=>{setRefreshing(true);setRefreshMessage(null);try{const r=await apiService.refreshMarket();setRefreshTask(r.task_id);setRefreshMessage('Queued · progress appears here and in Settings → Run History');}catch(e){setRefreshMessage(e.message);setRefreshing(false);}}}>{refreshing?'Refreshing market observations…':'Refresh market data'}</button><span role="status">{refreshMessage||'Refresh indices and tracked assets; missing values stay unavailable.'}</span></div>
             <style>{`
                 @keyframes skelPulse { from { opacity:1 } to { opacity:0.35 } }
                 .mkt-idx:hover  { border-color: rgba(201,168,106,0.30) !important; }
@@ -294,6 +281,7 @@ export default function Markets() {
                 .mkt-mover:hover { background: rgba(255,255,255,0.025) !important; }
             `}</style>
 
+            <section className="layer-1" style={{padding:16,marginBottom:18}}><h3>Market context · {REGIONS.find(([code])=>code===region)?.[1] || region}</h3>{marketContext ? <><p>{marketContext.quoted_assets} assets with observations · {marketContext.recent_quotes} recent · {marketContext.stale_quotes} older than 3 days</p><p>Last observation: {marketContext.last_observation ? new Date(marketContext.last_observation).toLocaleString() : 'Unavailable'} · Sources: {marketContext.sources?.join(', ') || 'None'}</p><small>{marketContext.disclosure}</small></> : <p>Loading stored market coverage…</p>}{serviceStatus && <p>Workers: {serviceStatus.queues?.map(q=>`${q.name}: ${q.workers} online, ${q.active} active, ${q.waiting} waiting`).join(' · ')}</p>}</section>
             {/* ── Region strip + clock ──────────────────────────── */}
             <div style={{display: 'flex', alignItems: 'center', gap: 14, marginBottom: 22, paddingBottom: 14, borderBottom: '1px solid rgba(255,255,255,0.05)'}}>
                 <div style={{display: 'flex', gap: 3, padding: 3, borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)'}}>
@@ -341,7 +329,7 @@ export default function Markets() {
                                 </div>
                                 <div style={{display: 'flex', alignItems: 'center', gap: 8, marginTop: 5}}>
                                     <span style={{fontFamily: 'var(--font-mono)', fontSize: 12, color: idx.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)'}}>
-                                        {idx.dayPct >= 0 ? '▲' : '▼'} {(Math.abs(idx.dayPct) * 100).toFixed(2)}%
+                                        {idx.dayPct==null?'—':`${idx.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(idx.dayPct) * 100).toFixed(2)}%`}
                                     </span>
                                     <Sparkline data={idx.spark || []} w={68} h={18} fill={false}/>
                                 </div>
@@ -377,12 +365,12 @@ export default function Markets() {
                         <ErrorState title="Could not load movers" body={movers.error}
                             actions={<button className="du3-cta ghost" style={{height: 28, padding: '0 14px', fontSize: 11.5}} onClick={fetchMovers}>Retry</button>}/>
                     ) : (
-                        <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24}}>
+                        <div><p style={{fontSize:11,color:'var(--ink-40)'}}>{movers.data?.coverage?.source} · {movers.data?.coverage?.as_of ? new Date(movers.data.coverage.as_of).toLocaleString() : 'No dated observations'} {movers.data?.coverage?.warning}</p><div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24}}>
                             {/* Gainers */}
                             <div>
                                 <div style={{fontSize: 10.5, color: 'var(--sage-500)', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 10}}>Gainers</div>
                                 {gainers.length === 0 ? (
-                                    <MktEmpty msg="No gainer data for this region."/>
+                                    <MktEmpty msg="No positive changes among this country’s eligible stored observations."/>
                                 ) : gainers.map(g => (
                                     <button key={g.sym} className="mkt-mover" onClick={() => navigate('/terminal/' + g.sym)}
                                         style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%',
@@ -408,7 +396,7 @@ export default function Markets() {
                             <div>
                                 <div style={{fontSize: 10.5, color: 'var(--crimson-500)', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 10}}>Losers</div>
                                 {losers.length === 0 ? (
-                                    <MktEmpty msg="No loser data for this region."/>
+                                    <MktEmpty msg="No negative changes among this country’s eligible stored observations."/>
                                 ) : losers.map(g => (
                                     <button key={g.sym} className="mkt-mover" onClick={() => navigate('/terminal/' + g.sym)}
                                         style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%',
@@ -430,7 +418,7 @@ export default function Markets() {
                                     </button>
                                 ))}
                             </div>
-                        </div>
+                        </div></div>
                     )}
                 </div>
             </MktSection>
@@ -572,11 +560,11 @@ export default function Markets() {
                                     <div style={{display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6, marginBottom: 7}}>
                                         <div style={{fontFamily: 'var(--font-heading)', fontSize: 13, fontWeight: 600, color: 'var(--ink-00)', lineHeight: 1.2}}>{sec.name}</div>
                                         <span style={{fontFamily: 'var(--font-mono)', fontSize: 12, color: up ? 'var(--sage-500)' : 'var(--crimson-500)', flexShrink: 0}}>
-                                            {up ? '+' : ''}{(sec.dayPct * 100).toFixed(2)}%
+                                            {sec.dayPct==null?'—':`${up ? '+' : ''}${(sec.dayPct * 100).toFixed(2)}%`}
                                         </span>
                                     </div>
                                     <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7}}>
-                                        <span style={{fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--ink-50)'}}>{(sec.wt * 100).toFixed(1)}% wt</span>
+                                        <span style={{fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--ink-50)'}}>{(sec.wt * 100).toFixed(1)}% of observed assets</span>
                                     </div>
                                     <div style={{height: 2, borderRadius: 999, background: 'rgba(255,255,255,0.06)'}}>
                                         <div style={{height: '100%', borderRadius: 'inherit',
@@ -595,8 +583,8 @@ export default function Markets() {
             ══════════════════════════════════════════ */}
             <MktSection eyebrow="Discovery · curated" title="Themes"
                 meta={!themes.loading && !themes.error ? `${systemThemes.length} curated · ${myThemes.length} saved` : undefined}>
-                <button className="du3-cta ghost" onClick={generateBaskets} disabled={generatingBaskets}>{generatingBaskets ? 'Generating AI baskets…' : 'Generate AI baskets'}</button>
-                <p>AI names, thesis, risks and constituent weights from the public asset catalog. Saved as research baskets.</p>
+                <button className="du3-cta ghost" onClick={generateBaskets} disabled={generatingBaskets}>{generatingBaskets ? 'Generating AI baskets…' : `Generate ${region === 'ALL' ? 'global' : region} AI baskets`}</button>
+                <p>Research baskets use this country’s catalog, dated stored financial observations and linked news. Missing evidence is disclosed; weights are suggestions, not optimized allocations.</p>
                 {basketError && <p role="alert">{basketError}</p>}
                 {themes.loading ? (
                     <div style={{display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10}}>
@@ -713,7 +701,7 @@ export default function Markets() {
                 § 5 · Asset Explorer
             ══════════════════════════════════════════ */}
             <MktSection eyebrow="Universe" title="Asset Explorer"
-                meta={!universe.loading && !universe.error ? `${screened.length} of ${filteredUniverse.length}` : undefined}
+                meta={!universe.loading && !universe.error ? `${screened.length} of ${universe.data?.total || 0} · 10 per page` : undefined}
                 action={
                     <div style={{position: 'relative'}}>
                         <span style={{position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--ink-40)', pointerEvents: 'none', display: 'inline-flex'}}>
@@ -723,7 +711,7 @@ export default function Markets() {
                         </span>
                         <input
                             value={search}
-                            onChange={e => setSearch(e.target.value)}
+                            onChange={e => {setSearch(e.target.value); setPage(1);}}
                             placeholder="Search by name or ticker…"
                             style={{height: 32, padding: '0 28px 0 30px', boxSizing: 'border-box', borderRadius: 8, width: 220,
                                 background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)',
@@ -740,13 +728,17 @@ export default function Markets() {
                     </div>
                 }
             >
+                <div style={{display:'flex',gap:12,alignItems:'center',marginBottom:12}}>
+                    <label>Market <select aria-label="Filter by market" value={exchange} onChange={e=>{setExchange(e.target.value);setPage(1);}}><option value="all">All markets</option>{(universe.data?.filters?.exchanges || []).map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+                    <span>Listing country/region: {REGIONS.find(([code])=>code===region)?.[1] || region} · Quoted and tracked assets first</span>
+                </div>
                 {/* Filter chips */}
                 {!universe.loading && !universe.error && (
                     <div style={{display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center'}}>
                         <div style={{display: 'flex', gap: 3, padding: 3, borderRadius: 7, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)'}}>
-                            <button onClick={() => { setAssetClass('all'); setSectorFilter('all'); }} style={chipStyle(assetClass === 'all')}>All</button>
+                            <button onClick={() => { setAssetClass('all'); setSectorFilter('all'); setPage(1); }} style={chipStyle(assetClass === 'all')}>All</button>
                             {assetClasses.map(c => (
-                                <button key={c} onClick={() => { setAssetClass(c); setSectorFilter('all'); }} style={chipStyle(assetClass === c)}>
+                                <button key={c} onClick={() => { setAssetClass(c); setSectorFilter('all'); setPage(1); }} style={chipStyle(assetClass === c)}>
                                     {CLASS_LABEL[c] || c}
                                 </button>
                             ))}
@@ -754,9 +746,9 @@ export default function Markets() {
                         {sectors4filter.length > 0 && (
                             <>
                                 <div style={{width: 1, height: 18, background: 'rgba(255,255,255,0.07)', flexShrink: 0}}/>
-                                <button onClick={() => setSectorFilter('all')} style={chipStyle(sectorFilter === 'all')}>All sectors</button>
+                                <button onClick={() => {setSectorFilter('all'); setPage(1);}} style={chipStyle(sectorFilter === 'all')}>All sectors</button>
                                 {sectors4filter.map(s => (
-                                    <button key={s} onClick={() => setSectorFilter(s)} style={chipStyle(sectorFilter === s)}>{s}</button>
+                                    <button key={s} onClick={() => {setSectorFilter(s); setPage(1);}} style={chipStyle(sectorFilter === s)}>{s}</button>
                                 ))}
                             </>
                         )}
@@ -787,18 +779,18 @@ export default function Markets() {
                             <SortHead k="sym" sort={sort} onToggle={toggleSort}>Symbol</SortHead>
                             <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-30)', fontWeight: 600}}>Exch</div>
                             <SortHead k="price" sort={sort} onToggle={toggleSort}>Price</SortHead>
-                            <SortHead k="day" sort={sort} onToggle={toggleSort}>Day Δ</SortHead>
+                            <div>Day Δ</div>
                             <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-30)', fontWeight: 600}}>Signal</div>
                             <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-30)', fontWeight: 600}}>AI Rating</div>
                             <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-30)', fontWeight: 600}}>30d</div>
-                            <SortHead k="mcap" align="right" sort={sort} onToggle={toggleSort}>M-cap</SortHead>
+                            <div>M-cap</div>
                         </div>
 
                         {screened.length === 0 ? (
                             <div style={{padding: '14px'}}>
                                 <MktEmpty
                                     msg={search ? `No assets match "${search}"${sectorFilter !== 'all' ? ` in ${sectorFilter}` : ''}` : 'No assets in this filter.'}
-                                    onClear={() => { setSearch(''); setAssetClass('all'); setSectorFilter('all'); }}
+                                    onClear={() => { setSearch(''); setAssetClass('all'); setSectorFilter('all'); setPage(1); }}
                                 />
                             </div>
                         ) : screened.map(u => (
@@ -812,7 +804,7 @@ export default function Markets() {
                                     <div style={{fontSize: 11.5, color: 'var(--ink-30)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 260}}>{u.name}</div>
                                 </div>
                                 <span style={{fontSize: 10.5, letterSpacing: '0.09em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600}}>{u.ex}</span>
-                                <span style={{fontFamily: 'var(--font-mono)', fontSize: 12.5, color: 'var(--ink-10)'}}>{fmtPrice(u)}</span>
+                                <div><span style={{fontFamily: 'var(--font-mono)', fontSize: 12.5, color: 'var(--ink-10)'}}>{fmtPrice(u)}</span><small style={{display:'block',color:'var(--ink-50)',fontSize:9}}>{u.price_as_of ? `${u.quote_source || 'Source'} · ${new Date(u.price_as_of).toLocaleDateString()}` : 'Catalog only'}</small></div>
                                 <span style={{fontFamily: 'var(--font-mono)', fontSize: 12, color: u.dayPct == null ? 'var(--ink-50)' : u.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)'}}>
                                     {u.dayPct == null ? '—' : `${u.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(u.dayPct) * 100).toFixed(2)}%`}
                                 </span>
@@ -839,6 +831,7 @@ export default function Markets() {
                 )}
             </MktSection>
 
+            <div style={{display:'flex',gap:12,alignItems:'center',marginTop:12}}><button className="du3-cta ghost" disabled={page<=1 || universe.loading} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page} of {universe.data?.total_pages || 1}</span><button className="du3-cta ghost" disabled={page>=(universe.data?.total_pages || 1) || universe.loading} onClick={()=>setPage(p=>p+1)}>Next</button></div>
             <div style={{height: 32}}/>
         </>
     );

@@ -1,14 +1,16 @@
+import {saveQuote} from "../../lib/jobs/ingestionRepo";
 import {Router} from "express";
 import {resolveAssetIdentity} from "../../lib/market/assetIdentity";
 import {prisma} from "../../prisma";
-import {NotFoundError, ValidationError} from "../../lib/errors";
+import {ValidationError} from "../../lib/errors";
+import {skipQuoteIngestion, yahooCanServeCryptoSymbol} from "../../lib/marketProviders/routing";
 import {getCachedQuote} from "../../lib/marketProviders/redisRateLimit";
 import {getChart} from "../../lib/marketProviders/chart";
 import {evaluateStoredAsset} from "../../lib/market/evaluateAsset";
 import {refreshAssetData} from "../../lib/market/refreshAssetData";
 import {getFundamentals} from "../../lib/marketProviders/fundamentals";
 import {getStatement, type StatementType} from "../../lib/marketProviders/alphavantage";
-import {getAnalystSignals} from "../../lib/marketProviders/yahoo";
+import {getMarketChart, getAnalystSignals} from "../../lib/marketProviders/yahoo";
 import {getAureonAsset, getBatch, getSignal, getTechnicalsFromHistory, searchAssets} from "../../lib/market/assets";
 import {requireQueryParam, requireUuidParam} from "../../lib/validation";
 import {toPythonIsoString} from "../../lib/tz";
@@ -37,39 +39,52 @@ assetsRouter.get("/assets/batch", async (req, res) => {
 // Port of AssetsService.get_quote — cache+DB read only, no live provider
 // call (matches Python: /assets/{symbol}/quote never calls a provider live).
 assetsRouter.get("/assets/:symbol/quote", async (req, res) => {
-  const symbol = req.params.symbol.toUpperCase().trim();
+  const identity = await resolveAssetIdentity(req.params.symbol);
+  const symbol = identity.symbol;
   const cached = await getCachedQuote(symbol);
   const quote = await prisma.latestQuote.findUnique({ where: { symbol } });
 
-  let price: number;
+  let price: number | null = null;
   if (cached) {
     price = Number(cached.price);
   } else {
-    if (!quote) throw new NotFoundError("Asset not found");
-    price = Number(quote.price);
+    if (quote) price = Number(quote.price);
   }
 
-  const fundamentals = await prisma.assetFundamentals.findUnique({where: {assetId: quote?.assetId ?? "00000000-0000-0000-0000-000000000000"}});
+  const fundamentals = await prisma.assetFundamentals.findUnique({where: {assetId: identity.id}});
+  const asset = identity;
+  const config = await prisma.providerConfig.findUnique({where: {providerName: "yahoo"}});
+  let session: Awaited<ReturnType<typeof getMarketChart>>["quote"] | null = null;
+  if (asset && config?.enabled !== false && !skipQuoteIngestion(symbol, asset.assetClass) && asset.assetClass !== "crypto_futures"
+    && (!["crypto", "stablecoin"].includes(asset.assetClass) || yahooCanServeCryptoSymbol(symbol))) {
+    try { session = (await getMarketChart(symbol, 1)).quote; } catch { /* Stored quote remains usable offline. */ }
+  }
+  if (session?.price != null) {
+    price = session.price;
+    if(!quote&&session.last_updated)await saveQuote("yahoo",{symbol,provider:"yahoo",price,currency:session.currency,volume:session.volume,timestamp:new Date(session.last_updated)});
+  }
   res.json({
     symbol,
-    asset_id: quote?.assetId ?? null,
+    asset_id: identity.id,
     price,
     last_price: price,
-    open: null,
-    previous_close: null,
-    high: null,
-    low: null,
+    open: session?.open ?? null,
+    previous_close: session?.previous_close ?? null,
+    high: session?.high ?? null,
+    low: session?.low ?? null,
     high_52w: fundamentals?.high52w == null ? null : Number(fundamentals.high52w),
     low_52w: fundamentals?.low52w == null ? null : Number(fundamentals.low52w),
-    volume: quote?.volume == null ? null : Number(quote.volume),
-    source: quote?.provider ?? null,
-    last_updated: quote?.updatedAt ? toPythonIsoString(quote.updatedAt) : null,
+    volume: session?.volume ?? (quote?.volume == null ? null : Number(quote.volume)),
+    source: session?.price != null ? "yahoo" : quote?.provider ?? null,
+    currency: session?.currency ?? null,
+    last_updated: session?.last_updated ?? (quote?.updatedAt ? toPythonIsoString(quote.updatedAt) : null),
   });
 });
 
 // Port of AssetsService.get_chart.
 assetsRouter.get("/assets/:symbol/chart", async (req, res) => {
   const days = req.query.days ? Number(req.query.days) : 365;
+  if (!Number.isInteger(days) || days < 1 || days > 1825) throw new ValidationError("days must be an integer between 1 and 1825");
   const chart = await getChart(req.params.symbol, days);
   res.json(chart);
 });
