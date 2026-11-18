@@ -1,3 +1,4 @@
+import {useHistoryBackfill} from '@/hooks/useHistoryBackfill';
 import {useChatContextLabel} from '@/components/aureon/shared/ChatContext';
 /* Aureon — Asset Detail page.
    Sections: Overview · Quote · Fundamentals · Technical · Analyst Signals · AI Take · News · Related Themes
@@ -760,7 +761,9 @@ export default function AssetDetail() {
     const [assetState, setAssetState] = useState(mkL());
     const [refreshing, setRefreshing] = useState(false);
     const [refreshRevision, setRefreshRevision] = useState(0);
-    const [backfilling, setBackfilling] = useState(false);
+    const historyBackfill=useHistoryBackfill(ticker);
+    const backfilling=historyBackfill.pending;
+    const historyRevision=historyBackfill.status==='SUCCESS'?historyBackfill.taskId:'';
     const generating = headerAnalysis.pending;
 
     const h = holdings.find(x => x.ticker === ticker);
@@ -770,7 +773,7 @@ export default function AssetDetail() {
         apiService.fetchAureonAsset(ticker)
             .then(d => setAssetState(d ? mkD(d) : mkE('Asset not found')))
             .catch(e => setAssetState(mkE(e)));
-    }, [ticker, refreshRevision]);
+    }, [ticker, refreshRevision, historyRevision]);
 
     const currency = canonicalQuote.data?.currency || h?.currency || assetState.data?.currency || 'USD';
 
@@ -855,13 +858,7 @@ export default function AssetDetail() {
         }).catch(err => toast.error(err.message)).finally(() => setRefreshing(false));
     };
 
-    const handleBackfill = () => {
-        if (backfilling) return;
-        setBackfilling(true);
-        apiService.triggerBackfill(ticker)
-            .catch(() => {})
-            .finally(() => setBackfilling(false));
-    };
+    const handleBackfill = historyBackfill.start;
 
     /* ── Header action buttons ─────────────────────────────────── */
     const headerActions = (
@@ -879,7 +876,7 @@ export default function AssetDetail() {
             <button disabled={backfilling} onClick={handleBackfill}
                 style={{display: 'inline-flex', alignItems: 'center', gap: 7, height: 32, padding: '0 14px', borderRadius: 7, width: '100%', justifyContent: 'flex-start', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.10)', color: backfilling ? 'var(--ink-40)' : 'var(--ink-20)', fontSize: 12.5, fontFamily: 'var(--font-ui)', cursor: backfilling ? 'default' : 'pointer', fontWeight: 500}}>
                 {backfilling ? <IcoSpin sz={12}/> : <IcoHistory sz={13}/>}
-                {backfilling ? 'Queuing…' : 'Update price history'}
+                {backfilling ? 'Updating history…' : 'Update price history'}
             </button>
         </div>
     );
@@ -990,15 +987,15 @@ export default function AssetDetail() {
             <div style={{height: 1, background: 'rgba(255,255,255,0.04)', marginBottom: 20}}/>
 
             {/* ── Independent section cards (key=ticker forces remount on navigation) ── */}
-            <QuoteSection key={'q-' + ticker + refreshRevision} ticker={ticker} price={displayAsset.price}/>
+            <QuoteSection key={'q-' + ticker + refreshRevision + historyRevision} ticker={ticker} price={displayAsset.price}/>
             <FundamentalsSection key={'f-' + ticker} ticker={ticker} onRefreshed={() => { setRefreshRevision(r => r + 1); qc.invalidateQueries({queryKey: ['portfolio']}); }}/>
             <TechnicalSection
-                key={'t-' + ticker + refreshRevision}
+                key={'t-' + ticker + refreshRevision + historyRevision}
                 ticker={ticker}
                 allRecs={allRecs}
                 onNavigateRecs={() => navigate('/recommendations')}
             />
-            <AnalystSection key={'an-' + ticker + refreshRevision} ticker={ticker}/>
+            <AnalystSection key={'an-' + ticker + refreshRevision + historyRevision} ticker={ticker}/>
             <AITakeSection
                 key={'ai-' + ticker}
                 ticker={ticker}
@@ -1007,7 +1004,7 @@ export default function AssetDetail() {
                 apply={apply}
                 openModal={openModal}
             />
-            <NewsSection key={'n-' + ticker + refreshRevision} ticker={ticker}/>
+            <NewsSection key={'n-' + ticker + refreshRevision + historyRevision} ticker={ticker}/>
             <ThemesSection key={'th-' + ticker} ticker={ticker} navigate={navigate}/>
 
             <div style={{height: 40}}/>

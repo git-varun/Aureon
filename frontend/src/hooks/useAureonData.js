@@ -200,7 +200,9 @@ export function useAureonData() {
 
     // 8. Per-position signals — from the same batched /assets/batch response above.
     const signals = useMemo(() => {
-        return positions
+        // A technical signal belongs to an asset, even when held in multiple wallets.
+        const distinct=[...new Map(positions.map(pos=>[pos.symbol.toUpperCase(),pos])).values()];
+        return distinct
             .map((pos) => {
                 const raw = assetsBatch[pos.symbol.toUpperCase()]?.signal;
                 // signal_type is null for assets the pipeline structurally can't

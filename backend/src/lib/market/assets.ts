@@ -1,3 +1,4 @@
+import {recommendationPolicy} from "../ai/recommendationPolicy";
 import {resolveAssetIdentity} from "./assetIdentity";
 import type {Prisma} from "../../generated/prisma";
 import {prisma} from "../../prisma";
@@ -65,15 +66,17 @@ export async function searchAssets(searchTerm: string): Promise<{ data: unknown[
 
 /** Port of AssetsService.get_signal. */
 export async function getSignal(symbolRaw: string): Promise<SignalResult> {
-  const symbol = (await resolveAssetIdentity(symbolRaw)).symbol;
+  const identity=await resolveAssetIdentity(symbolRaw);
+  const symbol=identity.symbol;
+  const policy=recommendationPolicy(identity.assetClass,symbol);
 
-  if (isUnresolvableForSignal(symbol)) {
+  if (isUnresolvableForSignal(symbol)||!policy.signals) {
     return {
       symbol,
       rsi_14: null,
       signal_type: null,
       confidence: null,
-      rationale: "Signal unavailable — this asset isn't covered by the price/indicator pipeline.",
+      rationale: policy.reason || "Signal unavailable — this asset is not covered by the price/indicator pipeline.",
       created_at: toPythonIsoString(new Date()),
     };
   }
@@ -178,7 +181,7 @@ export async function getBatch(symbolsRaw: string[]): Promise<Record<string, Bat
     }
 
     let signalOut: SignalResult | null = null;
-    if (!isUnresolvableForSignal(symbol)) {
+    if (assetRow && recommendationPolicy(assetRow.assetClass,symbol).signals && !isUnresolvableForSignal(symbol)) {
       const snap = assetRow ? snapshotsByAssetId.get(assetRow.id) : null;
       if (snap && snap.rsi !== null) {
         signalOut = {...signalFromRsi(symbol, Number(snap.rsi)),created_at:toPythonIsoString(snap.updatedAt)};

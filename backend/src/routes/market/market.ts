@@ -1,3 +1,4 @@
+import {assetHistoryStatus} from "../../lib/market/historyJobs";
 import {dispatchJob} from "../../lib/settings/jobDispatch";
 import {getMarketCoverage,getMarketServiceStatus} from "../../lib/market/marketStatus";
 import {getCatalogPage} from "../../lib/market/catalog";
@@ -80,4 +81,9 @@ marketRouter.post("/refresh", async (_req, res) => {
 // vite.config.js can stop routing it to Python before backend/ is deleted.
 marketRouter.post("/symbols/:symbol/backfill", async (req, res) => {
   res.json(await triggerBackfill(req.params.symbol));
+});
+
+marketRouter.get('/symbols/:symbol/backfill/:taskId',async(req,res)=>{
+ requireUuidParam(req.params.taskId,'task_id');
+ res.json(await assetHistoryStatus(req.params.symbol,req.params.taskId));
 });

@@ -17,7 +17,7 @@ const FEATURE_SCHEMA_VERSION = "1.0";
  * materialize_for_asset does — wrapped so a pipeline failure never blocks
  * the primary materialization. See lib/ai/intelligence.ts for the pipeline
  * port and task2-step2-report.md / task8-report.md for the prior deferral. */
-export async function materializeForAsset(assetId: string): Promise<void> {
+export async function materializeForAsset(assetId: string, refreshIntelligence=true): Promise<void> {
   const [snapshot, features, scores] = await Promise.all([
     prisma.assetSnapshot.findUnique({ where: { assetId } }),
     prisma.asset_features.findUnique({ where: { asset_id: assetId } }),
@@ -34,6 +34,7 @@ export async function materializeForAsset(assetId: string): Promise<void> {
 
   await invalidateOrgRecommendations();
 
+  if(!refreshIntelligence)return;
   try {
     await updateFinancialIntelligencePipeline();
   } catch (e) {
@@ -46,7 +47,7 @@ export async function materializeForAsset(assetId: string): Promise<void> {
  * scores, persists a FeatureSnapshot + AssetScore, caches the result, and
  * materializes recommendations from it. Returns false (no-op) if the asset
  * has no features yet. */
-export async function generateAndScoreAsset(assetId: string): Promise<boolean> {
+export async function generateAndScoreAsset(assetId: string, refreshIntelligence=true): Promise<boolean> {
   const assetFeatures = await prisma.asset_features.findUnique({ where: { asset_id: assetId } });
   if (!assetFeatures) return false;
 
@@ -124,7 +125,7 @@ export async function generateAndScoreAsset(assetId: string): Promise<boolean> {
     generated_at: updatedScore.generatedAt.toISOString(),
   });
 
-  await materializeForAsset(assetId);
+  await materializeForAsset(assetId, refreshIntelligence);
 
   return true;
 }

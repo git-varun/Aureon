@@ -1,3 +1,4 @@
+import {recommendationPolicy,missingRecommendationInputs} from "./recommendationPolicy";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
 import type { Prisma, recommendations as Recommendation } from "../../generated/prisma";
@@ -96,27 +97,19 @@ interface Scores {
   valuation_score: unknown;
 }
 
-/** Port of _score_and_materialize. Returns null without writing anything if
- * a required factor hasn't been computed yet — never fabricates a neutral
- * substitute for a missing value.
- *
- * Crypto has no fundamentals analog (FUNDAMENTALS_SCORING_SCOPE.md §6) so
- * quality_score/valuation_score are permanently null for it — the gate and
- * rule engine branch on asset_class so crypto materializes off
- * momentum/volatility/sentiment alone instead of staying dark forever. */
+/** Materialize only supported rules from real factors. Missing optional
+ * context is disclosed and reduces the default HOLD evidence weight;
+ * null sentiment/valuation is never turned into a neutral numeric input. */
 export async function scoreAndMaterialize(assetId: string, features: Features, scores: Scores): Promise<Recommendation | null> {
   const asset = await prisma.asset.findUnique({ where: { id: assetId } });
-  const isCrypto = asset !== null && asset.assetClass === "crypto";
-
-  const requiredFactors = isCrypto
-    ? [features.momentum_score, features.volatility_score, features.sentiment_score]
-    : [features.momentum_score, features.volatility_score, features.sentiment_score, scores.quality_score, scores.valuation_score];
-
-  if (requiredFactors.some((f) => f === null || f === undefined)) return null;
-
-  const momentum = Number(features.momentum_score);
-  const volatility = Number(features.volatility_score);
-  const sentiment = Number(features.sentiment_score);
+  if(!asset || !recommendationPolicy(asset.assetClass,asset.symbol).recommendations)return null;
+  const isCrypto = !recommendationPolicy(asset.assetClass,asset.symbol).fundamentals;
+  const missing=missingRecommendationInputs(asset.assetClass,features,scores);
+  // Price-derived factors are the minimum. Optional context remains null;
+  // individual rules below only run when their own inputs are present.
+  if(missing.includes("momentum")||missing.includes("volatility"))return null;
+  const momentum=Number(features.momentum_score),volatility=Number(features.volatility_score);
+  const sentiment=missing.includes("news_sentiment")?null:Number(features.sentiment_score);
 
   let recState = "HOLD";
   let reasoning = "Asset parameters remain within stable bounds. Recommending holding current position.";
@@ -125,13 +118,13 @@ export async function scoreAndMaterialize(assetId: string, features: Features, s
   let confidenceScore = 0.5;
 
   if (isCrypto) {
-    if (momentum >= 0.5 && sentiment >= 0.5) {
+    if (sentiment !== null && momentum >= 0.5 && sentiment >= 0.5) {
       recState = "BUY";
-      reasoning = "Asset displays positive momentum combined with constructive market sentiment (crypto: no valuation signal available).";
+      reasoning = "Asset displays positive momentum combined with constructive market sentiment (price-based assessment; company valuation is not applicable).";
       rulesMatched = { momentum_and_sentiment: true };
       confidenceFactors = { momentum: 0.5, sentiment: 0.5 };
       confidenceScore = 0.5 * momentum + 0.5 * sentiment;
-    } else if (sentiment < 0.3 && momentum < 0.4) {
+    } else if (sentiment !== null && sentiment < 0.3 && momentum < 0.4) {
       recState = "AVOID";
       reasoning = "Asset displays weak market sentiment and negative momentum, prompting caution.";
       rulesMatched = { weak_sentiment_and_momentum: true };
@@ -139,7 +132,7 @@ export async function scoreAndMaterialize(assetId: string, features: Features, s
       confidenceScore = 0.5 * (1.0 - sentiment) + 0.5 * (1.0 - momentum);
     } else if (volatility >= 0.6 && momentum < 0.4) {
       recState = "REDUCE";
-      reasoning = "Asset displays weakening momentum with elevated volatility, recommending reducing exposure (crypto: no valuation signal available).";
+      reasoning = "Asset displays weakening momentum with elevated volatility, recommending reducing exposure (price-based assessment; company valuation is not applicable).";
       rulesMatched = { weakening_momentum_and_volatility: true };
       confidenceFactors = { volatility: 0.5, momentum: 0.5 };
       confidenceScore = 0.5 * volatility + 0.5 * (1.0 - momentum);
@@ -147,26 +140,26 @@ export async function scoreAndMaterialize(assetId: string, features: Features, s
       recState = "HOLD";
       reasoning = "Asset parameters remain within stable bounds. Recommending holding current position.";
       rulesMatched = { stable_parameters: true };
-      confidenceFactors = { sentiment: 0.5, volatility: 0.5 };
-      confidenceScore = 0.5 * sentiment + 0.5 * (1.0 - volatility);
+      confidenceFactors = sentiment===null?{volatility:0.5}:{sentiment:0.5,volatility:0.5};
+      confidenceScore = (sentiment===null?0:0.5*sentiment)+0.5*(1.0-volatility);
     }
   } else {
-    const quality = Number(scores.quality_score);
-    const valuation = Number(scores.valuation_score);
+    const quality = missing.includes("quality")?null:Number(scores.quality_score);
+    const valuation = missing.includes("valuation")?null:Number(scores.valuation_score);
 
-    if (valuation >= 0.7 && momentum >= 0.5 && sentiment >= 0.5) {
+    if (valuation !== null && sentiment !== null && valuation >= 0.7 && momentum >= 0.5 && sentiment >= 0.5) {
       recState = "BUY";
       reasoning = "Asset displays strong underpricing combined with positive momentum and constructive market sentiment.";
       rulesMatched = { underpricing_and_momentum: true };
       confidenceFactors = { valuation: 0.4, momentum: 0.3, sentiment: 0.3 };
       confidenceScore = 0.4 * valuation + 0.3 * momentum + 0.3 * sentiment;
-    } else if (sentiment < 0.3 && momentum < 0.4) {
+    } else if (sentiment !== null && sentiment < 0.3 && momentum < 0.4) {
       recState = "AVOID";
       reasoning = "Asset displays weak market sentiment and negative momentum, prompting caution.";
       rulesMatched = { weak_sentiment_and_momentum: true };
       confidenceFactors = { sentiment: 0.5, momentum: 0.5 };
       confidenceScore = 0.5 * (1.0 - sentiment) + 0.5 * (1.0 - momentum);
-    } else if (valuation < 0.4 && volatility >= 0.6) {
+    } else if (valuation !== null && valuation < 0.4 && volatility >= 0.6) {
       recState = "REDUCE";
       reasoning = "Asset is potentially overvalued with elevated volatility, recommending reducing exposure.";
       rulesMatched = { overvaluation_and_volatility: true };
@@ -176,13 +169,26 @@ export async function scoreAndMaterialize(assetId: string, features: Features, s
       recState = "HOLD";
       reasoning = "Asset parameters remain within stable bounds. Recommending holding current position.";
       rulesMatched = { stable_parameters: true };
-      confidenceFactors = { quality: 0.5, volatility: 0.5 };
-      confidenceScore = 0.5 * quality + 0.5 * (1.0 - volatility);
+      confidenceFactors = quality===null?{volatility:0.5}:{quality:0.5,volatility:0.5};
+      confidenceScore = (quality===null?0:0.5*quality)+0.5*(1.0-volatility);
     }
   }
 
-  const existingRec = await prisma.recommendations.findFirst({ where: {asset_id: assetId, version: "v2.1.0", status: "active"}, orderBy: {created_at: "desc"} });
-  if (existingRec?.recommendation_state === recState) return existingRec;
+  if(missing.length) {
+    const missingLabels=missing.map(name=>name.replaceAll("_"," ")).join(", ");
+    reasoning=recState==="HOLD"?`Provisional HOLD: available indicators do not confirm a new trade. Missing context: ${missingLabels}.`:reasoning+` Limited evidence: ${missingLabels} unavailable.`;
+    rulesMatched={...(rulesMatched as Prisma.InputJsonObject),limited_evidence:true};
+  }
+  const coverage=(isCrypto?3:5)-missing.length;
+  confidenceScore=Math.max(0,Math.min(1,confidenceScore))*(coverage/(isCrypto?3:5));
+  const evidence={momentum,volatility,sentiment,quality:isCrypto||missing.includes("quality")?null:Number(scores.quality_score),valuation:isCrypto||missing.includes("valuation")?null:Number(scores.valuation_score)};
+  rulesMatched={...(rulesMatched as Prisma.InputJsonObject),missing_inputs:missing,evidence};
+  const existingRec = await prisma.recommendations.findFirst({ where: {asset_id: assetId, version: "v2.2.0", status: "active"}, orderBy: {created_at: "desc"} });
+  if(existingRec?.recommendation_state===recState) {
+    const prior=await prisma.recommendation_explanations.findUnique({where:{recommendation_id:existingRec.id}});
+    const previous=(prior?.rules_matched as {evidence?:Record<string,unknown>})?.evidence;
+    if(previous && Object.entries(evidence).every(([key,value])=>previous[key]===value))return existingRec;
+  }
   await prisma.recommendations.updateMany({where: {asset_id: assetId, status: "active"}, data: {status: "expired", updated_at: new Date()}});
   const recId = uuidv4();
   const now = new Date();
@@ -195,7 +201,7 @@ export async function scoreAndMaterialize(assetId: string, features: Features, s
       recommendation_state: recState,
       confidence_score: confidenceScore,
       status: "active",
-      version: "v2.1.0",
+      version: "v2.2.0",
       created_at: now,
       updated_at: now,
     },
@@ -251,8 +257,9 @@ export async function heldAssetIds(): Promise<string[]> {
 /** Port of generate_recommendations — the manual batch trigger. Iterates
  * AssetSnapshot rows for assets actually held in a portfolio position,
  * skipping any without both AssetFeatures and an AssetScore row yet. */
-export async function generateRecommendations(): Promise<SerializedRecommendation[]> {
-  const assetIds = await heldAssetIds();
+export async function generateRecommendations(evaluatedAssetIds?:string[]): Promise<SerializedRecommendation[]> {
+  const heldIds = await heldAssetIds();
+  const assetIds = evaluatedAssetIds ? heldIds.filter(id=>evaluatedAssetIds.includes(id)) : heldIds;
   const snapshots = assetIds.length > 0 ? await prisma.assetSnapshot.findMany({ where: { assetId: { in: assetIds } } }) : [];
   const recsCreated: Recommendation[] = [];
 

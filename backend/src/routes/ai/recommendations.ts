@@ -1,3 +1,6 @@
+import {updateFinancialIntelligencePipeline} from "../../lib/ai/intelligence";
+import {logger} from "../../lib/logger";
+import {recommendationPolicy} from "../../lib/ai/recommendationPolicy";
 import { evaluateStoredAsset } from "../../lib/market/evaluateAsset";
 import { Router } from "express";
 import { prisma } from "../../prisma";
@@ -20,15 +23,29 @@ export const recommendationRouter = Router();
 
 recommendationRouter.post("/recommendations/generate", async (req, res, next) => {
   try {
+    const started=Date.now();
     const assets = await prisma.asset.findMany({where: {id: {in: await heldAssetIds()}}});
-    const skipped: Array<{symbol: string; reason: string}> = [];
-    for (const asset of assets) {
-      try { await evaluateStoredAsset(asset.symbol); }
-      catch (e) { skipped.push({symbol: asset.symbol, reason: e instanceof Error ? e.message : "Evaluation failed"}); }
+    const skipped:Array<{symbol:string;name:string;reason:string;code:string}>=[];
+    const tracked:Array<{symbol:string;name:string;reason:string}>=[];
+    const technicalOnly:Array<{symbol:string;name:string;reason:string}>=[];
+    const evaluated:string[]=[];
+    let signalsCount=0;
+    for(const asset of assets) {
+      const policy=recommendationPolicy(asset.assetClass,asset.symbol);
+      if(!policy.signals){tracked.push({symbol:asset.symbol,name:asset.name,reason:policy.reason});continue;}
+      try {
+        await evaluateStoredAsset(asset.symbol,false);signalsCount++;
+        if(policy.recommendations)evaluated.push(asset.id);
+        else technicalOnly.push({symbol:asset.symbol,name:asset.name,reason:policy.reason});
+      }catch(error){skipped.push({symbol:asset.symbol,name:asset.name,code:error instanceof Error&&/daily|RSI|history/i.test(error.message)?"history_missing":"evaluation_failed",reason:error instanceof Error?error.message:"Evaluation failed"});}
     }
-    const items = await generateRecommendations();
-    for (const asset of assets) if (!items.some(r=>r.asset_id===asset.id) && !skipped.some(r=>r.symbol===asset.symbol)) skipped.push({symbol: asset.symbol, reason: "Required fundamentals or news sentiment unavailable. Refresh this asset's data before retrying."});
-    res.status(201).json({items, count: items.length, skipped, message: assets.length ? "Evaluated held assets using available observations" : "No held assets. Import holdings or record your positions first."});
+    const items=await generateRecommendations(evaluated);
+    for(const asset of assets.filter(a=>evaluated.includes(a.id)))if(!items.some(r=>r.asset_id===asset.id))skipped.push({symbol:asset.symbol,name:asset.name,code:"factors_missing",reason:"Valid momentum/volatility factors are unavailable; open asset analysis for coverage."});
+    // Rebuild portfolio-wide analytics once, after the asset batch.
+    try {await updateFinancialIntelligencePipeline();}catch(error){logger.warn({event:"recommendations.analytics_failed",err:error},"Recommendation records saved; portfolio analytics refresh failed");}
+    const limited=items.filter(r=>(r.explanation?.rules_matched as {limited_evidence?:boolean})?.limited_evidence).length;
+    logger.info({event:"recommendations.completed",recommendations:items.length,signals:signalsCount,limited,skipped:skipped.length,tracked:tracked.length,duration_ms:Date.now()-started},"Held-asset assessments completed");
+    res.status(201).json({items,count:items.length,signals_count:signalsCount,limited_count:limited,skipped,tracked,technical_only:technicalOnly,message:assets.length?"Assessed applicable holdings using available evidence. Limited-evidence decisions are marked provisional; AI analysis remains available.":"No held assets. Import holdings or record your positions first."});
   } catch (e) {
     next(e);
   }

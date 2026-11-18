@@ -51,6 +51,8 @@ const apiRecToFE = (r) => ({
     id: r.ext_id,
     status: r.status,
     strength: r.strength || null,
+    provisional: !!r.explanation?.rules_matched?.limited_evidence,
+    missingInputs: r.explanation?.rules_matched?.missing_inputs || [],
     action: r.action || r.recommendation_state || null,
     scope: r.scope || (r.symbol ? { kind: 'asset', ref: r.symbol, type: 'equity' } : null),
     title: r.title || (r.recommendation_state && r.symbol ? `${r.recommendation_state} ${r.symbol}` : null),

@@ -10,11 +10,11 @@ import { generateSignals } from "./generateSignals";
  * the indicators computed by processAssetSnapshot (if chained from it, else
  * undefined) so generateSignals doesn't re-fetch them for standalone calls
  * (admin reprocess/backfill/repair paths). */
-export async function generateFeatures(assetId: string, indicators?: Partial<TechnicalIndicators>): Promise<void> {
+export async function generateFeatures(assetId: string, indicators?: Partial<TechnicalIndicators>, refreshIntelligence=true): Promise<void> {
   await aggregateAssetSentiment(assetId);
 
   const cacheData = await generateFeaturesFor(assetId);
   if (cacheData) await cacheAssetFeatures(assetId, cacheData);
 
-  await generateSignals(assetId, indicators);
+  await generateSignals(assetId, indicators, refreshIntelligence);
 }

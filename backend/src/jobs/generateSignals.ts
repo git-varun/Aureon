@@ -9,7 +9,7 @@ import { generateScores } from "./generateScores";
  * instead of making a second live getTechnicalIndicators call. Standalone
  * callers (admin reprocess/backfill/repair) pass none, so it fetches here
  * as Python does. */
-export async function generateSignals(assetId: string, indicators?: Partial<TechnicalIndicators>): Promise<void> {
+export async function generateSignals(assetId: string, indicators?: Partial<TechnicalIndicators>, refreshIntelligence=true): Promise<void> {
   const quote = await prisma.latestQuote.findFirst({ where: { assetId } });
   if (!quote) throw new NotFoundError(`LatestQuote not found for asset: ${assetId}`);
   const symbol = quote.symbol;
@@ -21,5 +21,5 @@ export async function generateSignals(assetId: string, indicators?: Partial<Tech
   signalsDict.updated_at = new Date().toISOString();
   await cacheAssetSignals(assetId, signalsDict);
 
-  await generateScores(assetId);
+  await generateScores(assetId, refreshIntelligence);
 }

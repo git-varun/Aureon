@@ -36,6 +36,7 @@ export default function RecHeader({ rec, status, age }) {
           </span>
           <span className="du3-title" style={{ fontSize: 14.5 }}>{rec.title}</span>
           <RecStatusBadge status={status} />
+          {rec.provisional&&<span title={`Missing context: ${(rec.missingInputs||[]).map(name=>name.replaceAll('_',' ')).join(', ')}`} style={{fontSize:10,color:'var(--aurum-100)'}}>Provisional · limited evidence</span>}
         </div>
         {/* Row 2: impact one-liner */}
         <div className="du3-impact">{fmtImpactOneLine(rec)}</div>

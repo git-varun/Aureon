@@ -2,6 +2,9 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { clearSchemeListCache, clearSchemeHistoryCache, getSchemeList, getSchemeHistory, searchSchemesByName } from "./mfapi";
 import { ProviderError } from "../errors";
 
+const budget=vi.hoisted(()=>({cooldown:false}));
+vi.mock('./redisRateLimit',()=>({isProviderCoolingDown:async()=>budget.cooldown,setProviderCooldown:async()=>{budget.cooldown=true;}}));
+
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
   return {
     ok,
@@ -12,6 +15,7 @@ function jsonResponse(body: unknown, ok = true, status = 200): Response {
 
 describe("mfapi.ts", () => {
   afterEach(() => {
+    budget.cooldown=false;
     clearSchemeListCache();
     clearSchemeHistoryCache();
     vi.unstubAllGlobals();
@@ -113,4 +117,13 @@ describe("mfapi.ts", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
     await expect(searchSchemesByName("anything")).rejects.toThrow(ProviderError);
   });
+});
+
+it('stops catalog and history retries after a real provider 429',async()=>{
+ const request=vi.fn().mockResolvedValue(jsonResponse([],false,429));vi.stubGlobal('fetch',request);
+ await expect(getSchemeList()).rejects.toThrow('rate limited');
+ await expect(getSchemeList()).rejects.toThrow('cooldown');
+ await expect(getSchemeHistory(123)).rejects.toThrow('cooldown');
+ expect(request).toHaveBeenCalledTimes(1);
+ budget.cooldown=false;clearSchemeListCache();clearSchemeHistoryCache();vi.unstubAllGlobals();
 });

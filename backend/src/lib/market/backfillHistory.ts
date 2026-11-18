@@ -1,3 +1,7 @@
+import {getAllNavRecords} from "../marketProviders/amfi";
+import {getSchemeList,getSchemeHistory} from "../marketProviders/mfapi";
+import {matchIsinToSchemeCode} from "../jobs/mfSchemeMatch";
+import {saveQuote} from "../jobs/ingestionRepo";
 import { getPriceHistory as getCoinGeckoHistory } from "../marketProviders/coingecko";
 import { getPriceHistory as getBinanceHistory } from "../marketProviders/binancePrice";
 import { getPriceHistory as getTwelveHistory } from "../marketProviders/twelvedata";
@@ -26,6 +30,26 @@ const HISTORY_PROVIDERS: Partial<Record<string, (symbol: string, period: string,
 };
 
 export async function fetchDailyHistory(symbol:string,providerName:string):Promise<HistoryRow[]> {
+  if(providerName==="mfapi") {
+    const config=await prisma.providerConfig.findUnique({where:{providerName:"mfapi"}});
+    if(config && (!config.enabled || ["PLANNED","DISABLED"].includes(config.status)))return [];
+    const asset=await prisma.asset.findUnique({where:{symbol}});
+    const isin=symbol.replace(/_MF$/,""),metadata=asset?.metadata as {amfiSchemeCode?:number;isin?:string}|null;
+    let code=metadata?.isin===isin && Number.isSafeInteger(metadata.amfiSchemeCode)?metadata.amfiSchemeCode:null;
+    if(!code) {
+      try {code=(await getAllNavRecords()).get(isin)?.schemeCode || null;}
+      catch(error){logger.warn({event:"market.fund_mapping_unavailable",provider:"amfi",err:error},"AMFI mapping unavailable; trying exact historical catalog");}
+    }
+    if(!code)code=matchIsinToSchemeCode(isin,await getSchemeList());
+    if(!asset || !code)return [];
+    const rows=(await getSchemeHistory(code)).filter(row=>Number.isFinite(row.nav)&&row.nav>0&&row.date<=new Date()).map(row=>({timestamp:row.date,close:row.nav,volume:null})).sort((a,b)=>a.timestamp.getTime()-b.timestamp.getTime());
+    const latest=rows.at(-1);
+    if(latest) {
+      await saveQuote("mfapi",{symbol,provider:"mfapi",price:latest.close,volume:null,currency:"INR",timestamp:latest.timestamp,retrievedAt:new Date(),priceKind:"nav"});
+      await prisma.asset.update({where:{id:asset.id},data:{metadata:{...((asset.metadata as Record<string,unknown>)||{}),amfiSchemeCode:code,isin,currency:"INR"}}});
+    }
+    return rows;
+  }
   let candidates = [providerName,...(QUOTE_FALLBACK_CANDIDATES[providerName] ?? [])];
   // Prefer the lower-latency history route; use quota-limited crypto history only when needed.
   if (providerName === "nse_direct") candidates = ["yahoo","nse_direct"];

@@ -343,6 +343,7 @@ export const apiService = {
         const pid = portfolioId || getPortfolioId();
         return handleRequest(API.get(`/aureon/assets/${ticker}`, {params: pid ? {portfolio_id: pid} : {}}));
     },
+    getBackfillStatus: (symbol,taskId) => handleRequest(API.get(`/market/symbols/${encodeURIComponent(symbol)}/backfill/${taskId}`)),
     triggerBackfill: (symbol) => handleRequest(API.post(`/market/symbols/${encodeURIComponent(symbol)}/backfill`)),
     refreshMarket: () => handleRequest(API.post('/market/refresh', {}, {timeout: 180000})),
     refreshPrices: () => handleRequest(API.post('/market/refresh', {}, {timeout: 180000})),

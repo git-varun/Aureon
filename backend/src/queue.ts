@@ -1,3 +1,4 @@
+import {runAssetHistory} from "./lib/market/historyJobs";
 import {refreshThemeAssetsTask} from "./jobs/refreshThemeAssets";
 import {refreshMarketDataTask} from "./jobs/refreshMarketData";
 import { discoverAssetCatalogTask } from "./jobs/discoverAssetCatalog";
@@ -211,10 +212,15 @@ const SCHEDULED_JOB_HANDLERS: Record<string, (logId?: number | null) => Promise<
   generateSnapshotHistory: generateSnapshotHistoryTask,
 };
 
-export function startScheduledJobsWorker(): Worker<{logId?: number} | undefined, void> {
-  return new Worker<{logId?: number} | undefined, void>(
+export function startScheduledJobsWorker(): Worker<{logId?: number;symbol?:string} | undefined, void> {
+  return new Worker<{logId?: number;symbol?:string} | undefined, void>(
     SCHEDULED_JOBS_QUEUE_NAME,
-    async (job: Job<{logId?: number} | undefined>) => {
+    async (job: Job<{logId?: number;symbol?:string} | undefined>) => {
+      if(job.name==='assetPriceHistory') {
+        if(!job.data?.logId || !job.data.symbol)throw new Error('Price history job needs log ID and symbol');
+        await prisma.jobLog.update({where:{id:job.data.logId},data:{status:'RUNNING',startedAt:new Date()}});
+        await runAssetHistory(job.data.logId,job.data.symbol);return;
+      }
       const handler = SCHEDULED_JOB_HANDLERS[job.name];
       if (!handler) return;
       const logId = job.data?.logId;

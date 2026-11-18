@@ -771,3 +771,44 @@ test('retirement transaction quantities preserve the reported fractional units',
  await page.goto('/transactions');
  await expect(page.locator('.transaction-ledger').getByText('12.3456',{exact:true})).toBeVisible();
 });
+
+test('Decisions groups missing history separately from tracked retirement and derivative signals',async({page})=>{
+ await fixture(page);
+ await page.route('**/api/v1/recommendation/recommendations/generate',route=>route.fulfill({json:{count:2,signals_count:3,limited_count:2,message:'Available evidence; missing context disclosed.',skipped:[{symbol:'AAPL',name:'Apple',code:'history_missing',reason:'11 daily closes; RSI needs 15.'}],tracked:[{symbol:'NPS-FIXTURE',name:'Retirement account',reason:'Statement-valued holding.'}],technical_only:[{symbol:'BTCUSDT-USDM',name:'Bitcoin futures',reason:'Technical signals; margin-aware review required.'}]}}));
+ await page.goto('/decisions');await page.getByRole('button',{name:'Generate signals & recommendations',exact:true}).click();
+ await expect(page.getByRole('status').filter({hasText:'2 assessments'})).toContainText('3 technical signals');
+ await expect(page.getByText('Data needs attention (1)',{exact:true})).toBeVisible();
+ await expect(page.getByText('Statement-valued holding.',{exact:false})).toBeHidden();
+ await page.getByText('Data needs attention (1)',{exact:true}).click();
+ await expect(page.getByRole('button',{name:'Update price history',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Open asset analysis',exact:true})).toHaveAttribute('href','/assets/AAPL');
+});
+
+test('price-history action follows a real job and refreshes the chart only after completion',async({page})=>{
+ await fixture(page);let polls=0,charts=0;
+ const task='f1000000-0000-4000-8000-000000000001';
+ await page.route('**/api/v1/market/symbols/AAPL/backfill',route=>route.fulfill({json:{task_id:task,status:'queued'}}));
+ await page.route('**/api/v1/market/symbols/AAPL/backfill/*',route=>{polls++;return route.fulfill({json:polls===1?{status:'RUNNING'}:{status:'SUCCESS',result:{daily_observations:50,signal_ready:true,required_daily_closes:15}}});});
+ await page.route('**/api/v1/assets/AAPL/chart*',route=>{charts++;return route.fulfill({json:[{timestamp:1735689600,close:100}]});});
+ await page.goto('/assets/AAPL');await page.getByRole('button',{name:'Update price history',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Updating history…',exact:true})).toBeDisabled();
+ await expect(page.getByText('50 daily observations available · indicators ready',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Update price history',exact:true})).toBeEnabled();
+ expect(polls).toBeGreaterThanOrEqual(2);await expect.poll(()=>charts).toBeGreaterThanOrEqual(2);
+});
+
+test('price-history failures are visible and allow retry',async({page})=>{
+ await fixture(page);const task='f1000000-0000-4000-8000-000000000002';
+ await page.route('**/api/v1/market/symbols/AAPL/backfill',route=>route.fulfill({json:{task_id:task,status:'queued'}}));
+ await page.route('**/api/v1/market/symbols/AAPL/backfill/*',route=>route.fulfill({json:{status:'FAILED',error:'Provider quota exhausted; retry after reset.'}}));
+ await page.goto('/assets/AAPL');await page.getByRole('button',{name:'Update price history',exact:true}).click();
+ await expect(page.getByText('Provider quota exhausted; retry after reset.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Update price history',exact:true})).toBeEnabled();
+});
+
+test('Decisions counts one technical signal per asset across wallets',async({page})=>{
+ await fixture(page);
+ await page.route('**/api/v1/portfolio/portfolios/*/positions',route=>route.fulfill({json:['spot','earn'].map(wallet=>({id:wallet,symbol:'BTC-USD',quantity:1,avg_buy_price:90,price:100,price_source:'market',currency:'USD',wallet}))}));
+ await page.route('**/api/v1/assets/batch*',route=>route.fulfill({json:{data:{'BTC-USD':{asset:{sym:'BTC-USD',name:'Bitcoin',price:100,class:'crypto'},signal:{symbol:'BTC-USD',signal_type:'HOLD',rsi_14:50,confidence:75}}}}}));
+ await page.goto('/decisions');await expect(page.getByRole('tab',{name:'Signals 1',exact:true})).toBeVisible();
+});

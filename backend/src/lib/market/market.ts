@@ -13,7 +13,7 @@ import { ingestQuote } from "../../jobs/ingestQuote";
 import { backfillHistory } from "./backfillHistory";
 import { ensureTrackedAsset } from "../jobs/ingestionRepo";
 import { resolveQuoteProvider } from "../marketProviders/routing";
-import { adminBackfillAssets } from "../../jobs/adminMaintenance";
+import {queueAssetHistory} from "./historyJobs";
 
 /** Port of MarketService.get_asset_snapshot. */
 export async function getAssetSnapshot(assetId: string): Promise<Record<string, unknown>> {
@@ -206,10 +206,6 @@ export async function refreshMarket(logId?: number) {
  * existed as a ready-to-call runner but had no HTTP route until now. Same
  * `task_id: null` honesty as refreshMarket() above — the frontend
  * (AssetDetail.jsx's handleBackfill) never reads the response body. */
-export async function triggerBackfill(symbol: string): Promise<{ status: string; symbol: string; task_id: null }> {
-  const normalized = symbol.toUpperCase().trim();
-  const asset = await prisma.asset.findUnique({ where: { symbol: normalized } });
-  if (!asset) throw new NotFoundError("Asset not found");
-  adminBackfillAssets([asset.id]);
-  return { status: "queued", symbol, task_id: null };
+export async function triggerBackfill(symbol:string) {
+  return queueAssetHistory(symbol);
 }

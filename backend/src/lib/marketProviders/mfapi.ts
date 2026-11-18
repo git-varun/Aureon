@@ -1,6 +1,20 @@
+import {isProviderCoolingDown,setProviderCooldown} from "./redisRateLimit";
 import { RequestCache } from "./requestCache";
 import { marketFetch } from "./providerHttp";
 import { ProviderError } from "../errors";
+
+async function assertAvailable() {
+ if(await isProviderCoolingDown("mfapi"))throw new ProviderError("mfapi.in rate limit cooldown is active; retry after the provider resets.");
+}
+async function checkResponse(response:Response) {
+ if(response.status===429) {
+  const header=response.headers?.get("retry-after"),seconds=Number(header);
+  const wait=header&&Number.isFinite(seconds)&&seconds>0?seconds:header?(Date.parse(header)-Date.now())/1000:60;
+  await setProviderCooldown("mfapi",Number.isFinite(wait)?Math.max(1,Math.min(3600,Math.ceil(wait))):60);
+  throw new ProviderError("mfapi.in rate limited; cooldown saved before another request can run.");
+ }
+ if(!response.ok)throw new Error(`HTTP ${response.status}`);
+}
 
 const MFAPI_BASE = "https://api.mfapi.in/mf";
 
@@ -41,13 +55,14 @@ export async function getSchemeList(): Promise<MfapiSchemeListEntry[]> {
   if (catalogCache && catalogCache.expires > Date.now()) return catalogCache.rows;
   if (catalogRequest) return catalogRequest;
   catalogRequest = (async () => {
+    await assertAvailable();
     const rows: MfapiSchemeListEntry[] = [];
     const seen = new Set<number>();
     for (let page = 0; page < MAX_PAGES; page++) {
       // Conservative serial pacing; MFapi publishes no numeric rate allowance.
       if (page > 0) await new Promise(resolve => setTimeout(resolve, 250));
       const res = await marketFetch("mfapi", `${MFAPI_BASE}?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`, { signal: AbortSignal.timeout(30_000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await checkResponse(res);
       const raw: unknown = await res.json();
       if (!Array.isArray(raw)) throw new Error("Invalid scheme catalog response");
       for (const r of raw) {
@@ -79,8 +94,9 @@ export async function getSchemeHistory(schemeCode: number): Promise<MfapiHistory
   if (!Number.isSafeInteger(schemeCode) || schemeCode <= 0) throw new ProviderError("Invalid mutual fund scheme code");
   return historyRequests.get(String(schemeCode), async () => {
   try {
+    await assertAvailable();
     const res = await marketFetch("mfapi", `${MFAPI_BASE}/${schemeCode}`, { signal: AbortSignal.timeout(30_000) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    await checkResponse(res);
     const body = (await res.json()) as { data: Array<{ date: string; nav: string }> };
     if (!Array.isArray(body.data)) throw new ProviderError("MFAPI returned no history list");
     return body.data
@@ -98,8 +114,9 @@ export async function getSchemeHistory(schemeCode: number): Promise<MfapiHistory
  * (see mfSchemeMatch.ts). */
 export async function searchSchemesByName(name: string): Promise<Array<{ schemeCode: number; schemeName: string }>> {
   try {
+    await assertAvailable();
     const res = await marketFetch("mfapi", `${MFAPI_BASE}/search?q=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(15_000) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    await checkResponse(res);
     return (await res.json()) as Array<{ schemeCode: number; schemeName: string }>;
   } catch (e) {
     throw new ProviderError(`mfapi.in search failed for "${name}": ${(e as Error).message}`);
