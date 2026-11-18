@@ -1,3 +1,5 @@
+import {ensureRegionalCatalog} from "./regionalCatalog";
+import {SEED_UNIVERSES} from "./seedUniverses";
 import {getUSMovers} from "../marketProviders/usMovers";
 import { getCatalogPage } from "./catalog";
 import { prisma } from "../../prisma";
@@ -176,10 +178,12 @@ export async function getUniverse(search = "", region = "ALL"): Promise<SearchRe
  * task_id (fire-and-forget UI state only), so null here is not a
  * regression, just an honest reflection of what actually exists. */
 export async function refreshMarket(logId?: number) {
+  await ensureRegionalCatalog();
   const results: Array<{symbol: string; status: string; error?: string}> = [];
   const watchlisted = await prisma.watchlistSymbol.findMany({select:{symbol:true}});
   const tracked = await prisma.asset.findMany({where: {OR: [{isTracked: true}, {symbol:{in:watchlisted.map(w=>w.symbol)}}, {id: {in: (await prisma.position.findMany({select:{assetId:true}})).flatMap(p=>p.assetId?[p.assetId]:[])}}]}});
-  const targets = new Map<string, {symbol: string; name: string; assetClass: string}>([...INDEX_META.map(i=>[i.symbol,{symbol:i.symbol,name:i.displayName,assetClass:'index'}] as const),...tracked.map(a=>[a.symbol,a] as const)]);
+  const regional = [...SEED_UNIVERSES.europe_stoxx100.slice(0,4),...SEED_UNIVERSES.japan_topix100.slice(0,4),...SEED_UNIVERSES.hongkong_hsi.slice(0,4)].map(symbol=>({symbol,name:symbol,assetClass:"equity"}));
+  const targets = new Map<string, {symbol: string; name: string; assetClass: string}>([...INDEX_META.map(i=>[i.symbol,{symbol:i.symbol,name:i.displayName,assetClass:'index'}] as const),...regional.map(a=>[a.symbol,a] as const),...tracked.map(a=>[a.symbol,a] as const)]);
   for (const asset of targets.values()) {
     try {
       const stored = await ensureTrackedAsset(asset.symbol,asset.name,asset.assetClass);

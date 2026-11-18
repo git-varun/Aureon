@@ -216,8 +216,9 @@ export const apiService = {
     fetchNews: () =>
         handleRequest(API.get('/news')),
 
+    refreshNewsForSymbol: symbol => handleRequest(API.post(`/news/${encodeURIComponent(symbol)}/refresh`,{}, {timeout:60000})),
     fetchNewsForSymbol: (symbol) =>
-        handleRequest(API.get(`/news/${symbol}`)),
+        handleRequest(API.get(`/news/${encodeURIComponent(symbol)}`)),
 
     // ── Notifications (V1) ────────────────────────────────────────────────────
     getNotifications: () =>

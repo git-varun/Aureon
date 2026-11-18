@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getAllRecent, getRecentNews } from "../../lib/news/news";
+import { fetchAndStore, getAllRecent, getRecentNews } from "../../lib/news/news";
 
 // Port of app/modules/news/api/news.py — mounted at /api/v1/news (matches
 // Python's router.prefix="/news" + app-level "/api/v1").
@@ -23,4 +23,11 @@ newsRouter.get("/:symbol", async (req, res, next) => {
   } catch (e) {
     next(e);
   }
+});
+
+// Explicit provider refresh; normal page reads remain local and fast.
+newsRouter.post('/:symbol/refresh',async(req,res)=>{
+ const symbol=req.params.symbol.trim().toUpperCase();
+ const added=await fetchAndStore(symbol);
+ res.json({added,items:await getRecentNews(symbol,10)});
 });

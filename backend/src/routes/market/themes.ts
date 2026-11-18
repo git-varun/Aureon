@@ -128,5 +128,5 @@ themesRouter.delete("/themes/:themeId", async (req, res, next) => {
 themesRouter.get("/themes-for/:symbol", async (req, res) => {
   const user = await getCurrentUser();
   const customThemes = await getCustomThemesForUser(user.id);
-  res.json(getThemesForSymbol(req.params.symbol, customThemes));
+  res.json(await getThemesForSymbol(req.params.symbol, customThemes));
 });

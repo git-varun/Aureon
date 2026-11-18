@@ -4,8 +4,7 @@ import { v4 as uuid } from 'uuid';
 import { prisma } from '../../prisma';
 import { executeCompletionJson } from '../ai/aiService';
 import { ValidationError, ConflictError } from '../errors';
-import { quotesQueue } from '../jobs/queues';
-import { resolveQuoteProvider } from '../marketProviders/routing';
+import { scheduledJobsQueue } from '../jobs/queues';
 export const basketSchema = z.object({baskets: z.array(z.object({
   name: z.string().min(3).max(80), description: z.string().min(10).max(350),
   thesis: z.string().min(10).max(350), risk: z.string().min(10).max(250),
@@ -89,8 +88,13 @@ export async function generateThematicBaskets(userId: string, regionRaw: unknown
     const selected = [...new Set(baskets.flatMap(b => b.constituents.map(c => c.symbol)))];
     let warning: string | null = null;
     try {
-      await quotesQueue.addBulk(selected.map(symbol => ({name: 'ingestQuote', data: {symbol, providerName: resolveQuoteProvider(symbol, assets.find(a => a.symbol === symbol)?.assetClass ?? 'equity')}})));
-    } catch { warning = 'Baskets saved, but price refresh could not be queued. Use Refresh market data after the worker connection is restored.'; }
+      for(const themeId of ids){
+        const taskId=uuid();
+        const refresh=await prisma.jobLog.create({data:{jobName:'refresh_theme_assets',taskId,status:'PENDING',resultSummary:{theme_id:themeId,total:baskets[ids.indexOf(themeId)].constituents.length,processed:0}}});
+        try{await scheduledJobsQueue.add('refreshThemeAssets',{logId:refresh.id},{jobId:taskId});}
+        catch(e){await prisma.jobLog.update({where:{id:refresh.id},data:{status:'FAILED',endedAt:new Date(),errorMessage:String(e)}});throw e;}
+      }
+    } catch { warning = 'Baskets saved, but full data refresh could not be queued for every basket. Open the basket and use Refresh basket data.'; }
     await prisma.jobLog.update({where: {id: logId}, data: {status: 'SUCCESS', endedAt: new Date(), durationMs: Date.now() - started, resultSummary: {theme_ids: ids, generation_id: generationId, tracked_assets: selected.length, warning}}});
     return {theme_ids: ids, generation_id: generationId, tracked_assets: selected.length, warning};
   } catch (e) {

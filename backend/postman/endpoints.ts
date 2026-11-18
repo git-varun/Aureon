@@ -118,6 +118,7 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "GET", path: "/api/v1/monitoring/transactions/integrity", folder: "monitoring", name: "Check transaction integrity", expectStatus: [200] },
 
   // --- news ---
+  {method:"POST",path:"/api/v1/news/{{symbol}}/refresh",folder:"news",name:"Refresh provider news for symbol",manual:true,expectStatus:[200]},
   { method: "GET", path: "/api/v1/news", folder: "news", name: "Get recent news", expectStatus: [200] },
   { method: "GET", path: "/api/v1/news/{{symbol}}", folder: "news", name: "Get news for symbol", expectStatus: [200] },
   { method: "GET", path: "/api/v1/news/health", folder: "news", name: "Get news module health", expectStatus: [200] },

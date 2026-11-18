@@ -54,6 +54,7 @@ const CSpinner = ({s=13}) => (
 function normalizeTheme(raw, isSector) {
     if (!raw) return null;
     const constituents = (raw.constituents || raw.instruments || []).map(c => ({
+        ...c,
         sym:    c.symbol || c.sym || c.ticker || '',
         name:   c.name || c.instrument_name || '',
         weight: c.weight || c.allocation || 0,
@@ -274,7 +275,7 @@ const CollectionConstituents = ({rows, show={}, onOpen, emptyText}) => {
                     onMouseEnter={e=>e.currentTarget.style.background='rgba(255,255,255,0.018)'}
                     onMouseLeave={e=>e.currentTarget.style.background=''}>
                     <div style={{minWidth:0}}>
-                        <div style={{fontFamily:'var(--font-mono)',fontSize:12.5,fontWeight:600,color:'var(--ink-00)',letterSpacing:'0.03em'}}>{c.sym}</div>
+                        <button onClick={()=>onOpen?.(c)} className="du3-cta ghost" style={{padding:0,height:'auto',fontFamily:'var(--font-mono)',fontSize:12.5}}>{c.sym}</button>
                         {c.name && <div style={{fontSize:11,color:'var(--ink-30)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{c.name}</div>}
                     </div>
                     {show.weight && (
@@ -289,7 +290,7 @@ const CollectionConstituents = ({rows, show={}, onOpen, emptyText}) => {
                         {fmtRet(c.ret1m)}
                     </span>
                     {show.signal && <span style={{fontSize:9.5,letterSpacing:'0.08em',textTransform:'uppercase',fontWeight:600,color:c.signal?sigColor(c.signal):'var(--ink-40)'}}>{c.signal||'—'}</span>}
-                    <button onClick={()=>onOpen&&onOpen(c)} title="Open in terminal"
+                    <button onClick={()=>onOpen&&onOpen(c)} title="Open asset page" aria-label={`Open ${c.sym} asset`}
                         style={{justifySelf:'end',fontSize:11,padding:'3px 8px',borderRadius:6,background:'rgba(255,255,255,0.04)',border:'1px solid rgba(255,255,255,0.06)',color:'var(--ink-30)',cursor:'pointer',fontFamily:'var(--font-ui)'}}
                         onMouseEnter={e=>{e.currentTarget.style.background='rgba(201,168,106,0.12)';e.currentTarget.style.borderColor='rgba(201,168,106,0.30)';e.currentTarget.style.color='var(--aurum-100)';}}
                         onMouseLeave={e=>{e.currentTarget.style.background='rgba(255,255,255,0.04)';e.currentTarget.style.borderColor='rgba(255,255,255,0.06)';e.currentTarget.style.color='var(--ink-30)';}}>
@@ -436,6 +437,7 @@ const ThemeFundTab = ({fundamentals}) => {
 
 /* ─── Overview tab ───────────────────────────────────────── */
 const ThemeOverviewTab = ({theme, navSeries, constituents, fundamentals}) => {
+    const navigate = useNavigate();
     const f = fundamentals || {};
     return (
         <div style={{display:'grid',gridTemplateColumns:'2fr 1fr',gap:14,alignItems:'start'}}>
@@ -467,7 +469,7 @@ const ThemeOverviewTab = ({theme, navSeries, constituents, fundamentals}) => {
                         {constituents.slice(0,5).map((c,i)=>(
                             <div key={c.sym} style={{display:'grid',gridTemplateColumns:'1.6fr 1fr 0.6fr 0.6fr',gap:10,padding:'9px 0',borderBottom:i<Math.min(4,constituents.length-1)?'1px solid rgba(255,255,255,0.04)':'none',alignItems:'center'}}>
                                 <div>
-                                    <span style={{fontFamily:'var(--font-mono)',fontSize:12,fontWeight:600,color:'var(--ink-00)',letterSpacing:'0.04em'}}>{c.sym}</span>
+                                    <button className="du3-cta ghost" onClick={()=>navigate('/assets/'+encodeURIComponent(c.sym))} style={{padding:0,height:'auto',fontFamily:'var(--font-mono)',fontSize:12}}>{c.sym}</button>
                                     <span style={{fontSize:10.5,color:'var(--ink-40)',marginLeft:7}}>{c.name}</span>
                                 </div>
                                 <div style={{display:'flex',alignItems:'center',gap:6}}>
@@ -707,7 +709,7 @@ export default function ThemeDetail() {
             ? () => apiService.getMarketSectorDetail(sectorName)
             : () => apiService.getMarketTheme(themeId);
         fn()
-            .then(raw => setThemeState(mkDone(normalizeTheme(raw, isSector))))
+            .then(raw => {setThemeState(mkDone(normalizeTheme(raw, isSector)));setRefreshTask(raw.refresh_task_id || null);})
             .catch(err => setThemeState(mkErr(err)));
     }, [themeId, sectorName, isSector,refreshTick]);
 
@@ -772,7 +774,7 @@ export default function ThemeDetail() {
                     : <CollectionConstituents
                         rows={theme.constituents}
                         show={{weight:true, signal:true}}
-                        onOpen={c => navigate(`/markets/terminal/${c.sym}`)}
+                        onOpen={c => navigate(`/assets/${encodeURIComponent(c.sym)}`)}
                         emptyText="No holdings resolved for this theme yet."/>;
 
             case 'signals':

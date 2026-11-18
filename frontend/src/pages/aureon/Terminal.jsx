@@ -355,11 +355,16 @@ function RecommendationPanel({ sym, recs }) {
 }
 
 function NewsPanel({ sym, news, newsStatus, newsRetry }) {
+    const [refreshing,setRefreshing]=useState(false);
+    const [refreshError,setRefreshError]=useState(null);
+    const refresh=async()=>{setRefreshing(true);setRefreshError(null);try{await apiService.refreshNewsForSymbol(sym);newsRetry();}catch(e){setRefreshError(e.message);}finally{setRefreshing(false);}};
     const sc = { positive: 'var(--sage-500)', negative: 'var(--crimson-500)', neutral: 'var(--ink-40)' };
     return (
         <PanelSection label="News" status={newsStatus} retry={newsRetry} pb={14}>
+            <button className="du3-cta ghost" style={{fontSize:10.5,height:26,marginBottom:8}} disabled={refreshing} onClick={refresh}>{refreshing?'Fetching news…':'Refresh news'}</button>
+            {refreshError && <p role="alert" style={{fontSize:11}}>{refreshError}</p>}
             {!news?.length ? (
-                <div style={{ fontSize: 11.5, color: 'var(--ink-50)', lineHeight: 1.5 }}>No news available for {sym}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--ink-50)', lineHeight: 1.5 }}>No stored news for {sym}. Refresh to check providers.</div>
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
                     {news.slice(0, 5).map((n, i) => {
@@ -393,18 +398,18 @@ function ThemeExposurePanel({ sym, themes, themesStatus, themesRetry }) {
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {themes.slice(0, 3).map(t => {
-                        const rel = t.relevance ?? t.rel ?? 0.5;
+                        const rel = t.weight;
                         const trend = t.trend || 'neutral';
                         return (
                             <div key={t.id || t.name} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div style={{ fontSize: 12, color: 'var(--ink-10)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.name}</div>
+                                    <a href={'/markets/themes/'+encodeURIComponent(t.id)} style={{fontSize:12,color:'var(--ink-10)',fontWeight:500}}>{t.name}</a><div title={t.correlation_method} style={{fontSize:10,color:'var(--ink-40)',marginTop:3}}>Correlation {t.correlation == null ? 'unavailable' : t.correlation.toFixed(2)} · {t.samples || 0} matched returns</div>
                                     <div style={{ height: 3, borderRadius: 999, background: 'rgba(255,255,255,0.06)', marginTop: 5 }}>
-                                        <div style={{ width: `${Math.round(rel * 100)}%`, height: '100%', borderRadius: 'inherit', background: 'var(--aurum-500)', opacity: 0.6 }} />
+                                        <div style={{ width: `${rel == null ? '—' : `${Math.round(rel * 100)}% weight`}`, height: '100%', borderRadius: 'inherit', background: 'var(--aurum-500)', opacity: 0.6 }} />
                                     </div>
                                 </div>
                                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: tc[trend] || 'var(--ink-40)', flexShrink: 0, minWidth: 28, textAlign: 'right' }}>
-                                    {Math.round(rel * 100)}%
+                                    {rel == null ? '—' : `${Math.round(rel * 100)}% weight`}
                                 </span>
                             </div>
                         );

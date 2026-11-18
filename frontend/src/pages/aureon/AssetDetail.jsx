@@ -622,6 +622,9 @@ function AITakeSection({ticker, rec, active, apply, openModal}) {
 
 /* ── NewsSection ──────────────────────────────────────────────── */
 function NewsSection({ticker}) {
+    const [refreshing,setRefreshing]=useState(false);
+    const [refreshError,setRefreshError]=useState(null);
+    const refresh=async()=>{setRefreshing(true);setRefreshError(null);try{const r=await apiService.refreshNewsForSymbol(ticker);setState(mkD(r.items));}catch(e){setRefreshError(e.message);}finally{setRefreshing(false);}};
     const [state, setState] = useState(mkL());
     const [attempt, setAttempt] = useState(0);
 
@@ -657,6 +660,7 @@ function NewsSection({ticker}) {
     return (
         <SectionCard
             id="section-news" eyebrow="Market" title="News" status={status} retry={retry}
+            action={<div><button className="du3-cta ghost" disabled={refreshing} onClick={refresh}>{refreshing?'Fetching news…':'Refresh news'}</button>{refreshError && <p role="alert">{refreshError}</p>}</div>}
             meta={status === 'ok' ? <span style={{fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--ink-40)'}}>{items.length} article{items.length !== 1 ? 's' : ''}</span> : null}
         >
             <div style={{display: 'flex', flexDirection: 'column'}}>
@@ -710,7 +714,7 @@ function ThemesSection({ticker, navigate}) {
         >
             <div style={{display: 'flex', flexDirection: 'column'}}>
                 {themes.map((t, i) => {
-                    const ret = t.ret1m ?? 0;
+                    const ret = t.ret1m;
                     const trendCol = ret > 0 ? 'var(--sage-500)' : ret < 0 ? 'var(--crimson-500)' : 'var(--ink-40)';
                     const trendGlyph = ret > 0 ? '↑' : ret < 0 ? '↓' : '→';
                     return (
@@ -720,10 +724,10 @@ function ThemesSection({ticker, navigate}) {
                             onMouseLeave={e => e.currentTarget.style.opacity = '1'}>
                             <div style={{flex: 1, minWidth: 0}}>
                                 <div style={{fontSize: 13.5, color: 'var(--ink-00)', fontWeight: 500}}>{t.name}</div>
-                                {t.desc && <div style={{fontSize: 11.5, color: 'var(--ink-40)', marginTop: 2}}>{t.desc}</div>}
+                                {t.desc && <div style={{fontSize: 11.5, color: 'var(--ink-40)', marginTop: 2}}>{t.desc}</div>}<small title={t.correlation_method}>Correlation: {t.correlation == null ? 'unavailable' : t.correlation.toFixed(2)} · {t.samples || 0} matched returns</small>
                             </div>
                             <span style={{fontSize: 11, color: trendCol, fontFamily: 'var(--font-mono)', width: 60, textAlign: 'right', flexShrink: 0}}>
-                                {trendGlyph} {(Math.abs(ret) * 100).toFixed(1)}%
+                                {ret == null ? (t.weight == null ? '—' : `${(t.weight * 100).toFixed(1)}% weight`) : `${trendGlyph} ${(Math.abs(ret)*100).toFixed(1)}%`}
                             </span>
                             <IcoExternal sz={10}/>
                         </button>

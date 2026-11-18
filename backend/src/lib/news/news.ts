@@ -1,3 +1,4 @@
+import type {news as NewsRecord} from "../../generated/prisma";
 import { SentimentIntensityAnalyzer } from "vader-sentiment";
 import { prisma } from "../../prisma";
 import { ProviderError } from "../errors";
@@ -60,6 +61,7 @@ export async function fetchAndStore(symbolRaw: string): Promise<number> {
   // Every live provider genuinely errored (not merely returned zero
   // articles) — surface this loudly instead of returning 0, which would be
   // indistinguishable from a genuine "no news today".
+  if (attempted === 0) throw new ProviderError("No news providers are enabled; enable Yahoo or configure Finnhub in Connections");
   if (attempted > 0 && failedProviders.length === attempted) {
     throw new ProviderError(
       `All ${attempted} news provider(s) failed for symbol=${symbol}: ${failedProviders.join(", ")}`,
@@ -86,7 +88,12 @@ export async function fetchAndStore(symbolRaw: string): Promise<number> {
   let newCount = 0;
   for (const payload of allPayloads) {
     const exists = await prisma.news.findUnique({ where: { url: payload.url } });
-    if (exists) continue;
+    if (exists) {
+      // Providers can return one article for several exact related tickers.
+      // Preserve each confirmed association instead of losing later symbols.
+      await prisma.$executeRaw`UPDATE news.news SET symbols=concat_ws(',',NULLIF(symbols,''),${symbol}) WHERE id=${exists.id} AND NOT (${symbol}=ANY(string_to_array(replace(COALESCE(symbols,''),' ',''),',')))`;
+      continue;
+    }
 
     const titleKey = normalizeNewsTitle(payload.title);
     if (titleKey && seenTitleKeys.has(titleKey)) continue;
@@ -136,21 +143,17 @@ export function normalizeNewsTitle(title: string): string {
 
 /** Port of NewsService._link_news_assets. */
 export async function linkNewsAssets(symbol: string): Promise<void> {
-  const quote = await prisma.latestQuote.findUnique({ where: { symbol } });
-  if (!quote || !quote.assetId) return;
+  const asset = await prisma.asset.findUnique({ where: { symbol } });
+  if (!asset) return;
 
-  const recentNews = await prisma.news.findMany({
-    where: { symbols: { contains: symbol } },
-    orderBy: { published_at: "desc" },
-    take: 50,
-  });
+  const recentNews = await getRecentNews(symbol,50);
   for (const article of recentNews) {
     const exists = await prisma.news_assets.findUnique({
-      where: { news_id_asset_id: { news_id: article.id, asset_id: quote.assetId } },
+      where: { news_id_asset_id: { news_id: article.id, asset_id: asset.id } },
     });
     if (exists) continue;
     try {
-      await prisma.news_assets.create({ data: { news_id: article.id, asset_id: quote.assetId } });
+      await prisma.news_assets.create({ data: { news_id: article.id, asset_id: asset.id } });
     } catch (e) {
       // Concurrent fetch_news cycle linked the same (news_id, asset_id)
       // between our findUnique check and this create — the pair is unique,
@@ -185,11 +188,8 @@ function serializeNews(r: {
 
 /** Port of NewsService.get_recent_news. */
 export async function getRecentNews(symbol: string, limit = 10) {
-  const rows = await prisma.news.findMany({
-    where: { symbols: { contains: symbol } },
-    orderBy: { published_at: "desc" },
-    take: limit,
-  });
+  const canonical=symbol.trim().toUpperCase();
+  const rows = await prisma.$queryRaw<NewsRecord[]>`SELECT * FROM news.news WHERE ${canonical}=ANY(string_to_array(replace(UPPER(COALESCE(symbols,'')),' ',''),',')) ORDER BY published_at DESC NULLS LAST LIMIT ${limit}`;
   return rows.map(serializeNews);
 }
 

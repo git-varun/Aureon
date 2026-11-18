@@ -312,3 +312,51 @@ test('Market explorer preserves the selected asset beyond Terminal first page',a
     await expect(page.getByRole('button',{name:'Candle',exact:true})).toBeVisible();
     await expect(page.getByText('Reliance Industries',{exact:true}).first()).toBeVisible();
 });
+
+test('Market Europe, Asia and All regions render their scoped catalog rows',async({page})=>{
+    await fixture(page);
+    await page.route('**/api/v1/market/universe**',route=>{
+        const region=new URL(route.request().url()).searchParams.get('region');
+        const symbols=region==='EU'?['ASML.AS']:region==='AS'?['7203.T']:region==='ALL'?['ASML.AS','7203.T']:['RELIANCE.NS'];
+        return route.fulfill({json:{items:symbols.map(sym=>({sym,name:`${sym} catalog`,class:'stocks',price:null,region})),total:symbols.length,page:1,total_pages:1,filters:{}}});
+    });
+    await page.goto('/markets');
+    for(const [label,symbols] of [['Europe',['ASML.AS']],['Asia',['7203.T']],['All regions',['ASML.AS','7203.T']]]){
+        await page.getByRole('button',{name:label,exact:true}).click();
+        for(const symbol of symbols)await expect(page.locator('.mkt-row').filter({hasText:symbol})).toBeVisible();
+    }
+});
+
+test('basket overview and Holdings open the exact asset page',async({page})=>{
+    await fixture(page);
+    await page.route('**/api/v1/market/themes/capex',route=>route.fulfill({json:{id:'capex',name:'Capex fixture',constituents:[{sym:'AAPL',name:'Apple',weight:1,price:100,rsi:50}],fundamentals:{pe:20}}}));
+    await page.goto('/markets/themes/capex');
+    await page.getByRole('button',{name:'AAPL',exact:true}).click();
+    await expect(page).toHaveURL(/\/assets\/AAPL$/);
+    await page.goto('/markets/themes/capex');
+    await page.getByRole('button',{name:'Holdings',exact:true}).click();
+    await page.getByRole('button',{name:'Open AAPL asset',exact:true}).click();
+    await expect(page).toHaveURL(/\/assets\/AAPL$/);
+});
+
+test('asset news can refresh an empty store and provider failures remain visible',async({page})=>{
+    await fixture(page);
+    let fail=true;
+    await page.route('**/api/v1/news/AAPL/refresh',route=>fail?route.fulfill({status:502,json:{detail:'News provider unavailable'}}):route.fulfill({json:{added:1,items:[{id:1,title:'Apple fixture news',source:'fixture',url:'https://example.test/news',published_at:'2026-11-18T08:00:00Z'}]}}));
+    await page.goto('/assets/AAPL');
+    const panel=page.locator('#section-news');
+    await panel.getByRole('button',{name:'Refresh news',exact:true}).click();
+    await expect(panel.getByRole('alert')).toContainText('News provider unavailable');
+    fail=false;
+    await panel.getByRole('button',{name:'Refresh news',exact:true}).click();
+    await expect(panel.getByText('Apple fixture news',{exact:true})).toBeVisible();
+});
+
+test('Terminal renders named theme links, actual weight and unavailable correlation',async({page})=>{
+    await installTerminalCatalog(page);
+    await page.route('**/api/v1/market/themes-for/AAPL',route=>route.fulfill({json:[{id:'capex',name:'Capex fixture',weight:0.25,correlation:null,samples:3}]}));
+    await page.goto('/terminal/AAPL');
+    await expect(page.getByRole('link',{name:'Capex fixture'})).toHaveAttribute('href','/markets/themes/capex');
+    await expect(page.getByText('25% weight',{exact:true})).toBeVisible();
+    await expect(page.getByText('Correlation unavailable · 3 matched returns',{exact:true})).toBeVisible();
+});

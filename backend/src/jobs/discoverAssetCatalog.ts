@@ -1,3 +1,4 @@
+import {ensureRegionalCatalog} from "../lib/market/regionalCatalog";
 import {invalidatePortfolioCaches} from "../lib/portfolioCache";
 import {getAllNavRecords, type AmfiNavRecord} from "../lib/marketProviders/amfi";
 import { getSchemeList, type MfapiSchemeListEntry } from "../lib/marketProviders/mfapi";
@@ -42,7 +43,7 @@ export async function discoverAssetCatalog(logId: number): Promise<Record<string
     ['coingecko', 'https://api.coingecko.com/api/v3/coins/list'],
     ['amfi', ''],
   ];
-  const result: Record<string, unknown> = {};
+  const result: Record<string, unknown> = {regional_curated: await ensureRegionalCatalog()};
   for (const [source, url] of sources) {
     try {
       let assets: CatalogAsset[];

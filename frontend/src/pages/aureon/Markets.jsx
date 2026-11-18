@@ -221,7 +221,7 @@ export default function Markets() {
 
     useEffect(() => { let cancelled=false; apiService.getMarketMovers(region).then(d=>{if(!cancelled)setMovers(mkSection(d));}).catch(e=>{if(!cancelled)setMovers(mkError(e));}); return ()=>{cancelled=true;}; }, [region]);
 
-    useEffect(()=>{let cancelled=false; Promise.all([apiService.getMarketContext(region),apiService.getMarketStatus()]).then(([context,status])=>{if(!cancelled){setMarketContext(context);setServiceStatus(status);}}).catch(()=>{}); return()=>{cancelled=true;};},[region,refreshTask]);
+    useEffect(()=>{let cancelled=false; Promise.allSettled([apiService.getMarketContext(region),apiService.getMarketStatus()]).then(([context,status])=>{if(!cancelled){if(context.status==='fulfilled')setMarketContext(context.value);if(status.status==='fulfilled')setServiceStatus(status.value);}}).catch(()=>{}); return()=>{cancelled=true;};},[region,refreshTask]);
     useEffect(()=>{if(!refreshTask)return;let cancelled=false;const check=async()=>{try{const r=await apiService.getJobLogs('refresh_market_data',10);const log=(r.logs||r.data||r||[]).find(l=>l.task_id===refreshTask);if(!log||cancelled)return;const p=log.result_summary||{};setRefreshMessage(`${log.status} · ${p.processed||0}/${p.total||'?'} assets · ${p.updated||0} updated · ${p.failed||0} failed`);if(['SUCCESS','FAILED','SKIPPED'].includes(log.status)){setRefreshTask(null);setRefreshing(false);fetchIndices();fetchMovers();fetchSectors();fetchUniverse();}}catch(e){if(!cancelled)setRefreshMessage(e.message);}};check();const timer=setInterval(check,3000);return()=>{cancelled=true;clearInterval(timer);};},[refreshTask,fetchIndices,fetchMovers,fetchSectors,fetchUniverse]);
 
     /* Region change handler — resets filters inline to avoid setState-in-effect */
@@ -266,7 +266,7 @@ export default function Markets() {
         s.key === key ? {key, dir: s.dir === 'asc' ? 'desc' : 'asc'} : {key, dir: key === 'sym' ? 'asc' : 'desc'}
     );
 
-    const fmtPrice = (u) => fmt(u.price,u.currency || (u.region==='IN'?'INR':'USD'));
+    const fmtPrice = (u) => u.price == null ? '—' : u.class==='index' ? `${Number(u.price).toLocaleString()} pts` : fmt(u.price,u.currency || (u.region==='IN'?'INR':'USD'));
 
     return (
         <>

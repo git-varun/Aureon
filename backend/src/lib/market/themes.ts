@@ -1,3 +1,4 @@
+import {datedReturnCorrelation} from "./correlation";
 import {inferExchangeRegion} from "../currency";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
@@ -297,6 +298,7 @@ export async function getThemeDetail(
   const related = [...Object.values(SYSTEM_THEMES), ...Object.values(customThemes)].filter(t => t.id !== theme.id).map(t => ({id: t.id, name: t.name, shared_symbols: t.symbols.filter(sym => theme.symbols.includes(sym))})).filter(t => t.shared_symbols.length).sort((a,b) => b.shared_symbols.length - a.shared_symbols.length);
   return {
     fundamentals, related,
+    refresh_task_id:(await prisma.jobLog.findFirst({where:{jobName:'refresh_theme_assets',status:{in:['PENDING','RUNNING']},resultSummary:{path:['theme_id'],equals:theme.id},startedAt:{gte:new Date(Date.now()-7200000)}},orderBy:{startedAt:'desc'}}))?.taskId ?? null,
     id: theme.id,
     name: theme.name,
     desc: theme.desc,
@@ -422,16 +424,19 @@ export async function deleteTheme(themeId: string, userId: string): Promise<void
 }
 
 /** Port of MarketService.get_themes_for_symbol. */
-export function getThemesForSymbol(symbolRaw: string, customThemes: Record<string, CustomTheme>): string[] {
+export async function getThemesForSymbol(symbolRaw: string, customThemes: Record<string, CustomTheme>) {
   const symbol = symbolRaw.toUpperCase().trim();
-  const matched: string[] = [];
-  for (const t of Object.values(SYSTEM_THEMES)) {
-    if (t.symbols.includes(symbol)) matched.push(t.name);
-  }
-  for (const t of Object.values(customThemes)) {
-    if (t.symbols.includes(symbol)) matched.push(t.name);
-  }
-  return matched;
+  const matched=[...Object.values(SYSTEM_THEMES),...Object.values(customThemes)].filter(t=>t.symbols.includes(symbol));
+  if(!matched.length)return [];
+  const asset=await prisma.asset.findUnique({where:{symbol}});
+  const history=asset?await prisma.priceHistory.findMany({where:{assetId:asset.id,timestamp:{gte:new Date(Date.now()-90*86400000)}},orderBy:{timestamp:'asc'}}):[];
+  const prices=Object.fromEntries(history.map(h=>[h.timestamp.toISOString().slice(0,10),Number(h.price)]));
+  return Promise.all(matched.map(async t=>{
+    let stats:{correlation:number|null;samples:number}={correlation:null,samples:0};
+    try{const nav=await getThemeNav(t.id,90,customThemes);stats=datedReturnCorrelation(prices,Object.fromEntries(nav.dates.map((date,i)=>[date,nav.nav[i]])));}
+    catch(e){if(!(e instanceof NotFoundError))throw e;}
+    return {id:t.id,name:t.name,desc:t.desc,weight:t.weights[symbol]??null,relationship:'constituent',ret1m:null,...stats,correlation_method:'90-day Pearson correlation of matched daily local-currency returns; basket includes this constituent. Minimum 20 return pairs; excludes FX, fees and dividends.'};
+  }));
 }
 
 export { resolveTheme, computeRet1m };
