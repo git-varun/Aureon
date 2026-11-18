@@ -242,13 +242,13 @@ export const apiService = {
     runMonthlyAI: () =>
         handleRequest(API.post('/ai/monthly', {}, {timeout: 180000})),
 
-    askAboutContext: (contextType, contextId, question, history = []) =>
+    askAboutContext: (contextType, contextId, question, history = [], requestId) =>
         handleRequest(API.post('/ai/qa', {
             history,
             context_type: contextType,
             context_id: contextId,
             question
-        }, {timeout: 180000})),
+        }, {timeout: 180000,headers:requestId?{'X-Request-Id':requestId}:undefined})),
 
     submitAiFeedback: (generationId, rating, comment) =>
         handleRequest(API.post('/ai/feedback', {

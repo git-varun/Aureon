@@ -360,3 +360,46 @@ test('Terminal renders named theme links, actual weight and unavailable correlat
     await expect(page.getByText('25% weight',{exact:true})).toBeVisible();
     await expect(page.getByText('Correlation unavailable · 3 matched returns',{exact:true})).toBeVisible();
 });
+
+test('Settings opens directly and portfolio switching stays in Management',async({page})=>{
+    await fixture(page);
+    const second='b1000000-0000-4000-8000-000000000099';
+    await page.route('**/api/v1/portfolio/portfolios*',route=>route.fulfill({json:[{id:portfolioId,name:'Primary portfolio'},{id:second,name:'Other portfolio'}]}));
+    await page.goto('/markets');
+    const sidebar=page.locator('aside');
+    await expect(sidebar.getByRole('combobox')).toHaveCount(0);
+    await sidebar.getByRole('button',{name:'Settings',exact:true}).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.getByRole('button',{name:'Management',exact:true}).click();
+    await page.getByRole('combobox',{name:'Active portfolio',exact:true}).selectOption(second);
+    await expect(sidebar.getByRole('button',{name:'Other portfolio',exact:true})).toBeVisible();
+    expect(await page.evaluate(()=>localStorage.getItem('active_portfolio_id'))).toBe(second);
+});
+
+test('chat exposes a correlated request reference and preserves failed questions',async({page})=>{
+    await fixture(page);let capturedId;let fail=true;
+    await page.route('**/api/v1/ai/qa',route=>{
+        capturedId=route.request().headers()['x-request-id'];
+        return fail?route.fulfill({status:502,json:{detail:'Provider unavailable'}}):route.fulfill({json:{response:'Fixture response',generation_id:'fixture-generation'}});
+    });
+    await page.goto('/markets');
+    await page.getByRole('button',{name:'Ask Aureon',exact:true}).click();
+    const input=page.getByRole('textbox',{name:'Question for Aureon'});
+    await input.fill('Fixture question');await page.getByRole('button',{name:'Send',exact:true}).click();
+    await expect(page.getByRole('alert')).toContainText('Provider unavailable');
+    await expect(input).toHaveValue('Fixture question');
+    await page.getByText(/Request failed/).click();
+    await expect(page.getByText(capturedId,{exact:true})).toBeVisible();
+    fail=false;await page.getByRole('button',{name:'Send',exact:true}).click();
+    await expect(page.getByTestId('aureon-answer')).toHaveText('Fixture response');
+    await expect(page.getByText(/Request completed/)).toBeVisible();
+});
+
+test('mobile Settings navigation works without an account drawer',async({page})=>{
+    await fixture(page);await page.setViewportSize({width:390,height:844});
+    await page.goto('/markets');
+    const nav=page.getByRole('navigation',{name:'Mobile navigation'});
+    await nav.getByRole('button',{name:'Settings',exact:true}).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByRole('button',{name:'Account',exact:true})).toHaveCount(0);
+});

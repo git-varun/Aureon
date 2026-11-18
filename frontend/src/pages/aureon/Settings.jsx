@@ -963,7 +963,7 @@ const PortfolioManagementRow = ({p, archivedRow, renamingId, renameValue, setRen
 
 
 function PortfolioManagementSection() {
-    const {refreshPortfolios} = usePortfolio();
+    const {refreshPortfolios,activePortfolioId,switchPortfolio} = usePortfolio();
     const [portfolios, setPortfolios] = useState(null);
     const [newName, setNewName] = useState('');
     const [creating, setCreating] = useState(false);
@@ -1060,6 +1060,9 @@ function PortfolioManagementSection() {
                     title="Portfolio Management"
                     desc="Create, rename, and archive named portfolios"
                 />
+                <label style={{display:'block',fontSize:12,marginBottom:18}}>Active portfolio
+                    <select aria-label="Active portfolio" value={activePortfolioId || ''} onChange={e=>switchPortfolio(e.target.value)} style={{...settingInputStyle,display:'block',width:'100%',marginTop:6}}>{(portfolios||[]).filter(p=>!p.is_archived).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+                </label>
 
                 <div style={{display: 'flex', gap: 8, marginBottom: 20}}>
                     <input value={newName} onChange={e => setNewName(e.target.value)} placeholder="New portfolio name"

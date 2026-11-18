@@ -1,3 +1,4 @@
+import {requestContext} from "../requestContext";
 import { getJob, markJobRan, logJobStart, logJobEnd } from "./config";
 import { isResetInProgress } from "../marketProviders/redisRateLimit";
 import { logger } from "../logger";
@@ -25,16 +26,20 @@ export async function wrapJobExecution<T>(
   }
 
   await markJobRan(jobName);
-
+  const started=Date.now();
+  return requestContext.run({jobId:String(resolvedLogId)},async()=>{
+  logger.info({event:"job.started",job:jobName,log_id:resolvedLogId},"Background job started");
   try {
     const result = await fn();
     const resultRecord = result && typeof result === "object" && !Array.isArray(result) ? (result as Record<string, unknown>) : null;
     await logJobEnd(resolvedLogId, "SUCCESS", { result: resultRecord });
+    logger.info({event:"job.completed",job:jobName,duration_ms:Date.now()-started},"Background job completed");
   } catch (e) {
     logger.error({ job: jobName, logId: resolvedLogId, err: e }, "job failed");
     await logJobEnd(resolvedLogId, "FAILED", { error: (e as Error).message });
     throw e;
   }
+  });
 }
 
 /** Port of _skip_if_disabled. Only meaningful for jobs with a real schedule

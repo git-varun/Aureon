@@ -5,7 +5,7 @@ import path from 'path'
 // Node backend target. Task 10 (2026-08-16) deleted the Python
 // backend/ entirely, so every route below — including the catch-all '/api'
 // line — now targets Node; there is no other backend left to route to.
-const apiProxyTarget = process.env.VITE_API_PROXY_TARGET || 'http://localhost:8010'
+const apiProxyTarget = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8010'
 const frontendPort = parseInt(process.env.FRONTEND_PORT || '3000', 10)
 const isDocker = process.env.RUNNING_IN_DOCKER === 'true'
 
@@ -17,7 +17,8 @@ export default defineConfig({
         alias: {'@': path.resolve(__dirname, 'src')},
     },
     server: {
-        host: '0.0.0.0',
+        host: isDocker ? '0.0.0.0' : '127.0.0.1',
+        strictPort: true,
         port: frontendPort,
         proxy: {
             // More specific paths must be listed before '/api' — Vite/

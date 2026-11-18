@@ -1,3 +1,4 @@
+import {logger} from "../../lib/logger";
 import { prisma } from "../../prisma";
 import { getDecisionMetrics } from "../../lib/ai/decisionMetrics";
 import { Router } from "express";
@@ -60,6 +61,7 @@ aiRouter.post("/ai/monthly", async (req, res, next) => {
 
 aiRouter.post("/ai/qa", async (req, res, next) => {
   try {
+    logger.info({event:"chat.received"},"Chat request received");
     const { context_type: contextType, context_id: contextId, question, history = [] } = req.body ?? {};
     if (typeof contextType !== "string" || typeof contextId !== "string" || typeof question !== "string") {
       throw new RequestValidationError("context_type, context_id, and question are required");

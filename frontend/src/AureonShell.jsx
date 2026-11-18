@@ -28,7 +28,7 @@ const PageSkeleton = () => (
     </div>
 );
 
-function AureonShellInner({userName}) {
+function AureonShellInner() {
     const {holdings, signals, activity, unreadCount} = useAureonData();
     const location = useLocation();
     const contentRef = useRef(null);
@@ -37,7 +37,6 @@ function AureonShellInner({userName}) {
     return (
         <div style={{display: 'flex', height: '100vh', overflow: 'hidden', background: 'var(--canvas)', color: 'var(--ink-10)'}}>
             <Sidebar
-                userName={userName}
                 portfolioCount={holdings.length || null}
                 transactionCount={activity.length || null}
             />
@@ -74,19 +73,19 @@ function AureonShellInner({userName}) {
                     </div>
                 </div>
             </main>
-            <BottomNav unreadCount={unreadCount} signalCount={signals.length} userName={userName}/>
+            <BottomNav unreadCount={unreadCount} signalCount={signals.length}/>
             <Toast/>
             <GlobalAureonChat/>
         </div>
     );
 }
 
-export default function AureonShell({userName}) {
+export default function AureonShell() {
     // V4Provider must wrap AppProvider: store.jsx calls useV4() internally
     return (
         <V4Provider>
             <AppProvider>
-                <AureonChatProvider><AureonShellInner userName={userName}/></AureonChatProvider>
+                <AureonChatProvider><AureonShellInner/></AureonChatProvider>
             </AppProvider>
         </V4Provider>
     );

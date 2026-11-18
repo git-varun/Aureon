@@ -1,6 +1,6 @@
 import "dotenv/config";
 import express from "express";
-import morgan from "morgan";
+import {requestLogging,localApiSecurity} from "./lib/httpMiddleware";
 import Redis from "ioredis";
 import { logger } from "./lib/logger";
 import { portfolioRouter } from "./routes/portfolio";
@@ -26,16 +26,10 @@ import { prisma } from "./prisma";
 const app = express();
 const port = process.env.PORT ?? 8010;
 
-// "combined" plus response-time (ms), appended — apache combined log format
-// has no duration token of its own.
-
-app.use(
-  morgan(':remote-addr - :remote-user [:date[clf]] ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent" :response-time ms', {
-    stream: { write: (msg) => logger.info(msg.trim()) },
-  }),
-);
-
-app.use(express.json());
+app.disable('x-powered-by');
+app.use(requestLogging);
+app.use(localApiSecurity);
+app.use(express.json({limit:'1mb'}));
 app.use("/api/v1/portfolio", portfolioRouter);
 app.use("/api/v1", marketAssetsRouter);
 app.use("/api/v1/market", marketSectorsRouter);
@@ -79,7 +73,7 @@ async function start() {
   await seedDefaultProviders();
   await seedDefaultJobs();
 
-  const server = app.listen(port, () => {
+  const server = app.listen(Number(port),process.env.HOST || "127.0.0.1", () => {
     logger.info({ port }, "backend listening");
   });
 

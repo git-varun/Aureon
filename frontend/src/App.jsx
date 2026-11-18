@@ -17,7 +17,7 @@ export default function App() {
 
     const shell = !onboarded
         ? <Onboarding onDone={handleOnboardingDone}/>
-        : <AureonShell userName=""/>;
+        : <AureonShell/>;
 
     return (
         <>

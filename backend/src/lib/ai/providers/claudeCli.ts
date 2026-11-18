@@ -1,3 +1,4 @@
+import {logger} from "../../logger";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { ConfigurationError, ProviderError, RateLimitError } from "../../errors";
@@ -10,7 +11,11 @@ export function claudeCliFetch(prompt: string, jsonMode: boolean, schema?: Recor
     const args = ["-p", "--safe-mode", "--tools", "", "--disallowedTools", "mcp__*", "--strict-mcp-config", "--no-session-persistence", "--output-format", "json"];
     if (process.env.CLAUDE_MODEL) args.push("--model", process.env.CLAUDE_MODEL);
     if (jsonMode && schema) args.push("--json-schema", JSON.stringify(schema));
-    const child = spawn(process.env.CLAUDE_CLI_PATH || "claude", args, { cwd: tmpdir(), stdio: ["pipe", "pipe", "pipe"], env: { ...process.env } });
+    const started=Date.now();
+    const allowedEnv=['HOME','PATH','USER','LOGNAME','TMPDIR','TMP','TEMP','LANG','LC_ALL','LC_CTYPE','SHELL','TERM','XDG_CONFIG_HOME','XDG_CACHE_HOME','CLAUDE_CONFIG_DIR','CLAUDE_CODE_OAUTH_TOKEN','ANTHROPIC_API_KEY','ANTHROPIC_BASE_URL','NODE_EXTRA_CA_CERTS','SSL_CERT_FILE','HTTPS_PROXY','HTTP_PROXY','ALL_PROXY','NO_PROXY','https_proxy','http_proxy','all_proxy','no_proxy'];
+    const env=Object.fromEntries(allowedEnv.filter(key=>process.env[key]!==undefined).map(key=>[key,process.env[key]]));
+    logger.info({event:'ai.cli_started',provider:'claude_cli',json_mode:jsonMode},'Claude CLI started');
+    const child = spawn(process.env.CLAUDE_CLI_PATH || "claude", args, { cwd: tmpdir(), stdio: ["pipe", "pipe", "pipe"], env });
     let output = "";
     let diagnostic = "";
     let settled = false;
@@ -19,6 +24,7 @@ export function claudeCliFetch(prompt: string, jsonMode: boolean, schema?: Recor
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      logger[err?'warn':'info']({event:err?'ai.cli_failed':'ai.cli_completed',duration_ms:Date.now()-started,error_type:err?.name},err?'Claude CLI failed':'Claude CLI completed');
       if (err) { child.kill("SIGKILL"); reject(err); }
       else resolve(result!);
     };

@@ -20,6 +20,9 @@ import { logger } from "./logger";
 // Express only recognizes error middleware with this exact 4-argument arity.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  if(err?.type==='entity.too.large'){res.status(413).json({detail:'Request body exceeds the 1 MB limit'});return;}
+  if(err?.type==='entity.parse.failed'){res.status(400).json({detail:'Malformed JSON request body'});return;}
+  logger.warn({event:'request.error',err},'API operation failed');
   if (err instanceof NotFoundError) {
     res.status(404).json({ detail: err.message });
     return;
@@ -48,6 +51,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(502).json({ detail: err.message });
     return;
   }
-  logger.error(err);
+  logger.error({event:"request.unhandled_error",err},"Unhandled API error");
   res.status(500).json({ detail: "Internal server error" });
 };

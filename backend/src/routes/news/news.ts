@@ -1,3 +1,4 @@
+import {resolveAssetIdentity} from "../../lib/market/assetIdentity";
 import { Router } from "express";
 import { fetchAndStore, getAllRecent, getRecentNews } from "../../lib/news/news";
 
@@ -27,7 +28,7 @@ newsRouter.get("/:symbol", async (req, res, next) => {
 
 // Explicit provider refresh; normal page reads remain local and fast.
 newsRouter.post('/:symbol/refresh',async(req,res)=>{
- const symbol=req.params.symbol.trim().toUpperCase();
+ const {symbol}=await resolveAssetIdentity(req.params.symbol);
  const added=await fetchAndStore(symbol);
  res.json({added,items:await getRecentNews(symbol,10)});
 });

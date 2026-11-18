@@ -1,3 +1,5 @@
+import {logger} from "../../logger";
+import {requestContext} from "../../requestContext";
 import { randomUUID } from "node:crypto";
 import { Queue, QueueEvents, Worker } from "bullmq";
 import { bullmqConnection } from "../../jobs/queues";
@@ -5,7 +7,7 @@ import { ProviderError, RateLimitError, ConfigurationError } from "../../errors"
 import { claudeCliFetch } from "./claudeCli";
 import type { FetchUsage } from "./gemini";
 
-interface Completion { prompt: string; jsonMode: boolean; schema?: Record<string, unknown> }
+interface Completion { requestId?:string; prompt: string; jsonMode: boolean; schema?: Record<string, unknown> }
 const name = "q_claude_completion";
 export const claudeCompletionQueue = new Queue<Completion>(name, { connection: bullmqConnection });
 let events: QueueEvents | undefined;
@@ -21,13 +23,23 @@ export async function queuedClaudeCompletion(prompt: string, jsonMode: boolean, 
   if (!(await claudeCompletionQueue.getWorkers()).length) {
     throw new ProviderError("Claude AI worker is offline. Run bun run worker:ai on the Mac where Claude is logged in.");
   }
-  const job = await claudeCompletionQueue.add("completion", { prompt, jsonMode, schema }, { jobId: randomUUID(), attempts: 1, removeOnComplete: { age: 3600, count: 100 }, removeOnFail: { age: 3600, count: 100 } });
+  const job = await claudeCompletionQueue.add("completion", { prompt, jsonMode, schema,requestId:requestContext.getStore()?.requestId }, { jobId: randomUUID(), attempts: 1, removeOnComplete: { age: 3600, count: 100 }, removeOnFail: { age: 3600, count: 100 } });
+  logger.info({event:"ai.provider_queued",job_id:job.id,provider:"claude_cli"},"Claude request queued");
   try {
-    // Queue waiting is separate from the subprocess execution deadline. A
-    // serial worker may legitimately have earlier requests ahead of this one.
-    // claudeCliFetch enforces CLAUDE_TIMEOUT_MS once execution actually starts.
-    return await job.waitUntilFinished(events);
+    // Bound queue/event waiting as well as the CLI subprocess. A lost
+    // completion event must never leave an analysis active indefinitely.
+    const configured=Number(process.env.CLAUDE_QUEUE_TIMEOUT_MS || 600000);
+    const timeout=Number.isFinite(configured)&&configured>0?Math.min(configured,3600000):600000;
+    const result=await job.waitUntilFinished(events,timeout);
+    logger.info({event:"ai.provider_completed",job_id:job.id,provider:"claude_cli"},"Claude reply received");
+    return result;
   } catch (error) {
+    logger.warn({event:"ai.provider_failed",job_id:job.id,provider:"claude_cli",err:error},"Claude request failed");
+    if(error instanceof Error && /timed out/i.test(error.message)){
+      const state=await job.getState();
+      if(state==='waiting'||state==='delayed')await job.remove();
+      throw new ProviderError('Claude queue timed out. Check the AI worker and retry.');
+    }
     const message = error instanceof Error && error.message.startsWith("Claude ") ? error.message : "Claude analysis failed. Check the AI worker, Claude login, and usage limits.";
     if (message.startsWith("Claude usage limit")) throw new RateLimitError(message);
     if (message.startsWith("Claude login") || message.startsWith("Claude CLI could not start")) throw new ConfigurationError(message);
@@ -35,7 +47,7 @@ export async function queuedClaudeCompletion(prompt: string, jsonMode: boolean, 
   }
 }
 export function startClaudeCompletionWorker() {
-  return new Worker<Completion>(name, job => claudeCliFetch(job.data.prompt, job.data.jsonMode, job.data.schema), { connection: bullmqConnection, concurrency: 1 });
+  return new Worker<Completion>(name, job => requestContext.run({requestId:job.data.requestId,jobId:job.id},()=>claudeCliFetch(job.data.prompt, job.data.jsonMode, job.data.schema)), { connection: bullmqConnection, concurrency: 1 });
 }
 export async function aiProviderStatus() {
   const provider = process.env.AI_PROVIDER ?? "claude_cli";

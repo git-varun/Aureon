@@ -1,3 +1,5 @@
+import {logger} from "../logger";
+import {requestContext} from "../requestContext";
 import { resolveAssetIdentity } from "../market/assetIdentity";
 import { createHash } from "node:crypto";
 import { Queue, Worker, type Job } from "bullmq";
@@ -9,7 +11,7 @@ import { ANALYSIS_VERSION, savedAnalysisSchema } from "./analysisContract";
 import { generateAssetAnalysis } from "./aiService";
 
 const QUEUE_NAME = "q_ai_analysis";
-interface AnalysisJob { evidence: AssetEvidence; userId: string | null; fingerprint: string }
+interface AnalysisJob { requestId?:string; evidence: AssetEvidence; userId: string | null; fingerprint: string }
 export const analysisQueue = new Queue<AnalysisJob>(QUEUE_NAME, { connection: bullmqConnection });
 
 function scopeWhere(symbol: string, portfolioId: string | null) {
@@ -46,8 +48,9 @@ export async function startAssetAnalysis(symbol: string, portfolioId: string | n
   // The log must exist before a fast worker can consume the job.
   const log=await prisma.jobLog.create({data:{jobName:"asset_ai_analysis",taskId:fingerprint,status:"PENDING",resultSummary:{symbol:evidence.asset.symbol,portfolio_id:portfolioId}}});
   let job;
-  try {job=await analysisQueue.add("assetAnalysis",{evidence,userId,fingerprint},{jobId:fingerprint,attempts:1,removeOnComplete:{age:604800,count:1000},removeOnFail:{age:604800,count:1000}});}
+  try {job=await analysisQueue.add("assetAnalysis",{evidence,userId,fingerprint,requestId:requestContext.getStore()?.requestId},{jobId:fingerprint,attempts:1,removeOnComplete:{age:604800,count:1000},removeOnFail:{age:604800,count:1000}});}
   catch(e){await prisma.jobLog.update({where:{id:log.id},data:{status:"FAILED",endedAt:new Date(),errorMessage:String(e)}});throw e;}
+  logger.info({event:"ai.analysis_queued",job_id:job.id},"Asset analysis queued");
   await bullmqConnection.set(activeKey(evidence.asset.symbol, portfolioId), job.id!, "EX", 604800);
   return getAnalysisJob(job.id!);
 }
@@ -62,7 +65,8 @@ export async function getAnalysisJob(id: string) {
 }
 
 export function startAnalysisWorker() {
- return new Worker<AnalysisJob>(QUEUE_NAME,async(job:Job<AnalysisJob>)=>{
+ return new Worker<AnalysisJob>(QUEUE_NAME,async(job:Job<AnalysisJob>)=>requestContext.run({requestId:job.data.requestId,jobId:job.id},async()=>{
+  logger.info({event:"ai.analysis_started"},"Asset analysis started");
   const {evidence,userId,fingerprint}=job.data;
   await prisma.jobLog.updateMany({where:{taskId:job.id!,status:"PENDING"},data:{status:"RUNNING"}});
   try {
@@ -73,7 +77,8 @@ export function startAnalysisWorker() {
    const now=new Date();const data={...result,generated_at:now.toISOString(),model:generation.model,price_snapshot:{value:evidence.price.value,currency:evidence.price.currency,as_of:evidence.price.as_of,source:evidence.price.source}};
    await prisma.ai_briefings.create({data:{id:generation.id,symbol:evidence.asset.symbol,briefing_type:"single",content:JSON.parse(JSON.stringify({scope:evidence.portfolio_id ?? "all",fingerprint,result:data})),model_used:generation.model,created_at:now,updated_at:now}});
    await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"SUCCESS",endedAt:now,resultSummary:{symbol:evidence.asset.symbol,generation_id:String(result.generation_id),model:generation.model}}});
+   logger.info({event:"ai.analysis_completed",generation_id:String(result.generation_id)},"Asset analysis saved");
    return data;
-  }catch(e){await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"FAILED",endedAt:new Date(),errorMessage:e instanceof Error?e.message:"AI failed"}});throw e;}
- },{connection:bullmqConnection,concurrency:1});
+  }catch(e){logger.warn({event:"ai.analysis_failed",err:e},"Asset analysis failed");await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"FAILED",endedAt:new Date(),errorMessage:e instanceof Error?e.message:"AI failed"}});throw e;}
+ }),{connection:bullmqConnection,concurrency:1});
 }

@@ -8,7 +8,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-aureon}
       PGDATA: /var/lib/postgresql/data/pgdata
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -29,7 +29,7 @@ services:
     container_name: aureon_redis
     command: redis-server --appendonly yes --appendfsync everysec
     ports:
-      - "6378:6379"
+      - "127.0.0.1:6378:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -80,11 +80,14 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@aureon-db:5432/${POSTGRES_DB:-aureon}?options=-c%20timezone%3Dutc
       REDIS_URL: redis://redis:6379/0
       PORT: "8010"
+      HOST: "0.0.0.0"
+      FRONTEND_BASE_URL: http://127.0.0.1:${FRONTEND_PORT:-3000}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
     volumes:
       - ./backend:/app
       - /app/node_modules
     ports:
-      - "${BACKEND_PORT:-8010}:8010"
+      - "127.0.0.1:${BACKEND_PORT:-8010}:8010"
     depends_on:
       aureon-db:
         condition: service_healthy
@@ -152,7 +155,7 @@ services:
     volumes:
       - ./frontend:/app
     ports:
-      - "${FRONTEND_PORT:-3000}:${FRONTEND_PORT:-3000}"
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:${FRONTEND_PORT:-3000}"
     depends_on:
       backend:
         condition: service_started

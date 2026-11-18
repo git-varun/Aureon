@@ -33,6 +33,7 @@ async function isProviderAvailable(name: string): Promise<boolean> {
 /** Port of NewsService.fetch_and_store. */
 export async function fetchAndStore(symbolRaw: string): Promise<number> {
   const symbol = symbolRaw.toUpperCase().trim();
+  logger.info({event:"news.fetch_started",symbol},"News refresh started");
 
   const allPayloads: NormalizedNews[] = [];
   const seenUrls = new Set<string>();
@@ -45,6 +46,7 @@ export async function fetchAndStore(symbolRaw: string): Promise<number> {
     let headlines: NormalizedNews[];
     try {
       headlines = await provider.getNews(symbol);
+      logger.info({event:"news.provider_completed",provider:provider.name,symbol,article_count:headlines.length},"News provider request completed");
     } catch (e) {
       logger.error({ provider: provider.name, symbol, err: e }, "Failed to fetch news");
       failedProviders.push(provider.name);
@@ -124,6 +126,7 @@ export async function fetchAndStore(symbolRaw: string): Promise<number> {
 
   await linkNewsAssets(symbol);
 
+  logger.info({event:"news.fetch_completed",symbol,stored_count:newCount},"News refresh completed");
   return newCount;
 }
 

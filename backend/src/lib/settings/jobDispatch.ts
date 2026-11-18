@@ -118,6 +118,7 @@ async function dispatchWithRunner(jobName: string, runner: (logId: number) => Pr
   }
 
   const log = await logJobStart(jobName, taskId);
+  logger.info({event:"job.dispatched",job:jobName,task_id:taskId,log_id:log.id},"Background job dispatched");
 
   if (requiredProvider) {
     const cfg = await prisma.providerConfig.findUnique({ where: { providerName: requiredProvider } });
@@ -161,6 +162,7 @@ export async function dispatchJob(jobName: string): Promise<string> {
     const log = await prisma.jobLog.create({data: {jobName, taskId, status: "PENDING"}});
     try {
       await scheduledJobsQueue.add(queuedHandler, {logId: log.id}, {jobId: taskId});
+      logger.info({event:"job.queued",job:jobName,task_id:taskId,log_id:log.id},"Background job queued");
     } catch (e) { await logJobEnd(log.id, "FAILED", {error: String(e)}); throw e; }
     return taskId;
   }

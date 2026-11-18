@@ -1,3 +1,4 @@
+import {logger} from "../logger";
 import {getAllNavRecords} from "../marketProviders/amfi";
 import {getSchemeHistory} from "../marketProviders/mfapi";
 import {saveQuote,bulkInsertPriceHistory} from "../jobs/ingestionRepo";
@@ -45,8 +46,9 @@ export async function refreshAssetData(symbolRaw: string) {
     news: async () => supported ? (await fetchAndStore(symbol) > 0 ? "updated" : "no_new_articles") : "not_applicable",
   };
   const steps = Object.fromEntries(await Promise.all(Object.entries(operations).map(async ([name, run]) => {
-    try { return [name, { status: await run(), error: null }]; }
-    catch (err) { return [name, { status: "error", error: err instanceof Error ? err.message.slice(0, 300) : "Provider failed" }]; }
+    const started=Date.now();
+    try { const status=await run();logger.info({event:'asset.refresh_step_completed',symbol,step:name,status,duration_ms:Date.now()-started},'Asset refresh step completed');return [name,{status,error:null}]; }
+    catch (err) {logger.warn({event:'asset.refresh_step_failed',symbol,step:name,duration_ms:Date.now()-started,err},'Asset refresh step failed');return [name, { status: "error", error: err instanceof Error ? err.message.slice(0, 300) : "Provider failed" }]; }
   })));
   await linkNewsAssets(symbol);
   if (supported) {

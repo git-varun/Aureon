@@ -13,6 +13,8 @@ function child() {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); spawn.mockReset(); });
 describe("Claude CLI adapter", () => {
   it("sends prompts on stdin and extracts structured output", async () => {
+    vi.stubEnv('DATABASE_URL','private-database-url');
+    vi.stubEnv('POLYGON_API_KEY','private-market-key');
     const process = child();
     let input = "";
     process.stdin.on("data", chunk => { input += chunk; });
@@ -22,6 +24,9 @@ describe("Claude CLI adapter", () => {
     process.emit("close", 0);
     expect(await result).toEqual(['{"take":"Completed"}', { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 }]);
     expect(input).toBe(prompt);
+    expect(spawn.mock.calls[0][2].env.DATABASE_URL).toBeUndefined();
+    expect(spawn.mock.calls[0][2].env.POLYGON_API_KEY).toBeUndefined();
+    expect(spawn.mock.calls[0][2].env.PATH).toBeDefined();
     const args = spawn.mock.calls[0][1];
     expect(args).toContain("--safe-mode");
     expect(args).toContain("--strict-mcp-config");
