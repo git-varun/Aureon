@@ -1,6 +1,9 @@
 import { prisma } from '../../prisma';
 
 const DAY = 86400000;
+export function isImmutableRecommendationVersion(version: string | null): boolean {
+  return version === 'v2.1.0' || version === 'v2.2.0';
+}
 export interface DatedPrice { timestamp: Date; price: unknown }
 /** Historical evaluation never substitutes today's quote or a future observation. */
 export function priceAsOf(rows: DatedPrice[], cutoff: Date): number | null {
@@ -25,7 +28,7 @@ export async function getDecisionMetrics() {
   const rows = recs.map(r => {
     const series = prices.filter(p => p.assetId === r.asset_id);
     // v2.0 rows were mutable: their current action is not a trustworthy past prediction.
-    const immutable = r.version === 'v2.1.0';
+    const immutable = isImmutableRecommendationVersion(r.version);
     return {id: r.id, symbol: assets.find(a => a.id === r.asset_id)?.symbol ?? r.asset_id, action: r.recommendation_state, status: r.status, created_at: r.created_at?.toISOString(), eligible: immutable, windows: Object.fromEntries([30,90,180].map(d => [String(d), immutable && r.created_at ? evaluateWindow(series, r.created_at, d, r.recommendation_state, now) : {status: 'legacy_record', asset_return: null, directional_return: null}]))};
   });
   const accuracy = [30,90,180].map(days => {
