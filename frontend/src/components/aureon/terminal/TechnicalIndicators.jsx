@@ -18,15 +18,19 @@ export function TechnicalIndicators({symbol,revision,onCalculated}) {
         ['ATR · 14',number(d.atr),d.unavailable?.atr || 'Wilder smoothing · actual OHLC'],
         ['Daily volatility',d.volatility==null?'—':`${number(d.volatility*100)}%`,d.unavailable?.volatility || 'Sample standard deviation of daily returns'],
     ]:[];
-    return <section aria-label="Calculated technical indicators" className="layer-1" style={{padding:16,marginTop:12}}>
-        <div style={{display:'flex',justifyContent:'space-between',gap:10,alignItems:'center'}}><h3 style={{margin:0,fontSize:14}}>Technical indicators</h3><button className="du3-cta ghost" disabled={q.isFetching} onClick={()=>q.refetch()}>{q.isFetching?'Calculating…':'Recalculate'}</button></div>
-        {q.isPending && <p role="status">Calculating from available daily prices and OHLC…</p>}
-        {q.error && <p role="alert">{q.error.message} Refresh asset data to obtain missing history, then retry.</p>}
+    return <section aria-label="Calculated technical indicators" className="layer-1" style={{padding:'12px 14px',marginTop:10}}>
+        <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}><h3 style={{margin:0,fontSize:12,fontWeight:600}}>Technical indicators</h3><button className="du3-cta ghost" style={{height:26,padding:'0 8px',fontSize:10.5}} disabled={q.isFetching} onClick={()=>q.refetch()}>{q.isFetching?'Calculating…':'Recalculate'}</button></div>
+        {q.isPending && <p role="status" style={{fontSize:11}}>Calculating from available daily prices and OHLC…</p>}
+        {q.error && <p role="alert" style={{fontSize:11}}>{q.error.message} Refresh asset data to obtain missing history, then retry.</p>}
         {d && <>
-            <p style={{fontSize:11,color:'var(--ink-30)',lineHeight:1.6}}>Calculated in Aureon · {d.sample_size} daily closes · {d.as_of ? new Date(d.as_of).toLocaleString() : 'Date unavailable'}. Daily indicators are independent of the chart timeframe. Price-based values use native units.</p>
-            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:10}}>{rows.map(([label,value,note])=><div key={label} style={{padding:12,border:'1px solid var(--ink-50)',borderRadius:8}}><div style={{fontSize:11,color:'var(--ink-30)'}}>{label}</div><div style={{fontFamily:'var(--font-mono)',fontSize:17,margin:'7px 0'}}>{value}</div><small style={{color:'var(--ink-30)',lineHeight:1.5}}>{note}</small></div>)}</div>
-            {d.atr_as_of && <p style={{fontSize:11,color:'var(--ink-40)'}}>ATR OHLC bar date: {new Date(d.atr_as_of).toLocaleDateString()}</p>}
-            <details style={{marginTop:10,fontSize:11,color:'var(--ink-30)'}}><summary>Calculation method</summary><p>{d.methodology || d.cadence}</p></details>
+            <p style={{margin:'6px 0 8px',fontSize:10,color:'var(--ink-40)',lineHeight:1.4}}>{d.sample_size} daily closes · {d.as_of ? new Date(d.as_of).toLocaleDateString() : 'Date unavailable'} · Native units</p>
+            <dl style={{margin:0}}>{rows.map(([label,value,note])=><div key={label} title={note || undefined} style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',gap:12,padding:'5px 0',borderBottom:'1px solid rgba(255,255,255,0.04)'}}><dt style={{fontSize:10.5,color:'var(--ink-30)'}}>{label}{label==='RSI · 14' && note && <span style={{marginLeft:6,fontSize:9,color:'var(--ink-40)'}}>{note}</span>}</dt><dd style={{margin:0,fontFamily:'var(--font-mono)',fontSize:11.5,textAlign:'right',overflowWrap:'anywhere'}}>{value}</dd></div>)}</dl>
+            <details style={{marginTop:8,fontSize:10,color:'var(--ink-40)',lineHeight:1.5}}><summary style={{cursor:'pointer'}}>Calculation details</summary>
+                <p>Calculated in Aureon. Daily indicators are independent of the chart timeframe. Price-based values use native units.</p>
+                {rows.map(([label,,note])=>note && <div key={label}><strong>{label}:</strong> {note}</div>)}
+                {d.atr_as_of && <p>ATR OHLC bar date: {new Date(d.atr_as_of).toLocaleDateString()}</p>}
+                <p>{d.methodology || d.cadence}</p>
+            </details>
         </>}
     </section>;
 }
