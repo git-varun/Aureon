@@ -316,7 +316,7 @@ export default function Markets() {
                 ) : (
                     <div style={{display: 'grid', gridTemplateColumns: `repeat(${Math.min(filteredIndices.length, 4)},1fr)`, gap: 10}}>
                         {filteredIndices.slice(0, 4).map(idx => (
-                            <button key={idx.sym} onClick={() => navigate('/terminal/' + encodeURIComponent(idx.sym))}
+                            <button key={idx.sym} onClick={() => navigate('/terminal/' + encodeURIComponent(idx.symbol || idx.sym))}
                                 className="layer-1 mkt-idx"
                                 style={{padding: '14px 16px', textAlign: 'left', cursor: 'pointer', color: 'inherit',
                                     border: '1px solid rgba(255,255,255,0.06)', transition: 'border-color 120ms var(--ease-std)'}}>
@@ -372,7 +372,7 @@ export default function Markets() {
                                 {gainers.length === 0 ? (
                                     <MktEmpty msg="No positive changes among this country’s eligible stored observations."/>
                                 ) : gainers.map(g => (
-                                    <button key={g.sym} className="mkt-mover" onClick={() => navigate('/terminal/' + g.sym)}
+                                    <button key={g.sym} className="mkt-mover" onClick={() => navigate('/terminal/' + encodeURIComponent(g.sym), {state: {asset: g}})}
                                         style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%',
                                             padding: '8px 0', background: 'none', border: 'none',
                                             borderBottom: '1px solid rgba(255,255,255,0.04)',
@@ -398,7 +398,7 @@ export default function Markets() {
                                 {losers.length === 0 ? (
                                     <MktEmpty msg="No negative changes among this country’s eligible stored observations."/>
                                 ) : losers.map(g => (
-                                    <button key={g.sym} className="mkt-mover" onClick={() => navigate('/terminal/' + g.sym)}
+                                    <button key={g.sym} className="mkt-mover" onClick={() => navigate('/terminal/' + encodeURIComponent(g.sym), {state: {asset: g}})}
                                         style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%',
                                             padding: '8px 0', background: 'none', border: 'none',
                                             borderBottom: '1px solid rgba(255,255,255,0.04)',
@@ -794,7 +794,7 @@ export default function Markets() {
                                 />
                             </div>
                         ) : screened.map(u => (
-                            <button key={u.sym} className="mkt-row" onClick={() => navigate('/terminal/' + u.sym)}
+                            <button key={u.sym} className="mkt-row" onClick={() => navigate('/terminal/' + encodeURIComponent(u.sym), {state: {asset: u}})}
                                 style={{display: 'grid', gridTemplateColumns: '1.4fr 0.5fr 0.9fr 0.7fr 0.7fr 0.75fr 0.75fr 0.6fr', gap: 10,
                                     padding: '11px 18px', width: '100%', background: 'transparent', border: 'none',
                                     borderBottom: '1px solid rgba(255,255,255,0.04)', cursor: 'pointer',

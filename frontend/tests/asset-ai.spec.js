@@ -286,3 +286,29 @@ test('saving a Massive key updates the row in place and never crashes Connection
     await expect(row.getByRole('status')).toContainText('Saved. Use Check');
     expect(errors).toEqual([]);
 });
+
+test('Market index selection opens its canonical ticker in Terminal',async({page})=>{
+    await installTerminalCatalog(page);
+    await page.route('**/api/v1/market/indices',route=>route.fulfill({json:[{symbol:'^NSEI',sym:'NIFTY 50',region:'IN',value:25000,dayPct:0.01}]}));
+    await page.goto('/markets');
+    await page.locator('.mkt-idx').filter({hasText:'NIFTY 50'}).click();
+    await expect(page).toHaveURL(/\/terminal\/%5ENSEI$/);
+    await expect(page.getByRole('button',{name:'Candle',exact:true})).toBeVisible();
+});
+
+test('Market explorer preserves the selected asset beyond Terminal first page',async({page})=>{
+    await installTerminalCatalog(page);
+    let universeReads=0;
+    const asset={sym:'RELIANCE.NS',name:'Reliance Industries',region:'IN',class:'stocks',ex:'NSE',currency:'INR',price:1300};
+    await page.route('**/api/v1/market/universe**',route=>{
+        universeReads++;
+        return route.fulfill({json:{items:universeReads<=2?[asset]:[],total:55000,page:1,page_size:10,total_pages:5500,filters:{}}});
+    });
+    // Navigation must work even if a subsequent search is unavailable.
+    await page.route('**/api/v1/market/search**',route=>route.fulfill({status:503,json:{detail:'Search unavailable'}}));
+    await page.goto('/markets');
+    await page.locator('.mkt-row').filter({hasText:'RELIANCE.NS'}).click();
+    await expect(page).toHaveURL(/\/terminal\/RELIANCE\.NS$/);
+    await expect(page.getByRole('button',{name:'Candle',exact:true})).toBeVisible();
+    await expect(page.getByText('Reliance Industries',{exact:true}).first()).toBeVisible();
+});

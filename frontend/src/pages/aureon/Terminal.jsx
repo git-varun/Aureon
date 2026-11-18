@@ -5,7 +5,7 @@ import {AureonChat} from '@/components/aureon/AureonChat';
 import ConciseAnalysis from '@/components/aureon/ConciseAnalysis';
 import {useAssetAnalysis} from '@/hooks/useAssetAnalysis';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { apiService } from '@/api/apiService';
 import { useFmtMoney } from '@/hooks/useFmtMoney';
 import { useAureonData } from '@/hooks/useAureonData';
@@ -671,6 +671,8 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
 export default function Terminal() {
     const navigate=useNavigate();
     const { sym: initialSym } = useParams();
+    const {state: navigationState} = useLocation();
+    const navigatedAsset = navigationState?.asset && navigationState.asset.sym === initialSym ? navigationState.asset : null;
     const [query,       setQuery]       = useState('');
     const [pickedSym,   setPickedSym]   = useState(() => initialSym ? initialSym.trim() : null);
 
@@ -711,8 +713,9 @@ export default function Terminal() {
         const indexEntries = indices
             .filter(idx => !seedSyms.has(idx.symbol || idx.sym))
             .map(idx => ({ sym: idx.symbol || idx.sym, name: idx.sym, ex: idx.region === 'IN' ? 'NSE' : '', region: idx.region || 'IN', class: 'index', sector: 'Market Index', price: idx.value ?? null, dayPct: idx.dayPct ?? null, spark: idx.spark || [], mcap: null }));
-        return [...universe, ...portfolioEntries, ...indexEntries];
-    }, [universe, holdings, indices]);
+        const entries = [...universe, ...portfolioEntries, ...indexEntries];
+        return navigatedAsset && !entries.some(a => a.sym === navigatedAsset.sym) ? [...entries, navigatedAsset] : entries;
+    }, [universe, holdings, indices, navigatedAsset]);
 
     const [remote,setRemote]=useState({query:'',items:[],error:null});
     const results=useMemo(()=>remote.query===query.trim()?remote.items:[],[remote,query]);
