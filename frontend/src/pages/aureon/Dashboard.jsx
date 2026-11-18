@@ -98,31 +98,11 @@ export default function Dashboard() {
         refetch={portfolioSummaryState.refetch}
       />
 
-      {/* 2 · Health · Diversification · Concentration · Allocation Drift */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 12, marginBottom: 16 }}>
-        <PortfolioHealthCard />
-        <DiversificationCard />
-        <ConcentrationCard />
-        <AllocationDriftCard onNavigatePortfolio={() => navigate('/portfolio')} />
-      </div>
-
       {/* 3 · Portfolio progress chart */}
       <PortfolioProgress
         summData={portfolioSummaryState.data}
         summStatus={portfolioSummaryState.status}
       />
-
-      {/* 4 · Market freshness */}
-      <MarketFreshnessSection freshness={freshness} onRefresh={handleRefresh} />
-
-      {/* 5 · Lifecycle strip */}
-      <LifecycleStrip />
-
-      {/* 6 · Cash deployment */}
-      <CashDeploymentCard />
-
-      {/* 7 · Goal progress */}
-      <GoalProgress onNavigateSettings={() => navigate('/settings')} />
 
       {/* 8 · Active recommendations */}
       <SectionHead
@@ -175,6 +155,28 @@ export default function Dashboard() {
       />
       <TopHoldingsRow holdings={holdings} />
 
+      <details className="research-details"><summary>Portfolio health, allocation and goals</summary>
+      {/* 2 · Health · Diversification · Concentration · Allocation Drift */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 12, marginBottom: 16 }}>
+        <PortfolioHealthCard />
+        <DiversificationCard />
+        <ConcentrationCard />
+        <AllocationDriftCard onNavigatePortfolio={() => navigate('/portfolio')} />
+      </div>
+
+      {/* 4 · Market freshness */}
+      <MarketFreshnessSection freshness={freshness} onRefresh={handleRefresh} />
+
+      {/* 5 · Lifecycle strip */}
+      <LifecycleStrip />
+
+      {/* 6 · Cash deployment */}
+      <CashDeploymentCard />
+
+      {/* 7 · Goal progress */}
+      <GoalProgress onNavigateSettings={() => navigate('/settings')} />
+
+      </details>
       {/* 10 · Supporting strip */}
       <SupportingStrip onNavigate={route => navigate('/' + route)} />
 

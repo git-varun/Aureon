@@ -22,7 +22,7 @@ import {Cerr, Sk} from '@/components/aureon/ui';
 import {toast} from 'react-hot-toast';
 
 const PfSection = ({ eyebrow, title, action, children }) => (
-  <section style={{ marginBottom: 32 }}>
+  <section id={title ? `portfolio-${title.toLowerCase().replaceAll(" ", "-")}` : undefined} className="research-section" style={{ marginBottom: 32 }}>
     {(eyebrow || title || action) && (
       <div style={{ display:'flex', alignItems:'flex-end', justifyContent:'space-between', gap:12, marginBottom:16 }}>
         <div>
@@ -104,6 +104,8 @@ export default function Portfolio() {
 
   return (
     <>
+      <nav className="research-tabs" aria-label="Portfolio sections">{[['holdings','Holdings'],['performance','Performance'],['allocation','Allocation'],['portfolio-activity','Activity'],['import-data','Import']].map(([id,label])=><a key={id} href={`#portfolio-${id}`}>{label}</a>)}</nav>
+      {!loading && !sectionError && !holdings.length && <section className="layer-1" style={{padding:24,marginBottom:20}}><h2>Start your portfolio</h2><p className="research-note">Import your holdings or record a transaction to see positions and investment performance.</p><div className="research-toolbar"><button onClick={()=>navigate('/settings#import-data')}>Import holdings</button><button onClick={()=>setShowTrade(true)}>Record transaction</button><button onClick={()=>setShowManual(true)}>Add manual asset</button></div></section>}
       {/* 1 · Freshness bar */}
       <PfFreshnessBar freshness={freshness} onRefresh={handleRefresh} />
 
@@ -124,9 +126,10 @@ export default function Portfolio() {
           />}
 
       {/* 3 · Performance chart */}
-      <PfSection eyebrow="History" title="Performance">
+      {(loading || !!holdings.length || !!netWorth) && <PfSection eyebrow="History" title="Performance">
         <PfPerformanceChart refreshTick={refreshTick} />
-      </PfSection>
+      </PfSection>}
+      {!loading && !holdings.length && !netWorth && <details className="research-details" id="portfolio-performance"><summary>Performance history</summary><p className="research-note">Previous valuations remain available here, including after all positions are closed.</p><PfPerformanceChart refreshTick={refreshTick}/></details>}
 
       {/* 4 · Allocation */}
       <PfSection eyebrow="Breakdown" title="Allocation">
@@ -157,7 +160,7 @@ export default function Portfolio() {
       <PfSection
         eyebrow="Positions"
         title="Holdings"
-        action={<button onClick={() => setShowTrade(true)} className="du3-cta ghost" style={{ fontSize:12, padding:'0 12px', height:28 }}>+ Log transaction</button>}
+        action={<button onClick={() => setShowTrade(true)} className="du3-cta ghost" style={{ fontSize:12, padding:'0 12px', height:28 }}>+ Record transaction</button>}
       >
         {sectionError || (
           <PfHoldingsTable

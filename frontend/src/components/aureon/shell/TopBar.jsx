@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {useLocation} from 'react-router-dom';
+import {useLocation, Link} from 'react-router-dom';
 import {CurrencyMenu} from './CurrencyMenu';
 import {RunMenu} from './RunMenu';
 import {GlobalJobsPill} from './GlobalJobsPill';
@@ -47,7 +47,7 @@ const SUBTITLE_MAP = {
   index:           'Constituents · technical · AI take',
 };
 
-export const TopBar = () => {
+export const TopBar = ({unreadCount = 0}) => {
     const {pathname} = useLocation();
     const [now, setNow] = useState(() => new Date());
     const [paletteOpen, setPaletteOpen] = useState(false);
@@ -98,7 +98,7 @@ export const TopBar = () => {
                             aria-label="Search all assets"
                             onClick={() => setPaletteOpen(true)}
                             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setPaletteOpen(true); }}
-                            placeholder="Search assets, recommendations, activity…"
+                            placeholder="Search assets and app actions…"
                             className={s.searchInput}
                             aria-haspopup="dialog"
                             aria-expanded={paletteOpen}
@@ -108,6 +108,7 @@ export const TopBar = () => {
                 </div>
 
                 <div className={s.actions}>
+                    <Link to="/notifications" aria-label={`Notifications${unreadCount ? ` (${unreadCount} unread)` : ''}`} className="du3-cta ghost" style={{display:'inline-flex',alignItems:'center',gap:5,textDecoration:'none'}}>{I.bell}{unreadCount > 0 && <span>{unreadCount}</span>}</Link>
                     <GlobalJobsPill/>
                     {screenForRunMenu && <RunMenu screen={screenForRunMenu} ticker={ticker}/>}
                     <CurrencyMenu/>

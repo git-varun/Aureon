@@ -1,4 +1,6 @@
-import {AureonChat} from '@/components/aureon/AureonChat';
+import AssetIdentity from '@/components/aureon/shared/AssetIdentity';
+import ConciseAnalysis from '@/components/aureon/ConciseAnalysis';
+import {useChatContextLabel, openResearchChat} from '@/components/aureon/shared/ChatContext';
 /* Aureon — Theme Detail Page (Production)
    Full tab-based layout, UI parity with frozen prototype.
    Connects to real backend endpoints; never fabricates chart or metric data. */
@@ -66,6 +68,7 @@ function normalizeTheme(raw, isSector) {
         name:         raw.name || raw.sector || raw.sector_name || raw.theme_name || '',
         desc:         raw.description || raw.desc || '',
         aiDetails:    raw.ai_details,
+        region:       raw.region || raw.country || raw.ai_details?.content?.region || null,
         count:        raw.constituent_count ?? raw.instrument_count ?? constituents.length,
         ret1m:        raw.ret_1m ?? raw.ret1m ?? raw.return_1m ?? null,
         vsBench:      raw.vs_bench    ?? raw.vs_nifty   ?? raw.vs_benchmark ?? null,
@@ -242,17 +245,14 @@ const CollectionScaffold = ({back, eyebrow, title, sub, metric, confidence, acti
                 {sub && <div style={{fontSize:12.5,color:'var(--ink-30)',marginTop:4}}>{sub}</div>}
             </div>
             {actions?.length > 0 && (
-                <div style={{display:'flex',gap:8,flexShrink:0,marginTop:2,flexWrap:'wrap'}}>
-                    {actions.map((a,i) => <CollAction key={i} {...a}/>)}
+                <div className="collection-actions" style={{display:'flex',gap:8,marginTop:2,flexWrap:'wrap'}}>
+                    {actions.filter(a=>!['Fork basket','Edit theme'].includes(a.label)).map((a,i)=><CollAction key={i} {...a}/>)}<details className="collection-more"><summary>More</summary>{actions.filter(a=>['Fork basket','Edit theme'].includes(a.label)).map(a=><CollAction key={a.label} {...a}/>)}</details>
                 </div>
             )}
         </div>
         {ai?.take && <CollectionAIBanner {...ai}/>}
-        <div style={{display:'flex',gap:0,borderBottom:'1px solid rgba(255,255,255,0.06)',marginBottom:16,flexWrap:'wrap'}}>
-            {tabs.map(([id,label]) => (
-                <button key={id} onClick={()=>setTab(id)} style={{padding:'10px 14px',background:'none',border:'none',cursor:'pointer',fontSize:12.5,color:tab===id?'var(--ink-00)':'var(--ink-40)',borderBottom:'2px solid '+(tab===id?'var(--aurum-500)':'transparent'),fontWeight:tab===id?500:400}}>{label}</button>
-            ))}
-        </div>
+        <nav className="research-tabs" aria-label="Basket sections">{[['overview','Overview'],['holdings','Holdings'],['analysis','Analysis'],['performance','Performance']].map(([id,label])=>{const selected=id==='analysis'?['signals','recommendations','related','fundamentals','technical','ai'].includes(tab):tab===id;return <button key={id} aria-pressed={selected} onClick={()=>setTab(id==='analysis'?(selected?tab:'fundamentals'):id)}>{label}</button>;})}</nav>
+        {['signals','recommendations','related','fundamentals','technical','ai'].includes(tab) && <div className="research-tabs" aria-label="Basket analysis views">{tabs.filter(([id])=>['signals','recommendations','related','fundamentals','technical','ai'].includes(id)).map(([id,label])=><button key={id} aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}</button>)}</div>}
         {children}
         <div style={{height:32}}/>
     </>
@@ -275,8 +275,7 @@ const CollectionConstituents = ({rows, show={}, onOpen, emptyText}) => {
                     onMouseEnter={e=>e.currentTarget.style.background='rgba(255,255,255,0.018)'}
                     onMouseLeave={e=>e.currentTarget.style.background=''}>
                     <div style={{minWidth:0}}>
-                        <button onClick={()=>onOpen?.(c)} className="du3-cta ghost" style={{padding:0,height:'auto',fontFamily:'var(--font-mono)',fontSize:12.5}}>{c.sym}</button>
-                        {c.name && <div style={{fontSize:11,color:'var(--ink-30)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{c.name}</div>}
+                        <button onClick={()=>onOpen?.(c)} className="du3-cta ghost" style={{padding:0,height:'auto',fontFamily:'var(--font-mono)',fontSize:12.5}}><AssetIdentity name={c.name} symbol={c.sym}/></button>
                     </div>
                     {show.weight && (
                         <div style={{display:'flex',alignItems:'center',gap:8}}>
@@ -442,7 +441,7 @@ const ThemeOverviewTab = ({theme, navSeries, constituents, fundamentals}) => {
     return (
         <div style={{display:'grid',gridTemplateColumns:'2fr 1fr',gap:14,alignItems:'start'}}>
             <div style={{display:'flex',flexDirection:'column',gap:12}}>
-                {theme.aiDetails && <section className="layer-1" style={{padding:16}}><h3>AI basket rationale</h3><p>{theme.aiDetails.content?.thesis}</p><p><strong>Risk:</strong> {theme.aiDetails.content?.risk}</p><ul>{theme.aiDetails.content?.constituents?.map(c => <li key={c.symbol}><strong>{c.symbol}</strong> · {(c.weight * 100).toFixed(1)}% · {c.reason}</li>)}</ul><details style={{margin:'12px 0'}}><summary>Sources and observations used · {theme.aiDetails.content?.region || 'Earlier catalog-only generation'}</summary>{theme.aiDetails.content?.evidence?.map(a=><div key={a.symbol} style={{padding:'8px 0',borderBottom:'1px solid var(--ink-50)'}}><strong>{a.symbol}</strong><p>Quote: {a.price ? `${a.price.source} · ${a.price.as_of}` : 'Not supplied'} · Financial observations: {a.fundamentals ? `${a.fundamentals.source} · ${a.fundamentals.as_of}` : 'Not supplied'}</p>{a.news?.map(n=><p key={n.url}>{/^https?:\/\//.test(n.url)?<a href={n.url} target="_blank" rel="noreferrer">{n.title}</a>:n.title} · {n.source} · {n.published_at}</p>)}</div>) || <p>This earlier basket used company/coin identities only. Generate a country-scoped basket to use dated stored observations and linked news.</p>}</details><small>{theme.aiDetails.model_used} · {new Date(theme.aiDetails.created_at).toLocaleString()} · {theme.aiDetails.content?.disclosure}</small></section>}
+                {theme.aiDetails && <section className="layer-1" style={{padding:16}}><h3>AI basket rationale</h3><p className="research-note">Generation evidence reflects the saved generation date. Current prices and financial observations can be newer; refreshing data does not rewrite this rationale.</p><ConciseAnalysis text={theme.aiDetails.content?.thesis || ''}/><p><strong>Risk:</strong> {theme.aiDetails.content?.risk}</p><details className="research-details"><summary>Constituent reasoning</summary><ul>{theme.aiDetails.content?.constituents?.map(c => <li key={c.symbol}><strong>{c.symbol}</strong> · {(c.weight * 100).toFixed(1)}% · {c.reason}</li>)}</ul></details><details style={{margin:'12px 0'}}><summary>Sources and observations used · {theme.aiDetails.content?.region || 'Earlier catalog-only generation'}</summary>{theme.aiDetails.content?.evidence?.map(a=><div key={a.symbol} style={{padding:'8px 0',borderBottom:'1px solid var(--ink-50)'}}><strong>{a.symbol}</strong><p>Quote: {a.price ? `${a.price.source} · ${a.price.as_of}` : 'Not supplied'} · Financial observations: {a.fundamentals ? `${a.fundamentals.source} · ${a.fundamentals.as_of}` : 'Not supplied'}</p>{a.news?.map(n=><p key={n.url}>{/^https?:\/\//.test(n.url)?<a href={n.url} target="_blank" rel="noreferrer">{n.title}</a>:n.title} · {n.source} · {n.published_at}</p>)}</div>) || <p>This earlier basket used company/coin identities only. Generate a country-scoped basket to use dated stored observations and linked news.</p>}</details><small>{theme.aiDetails.model_used} · {new Date(theme.aiDetails.created_at).toLocaleString()} · {theme.aiDetails.content?.disclosure}</small></section>}
                 <div className="layer-1" style={{padding:'14px 16px'}}>
                     <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:10}}>
                         <Eyebrow>Performance vs Benchmark</Eyebrow>
@@ -684,6 +683,8 @@ export default function ThemeDetail() {
 
     /* main data — starts loading per Markets.jsx pattern */
     const [themeState, setThemeState] = useState(mkLoading());
+    useChatContextLabel(isSector ? 'sector' : 'theme', isSector ? sectorName : themeId, themeState.data?.name);
+
     const [navData, setNavData] = useState({id:null,series:null});
     const navSeries=navData.id===themeId?navData.series:null;
     const [refreshTask,setRefreshTask]=useState(null);
@@ -806,18 +807,7 @@ export default function ThemeDetail() {
                 return <ThemeTechnicalTab key={`${theme.id}-${refreshTick}`} id={theme.id}/>;
 
             case 'ai':
-                return <AureonChat contextType={isSector ? "sector" : "theme"} contextId={theme.id}
-                    title={`Ask Aureon about ${theme.name}`}
-                    placeholder="Ask about constituents, risks, outlook, macro drivers…"
-                    suggestions={[
-                        `What's driving the ${theme.name} theme right now?`,
-                        'Which holding has the best risk/reward ratio?',
-                        'What macro events could break this theme thesis?',
-                        'How does this theme correlate with rate movements?',
-                        'Should I increase or reduce my position in this theme?',
-                    ]}
-                    aiConf={null}
-                    lastEval={null}/>;
+                return <section className="layer-1" style={{padding:24}}><h3>Ask Aureon about {theme.name}</h3><p className="research-note">Use the shared research conversation to discuss constituents, evidence and risks. The basket context is included automatically.</p><button className="du3-cta" onClick={openResearchChat}>Open research chat</button></section>;
 
             default: return null;
         }
@@ -842,6 +832,7 @@ export default function ThemeDetail() {
                 tabs={TABS}
                 tab={tab}
                 setTab={switchTab}>
+                <p className="research-note">Scope: {theme.region || 'Not specified'} · {theme.constituents.length} holdings{theme.aiDetails?.created_at ? ` · Generated ${new Date(theme.aiDetails.created_at).toLocaleDateString()}` : ' · Curated basket'}</p>
                 {refreshMessage && <p role="status">{refreshMessage}</p>}
                 {renderTab()}
             </CollectionScaffold>

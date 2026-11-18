@@ -1,3 +1,5 @@
+import AssetIdentity from '@/components/aureon/shared/AssetIdentity';
+import {formatAssetPrice} from '@/components/aureon/shared/format';
 import React, {useState, useEffect, useMemo, useRef} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {Sparkline} from '@/components/aureon/ui';
@@ -169,7 +171,7 @@ const SBListItem = ({list, isActive, isDefault, idx, total, onSelect, onRename, 
 };
 
 const WatchlistSidebar = ({lists, activeId, defaultId, onSelect, onNew, onRename, onDuplicate, onDelete, onSetDefault, onMoveUp, onMoveDown}) => (
-    <div style={{width: 232, flexShrink: 0, borderRight: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', overflowY: 'auto', background: 'rgba(255,255,255,0.012)'}}>
+    <div className="watchlist-sidebar" style={{width: 232, flexShrink: 0, borderRight: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', overflowY: 'auto', background: 'rgba(255,255,255,0.012)'}}>
         <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 14px 12px', borderBottom: '1px solid rgba(255,255,255,0.05)', flexShrink: 0}}>
             <span style={{fontSize: 10.5, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-40)'}}>Watchlists</span>
             <button data-testid="new-watchlist-btn" onClick={onNew} className="du3-cta ghost" style={{height: 26, padding: '0 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4}}>
@@ -208,8 +210,8 @@ const WLDashChip = () => (
 /* ================================================================
    Alert sub-row
    ================================================================ */
-const WLAlertsSubRow = ({region, alerts, onAdd, onEdit, onRemove, fmt}) => {
-    const fmtP = (p) => region === 'IN' ? fmt(p, 'INR', {dp: 0}) : fmt(p, 'USD', {dp: 0});
+const WLAlertsSubRow = ({sym, region, alerts, onAdd, onEdit, onRemove, fmt}) => {
+    const fmtP = (p) => formatAssetPrice(p, {sym, region}, fmt);
     return (
         <div style={{display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', padding: '0 18px 10px 55px'}}>
             {alerts.map((rule) => {
@@ -247,8 +249,8 @@ const WLAlertsSubRow = ({region, alerts, onAdd, onEdit, onRemove, fmt}) => {
 const WLAlertRuleBuilder = ({sym, price, region, existingRule, onSave, onDelete, onClose, fmt}) => {
     const [op,  setOp]  = useState(existingRule ? existingRule.op : 'gte');
     const [val, setVal] = useState(existingRule ? String(existingRule.value) : String(price > 0 ? Math.round(price * 1.05) : ''));
-    const fmtP = (p) => region === 'IN' ? fmt(p, 'INR', {dp: 0}) : fmt(p, 'USD', {dp: 0});
-    const cur  = region === 'IN' ? '₹' : '$';
+    const fmtP = (p) => formatAssetPrice(p, {sym, region}, fmt);
+    const cur  = sym.startsWith('^') ? 'pts' : region === 'IN' ? '₹' : '$';
 
     useEffect(() => {
         const fn = (e) => { if (e.key === 'Escape') onClose(); };
@@ -302,7 +304,7 @@ const WLAlertRuleBuilder = ({sym, price, region, existingRule, onSave, onDelete,
                     <div style={{position: 'relative'}}>
                         <span style={{position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--ink-30)', fontFamily: 'var(--font-mono)', pointerEvents: 'none'}}>{op === 'pct' ? 'Δ' : cur}</span>
                         <input autoFocus type="number" value={val} onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }}
-                            style={{width: '100%', height: 42, padding: '0 14px 0 30px', borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(201,168,106,0.30)', color: 'var(--ink-00)', fontSize: 15, fontFamily: 'var(--font-mono)', outline: 'none'}}/>
+                            style={{width: '100%', height: 42, padding: sym.startsWith('^') ? '0 14px 0 42px' : '0 14px 0 30px', borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(201,168,106,0.30)', color: 'var(--ink-00)', fontSize: 15, fontFamily: 'var(--font-mono)', outline: 'none'}}/>
                         {op === 'pct' && <span style={{position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--ink-30)', fontFamily: 'var(--font-mono)', pointerEvents: 'none'}}>%</span>}
                     </div>
                     <div style={{marginTop: 14, padding: '10px 14px', borderRadius: 8, background: 'rgba(201,168,106,0.06)', border: '1px solid rgba(201,168,106,0.16)', display: 'flex', alignItems: 'center', gap: 10}}>
@@ -327,7 +329,7 @@ const WLAlertRuleBuilder = ({sym, price, region, existingRule, onSave, onDelete,
 const WLSkeleton = () => (
     <div className="layer-1" style={{overflow: 'hidden'}}>
         <div style={{display: 'grid', gridTemplateColumns: WL_GRID, gap: 12, padding: '10px 18px', borderBottom: '1px solid rgba(255,255,255,0.06)'}}>
-            {['Symbol / Name', 'Price', 'Day Δ', 'Signal', 'AI Rating', 'Eval Status', '30d', ''].map((h, i) => (
+            {['Asset / Symbol', 'Price', 'Day Δ', 'Signal', 'AI Rating', 'Eval Status', '30d', ''].map((h, i) => (
                 <div key={i} style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600}}>{h}</div>
             ))}
         </div>
@@ -402,15 +404,12 @@ const WLAssetRow = ({u, onRemoveAsset, alerts, onAddAlert, onEditAlert, onRemove
                 <button onClick={() => navigate('/terminal/' + u.sym)} style={{display: 'flex', alignItems: 'center', gap: 9, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0, minWidth: 0}}>
                     <span style={{width: 28, height: 28, borderRadius: 6, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(201,168,106,0.08)', border: '1px solid rgba(201,168,106,0.18)', fontFamily: 'var(--font-mono)', fontSize: 9.5, fontWeight: 600, color: 'var(--aurum-100)', letterSpacing: '0.04em'}}>{u.sym.slice(0, 2)}</span>
                     <div style={{minWidth: 0}}>
-                        <div style={{fontFamily: 'var(--font-mono)', fontSize: 13, fontWeight: 600, color: 'var(--ink-00)', letterSpacing: '0.04em'}}>{u.sym}</div>
-                        {u.name && u.name !== u.sym && (
-                            <div style={{fontSize: 11.5, color: 'var(--ink-40)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200}}>{u.name}</div>
-                        )}
+                        <AssetIdentity name={u.name} symbol={u.sym}/>
                     </div>
                 </button>
                 {/* Price */}
                 <span style={{fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--ink-10)'}}>
-                    {u.price > 0 ? (u.region === 'IN' ? fmt(u.price, 'INR') : fmt(u.price, 'USD')) : '—'}
+                    {u.price > 0 ? formatAssetPrice(u.price, u, fmt) : '—'}
                 </span>
                 {/* Day Δ */}
                 <span style={{fontFamily: 'var(--font-mono)', fontSize: 12.5, color: hasDayPct ? (u.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)') : 'var(--ink-50)', display: 'flex', alignItems: 'center', gap: 3}}>
@@ -436,7 +435,7 @@ const WLAssetRow = ({u, onRemoveAsset, alerts, onAddAlert, onEditAlert, onRemove
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
                 </button>
             </div>
-            <WLAlertsSubRow region={u.region} alerts={alerts} onAdd={onAddAlert} onEdit={onEditAlert} onRemove={onRemoveAlert} fmt={fmt}/>
+            <WLAlertsSubRow sym={u.sym} region={u.region} alerts={alerts} onAdd={onAddAlert} onEdit={onEditAlert} onRemove={onRemoveAlert} fmt={fmt}/>
         </div>
     );
 };
@@ -587,6 +586,7 @@ const WLSearchBar = ({onAdd, listSymbols, inputRef}) => {
    Root component
    ================================================================ */
 export default function Watchlist() {
+    const [view, setView] = useState('prices');
     const fmt      = useFmtMoney();
     const navigate = useNavigate();
     const {setToast} = useApp();
@@ -632,6 +632,8 @@ export default function Watchlist() {
             sym:           s.symbol,
             name:          s.name || s.symbol,
             ex:            s.exchange || '',
+            currency:      s.currency,
+            class:         s.assetClass || s.class,
             price:         s.currentPrice || 0,
             previousClose: s.previousClose ?? null,
             dayPct:        (s.currentPrice != null && s.previousClose)
@@ -774,7 +776,7 @@ export default function Watchlist() {
                 .wl-row:hover { background: rgba(255,255,255,0.022) !important; }
             `}</style>
 
-            <div style={{display: 'flex', margin: '-22px -28px 0', height: 'calc(100vh - 60px)', overflow: 'hidden'}}>
+            <div className="watchlist-layout" style={{display: 'flex', margin: '-22px -28px 0', height: 'calc(100vh - 60px)', overflow: 'hidden'}}>
 
                 {/* Sidebar */}
                 <WatchlistSidebar
@@ -790,7 +792,7 @@ export default function Watchlist() {
                 />
 
                 {/* Main */}
-                <div style={{flex: 1, minWidth: 0, overflowY: 'auto', padding: '20px 24px 40px'}}>
+                <div className="watchlist-content" style={{flex: 1, minWidth: 0, overflowY: 'auto', padding: '20px 24px 40px'}}>
 
                     {/* Header */}
                     <div style={{display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 16}}>
@@ -833,10 +835,10 @@ export default function Watchlist() {
                         <WLEmptyOnboarding listName={activeList.name} onFocusSearch={() => searchRef.current?.focus()}/>
                     )}
                     {status === 'loaded' && activeList && enriched.length > 0 && (
-                        <div className="layer-1" style={{overflow: 'hidden'}}>
+                        <div><div className="table-view-bar"><div className="research-tabs" aria-label="Watchlist view">{[['prices','Prices'],['research','Research & AI']].map(([id,label]) => <button key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}</div><small className="research-note">Research includes signals, AI ratings and evaluation status.</small></div><div className="layer-1 watchlist-table" data-view={view}>
                             {/* Table header */}
-                            <div style={{display: 'grid', gridTemplateColumns: WL_GRID, gap: 12, padding: '10px 18px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600}}>
-                                {['Symbol / Name', 'Price', 'Day Δ', 'Signal', 'AI Rating', 'Eval Status', '30d', ''].map((h, i) => <div key={i}>{h}</div>)}
+                            <div className="wl-table-head" style={{display: 'grid', gridTemplateColumns: WL_GRID, gap: 12, padding: '10px 18px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600}}>
+                                {['Asset / Symbol', 'Price', 'Day Δ', 'Signal', 'AI Rating', 'Eval Status', '30d', ''].map((h, i) => <div key={i}>{h}</div>)}
                             </div>
                             {/* Rows */}
                             {enriched.map((u) => (
@@ -852,7 +854,7 @@ export default function Watchlist() {
                                     onRemoveAsset={() => setDialog({type: 'removeAsset', payload: u})}
                                 />
                             ))}
-                        </div>
+                        </div></div>
                     )}
                 </div>
             </div>

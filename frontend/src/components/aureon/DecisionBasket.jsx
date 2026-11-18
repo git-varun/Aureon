@@ -101,7 +101,7 @@ export const DecisionBasket = ({ stagedRecs, onCommit, onClear, onUnstage }) => 
                             height: 34, padding: '0 16px', fontSize: 13, fontWeight: 600, borderRadius: 8, whiteSpace: 'nowrap',
                             cursor: hasConflict ? 'not-allowed' : 'pointer', opacity: hasConflict ? 0.45 : 1,
                             background: 'var(--aurum-500)', border: '1px solid var(--aurum-500)', color: '#0B0D10',
-                        }}>Commit {stagedRecs.length} {stagedRecs.length === 1 ? 'decision' : 'decisions'}</button>
+                        }}>Record {stagedRecs.length} {stagedRecs.length === 1 ? 'decision' : 'decisions'}</button>
                         <button onClick={onClear} className="du3-cta ghost" style={{ height: 28, fontSize: 11.5 }}>Clear basket</button>
                         <span style={{ fontSize: 9.5, color: 'var(--ink-40)', fontFamily: 'var(--font-mono)', textAlign: 'center' }}>C to commit · Esc to clear</span>
                     </div>

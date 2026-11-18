@@ -14,12 +14,13 @@ const PROVIDER_TYPE_LABELS = {
 // its own bookkeeping), matching how a user actually thinks about these:
 // where the money data comes from, vs. where prices/news come from, vs. AI,
 // vs. everything else with no real per-item attention needed.
-const CATEGORY_LABELS = {broker: 'Broker', market_data: 'Market Data', ai: 'AI', other: 'Other'};
-const CATEGORY_ORDER = ['broker', 'market_data', 'ai', 'other'];
+const CATEGORY_LABELS = {broker: 'Broker', market_data: 'Market Data', news: 'News', ai: 'AI', other: 'Other'};
+const CATEGORY_ORDER = ['broker', 'market_data', 'news', 'ai', 'other'];
 const categoryFor = (providerType) => {
     if (providerType === 'broker') return 'broker';
     if (providerType === 'ai') return 'ai';
-    if (providerType === 'price' || providerType === 'news') return 'market_data';
+    if (providerType === 'news') return 'news';
+    if (providerType === 'price') return 'market_data';
     return 'other';
 };
 
@@ -266,7 +267,7 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
 
     return (
         <div data-testid={`provider-row-${provider.provider_name}`} style={{borderBottom: '1px solid rgba(255,255,255,0.04)'}}>
-            <div style={{display: 'grid', gridTemplateColumns: 'auto 1fr auto auto auto auto', gap: 14, padding: '14px 18px', alignItems: 'center'}}>
+            <div className="provider-row-summary" style={{display: 'grid', gridTemplateColumns: 'auto 1fr auto auto auto auto', gap: 14, padding: '14px 18px', alignItems: 'center'}}>
                 <div style={{
                     width: 36, height: 36, borderRadius: 8,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -286,7 +287,7 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
                     </div>
                     {expandable && (
                         <div style={{fontSize: 11.5, color: 'var(--ink-40)', marginTop: 2}}>
-                            {expanded ? `▲ Hide ${isEpfRates ? 'rates' : 'credentials'}` : `▼ Configure ${isEpfRates ? 'rates' : 'credentials'}`}
+                            {expanded ? 'Credentials and configuration' : 'Manage credentials and configuration below'}
                         </div>
                     )}
                 </div>
@@ -313,8 +314,8 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
                     {toggling ? '…' : (provider.enabled ? 'Disable' : 'Enable')}
                 </button>
                 {expandable && (
-                    <button onClick={() => setExpanded(v => !v)} className="du3-cta ghost">
-                        {expanded ? 'Hide' : 'Configure'}
+                    <button aria-expanded={expanded} onClick={() => setExpanded(v => !v)} className="du3-cta ghost">
+                        {expanded ? 'Close details' : 'Manage connection'}
                     </button>
                 )}
             </div>
@@ -623,6 +624,8 @@ export default function ProviderConfig({onNavigate}) {
     const [loading, setLoading] = useState(true);
     const [loadError,setLoadError]=useState(null);
     const [health, setHealth] = useState({}); // {provider_name: {healthy, checked_at} | null}
+    const [category, setCategory] = useState('all');
+    const [providerSearch, setProviderSearch] = useState('');
     const [showInert, setShowInert] = useState(false);
     const {data: aiStatus} = useQuery({queryKey: ['ai-provider'], queryFn: apiService.getAIProvider});
     const aiMode = aiStatus?.provider || 'claude_cli';
@@ -734,7 +737,7 @@ export default function ProviderConfig({onNavigate}) {
     const configurableProviders = usableProviders.filter(isConfigurable);
     const inertProviders = usableProviders.filter(p => !isConfigurable(p));
 
-    const grouped = configurableProviders.reduce((acc, p) => {
+    const grouped = configurableProviders.filter(p => (category === 'all' || categoryFor(p.provider_type) === category) && `${displayProvider(p)} ${p.provider_type}`.toLowerCase().includes(providerSearch.toLowerCase())).reduce((acc, p) => {
         const k = categoryFor(p.provider_type);
         if (!acc[k]) acc[k] = [];
         acc[k].push(p);
@@ -764,12 +767,13 @@ export default function ProviderConfig({onNavigate}) {
                     <button onClick={load} className="du3-cta ghost">Refresh</button>
                 </div>
                 {!loading && withKeys.length > 0 && (
-                    <div style={{display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 13}}>
+                    <details className="research-details"><summary>Credential coverage</summary><div style={{display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 13}}>
                         {withKeys.map(p => <ProviderSummaryChip key={p.provider_name} provider={p}/>)}
-                    </div>
+                    </div></details>
                 )}
             </div>
 
+            <div style={{padding:'0 18px'}}><div className="research-tabs" aria-label="Provider purpose">{[['all','All'],...CATEGORY_ORDER.map(c=>[c,CATEGORY_LABELS[c]])].map(([id,label])=><button key={id} aria-pressed={category===id} onClick={()=>setCategory(id)}>{label}</button>)}</div><input className="research-field" aria-label="Find provider" placeholder="Find a provider…" value={providerSearch} onChange={e=>setProviderSearch(e.target.value)}/><p className="research-note">Credential coverage shows saved keys. Configured requires an enabled adapter and its required credentials. A successful Check confirms reachability; endpoint access still depends on your provider plan.</p>{!loading && !Object.keys(grouped).length && <p>No configurable providers match these filters.</p>}</div>
             {loadError && <div role="alert" style={{padding:18}}>{loadError} <button className="du3-cta ghost" onClick={load}>Retry connections</button></div>}
             {loading ? (
                 <div style={{padding: 40, textAlign: 'center', color: 'var(--ink-40)', fontSize: 13}}>Loading providers…</div>

@@ -256,7 +256,7 @@ export default function ExplainPanel({ rec, status, signals, onClose, onApply, o
                 opacity:        isConflict ? 0.4 : 1,
               }}
             >
-              Apply {rec.action} →
+              Record {rec.action} decision →
             </button>
             <button
               className="du3-cta ghost"

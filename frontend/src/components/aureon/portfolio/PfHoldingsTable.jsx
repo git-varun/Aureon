@@ -1,3 +1,4 @@
+import AssetIdentity from '../shared/AssetIdentity';
 import React, { useState, useMemo } from 'react';
 import { TierChip, Sk, EpfEstimateBadge, EpfRateMissingHint, CostBasisBadge } from '@/components/aureon/ui';
 import { valueOf, valueOfBase, plOf, plPctOf, isFutures } from '@/components/aureon/utils';
@@ -53,7 +54,7 @@ export function PfHoldingsTable({ holdings, loading, fmt, onLogTrade, onAddManua
   // skip straight to rendering placeholder data instead of holding the
   // skeleton for the full `loading` window.
   if (loading) return (
-    <div style={{ borderRadius:12, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.06)', overflow:'hidden' }}>
+    <div className="holdings-table" style={{ borderRadius:12, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.06)', overflowX:'auto' }}>
       <div style={{ padding:'11px 16px', borderBottom:'1px solid rgba(255,255,255,0.05)', display:'flex', gap:10 }}>
         <Sk h={30} w={210} /><Sk h={30} w={300} />
       </div>
@@ -67,7 +68,7 @@ export function PfHoldingsTable({ holdings, loading, fmt, onLogTrade, onAddManua
   );
 
   return (
-    <div style={{ borderRadius:12, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.06)', overflow:'hidden' }}>
+    <div className="holdings-table" style={{ borderRadius:12, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.06)', overflowX:'auto' }}>
       <div style={{ display:'flex', alignItems:'center', gap:10, padding:'11px 16px', borderBottom:'1px solid rgba(255,255,255,0.05)', flexWrap:'wrap' }}>
         <div style={{ position:'relative', flex:'0 0 210px' }}>
           <svg style={{ position:'absolute', left:9, top:'50%', transform:'translateY(-50%)', opacity:0.35 }} width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -82,7 +83,7 @@ export function PfHoldingsTable({ holdings, loading, fmt, onLogTrade, onAddManua
         <span style={{ fontSize:11, color:'var(--ink-50)' }}>{filtered.length} / {holdings.length}</span>
         <button onClick={onAddManual} className="du3-cta ghost" style={{ fontSize:11.5, padding:'0 10px', height:28 }}>+ Manual asset</button>
       </div>
-      <div style={{ display:'grid', gridTemplateColumns:COL, gap:10, padding:'8px 16px', borderBottom:'1px solid rgba(255,255,255,0.05)' }}>
+      <div data-holdings-row style={{ display:'grid', gridTemplateColumns:COL, gap:10, padding:'8px 16px', borderBottom:'1px solid rgba(255,255,255,0.05)' }}>
         <SortHdr col="ticker" sortC={sortC} sortD={sortD} onToggle={toggleSort}>Holding</SortHdr>
         <div style={{ fontSize:10, letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--ink-40)', fontWeight:600 }}>Tier</div>
         <div style={{ fontSize:10, letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--ink-40)', fontWeight:600 }}>Price</div>
@@ -114,19 +115,19 @@ export function PfHoldingsTable({ holdings, loading, fmt, onLogTrade, onAddManua
         const fmtVal = v => fmt ? fmt(v, hCcy, {dp:0}) : `$${Math.round(v).toLocaleString()}`;
         const fmtPrice = v => fmt ? fmt(v, hCcy, {dp:2}) : `$${v?.toFixed(2)}`;
         return (
-          <div key={h.id || h.ticker} style={{ display:'grid', gridTemplateColumns:COL, gap:10, padding:'11px 16px', borderBottom:'1px solid rgba(255,255,255,0.03)', alignItems:'center', transition:'background 120ms' }}
+          <div data-holdings-row key={h.id || h.ticker} style={{ display:'grid', gridTemplateColumns:COL, gap:10, padding:'11px 16px', borderBottom:'1px solid rgba(255,255,255,0.03)', alignItems:'center', transition:'background 120ms' }}
             onMouseEnter={e => e.currentTarget.style.background='rgba(255,255,255,0.02)'}
             onMouseLeave={e => e.currentTarget.style.background='transparent'}>
             <div>
               <div style={{ display:'flex', alignItems:'center', gap:7 }}>
-                <span style={{ fontFamily:'var(--font-mono)', fontSize:13, fontWeight:600, color:'var(--ink-00)', letterSpacing:'0.03em' }}>{h.ticker}</span>
+                <AssetIdentity name={h.name} symbol={h.ticker}/>
                 {isManual && <span style={{ fontSize:9, padding:'1px 5px', borderRadius:3, background:'rgba(122,168,212,0.12)', color:'#7AA8D4', border:'1px solid rgba(122,168,212,0.22)', letterSpacing:'0.08em', textTransform:'uppercase', fontWeight:600 }}>Manual</span>}
                 {isEstimated && <EpfEstimateBadge basis={h.epfEstimateBasis}/>}
                 {isRateMissing && <EpfRateMissingHint/>}
                 {isCostBasis && <CostBasisBadge/>}
                 {walletLabel && <span style={{ fontSize:9, padding:'1px 5px', borderRadius:3, background:'rgba(255,255,255,0.06)', color:'var(--ink-30)', border:'1px solid rgba(255,255,255,0.10)', letterSpacing:'0.08em', textTransform:'uppercase', fontWeight:600 }}>{walletLabel}</span>}
               </div>
-              <div style={{ fontSize:11.5, color:'var(--ink-40)', marginTop:1, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', maxWidth:200 }}>{h.name}</div>
+
             </div>
             <TierChip tier={h.tier}/>
             {futures ? (
@@ -157,7 +158,7 @@ export function PfHoldingsTable({ holdings, loading, fmt, onLogTrade, onAddManua
             <div style={{ display:'flex', gap:5, justifyContent:'flex-end' }}>
               {isManual
                 ? <button onClick={() => onAddManual && onAddManual(h)} className="du3-cta ghost" style={{ fontSize:10.5, padding:'0 7px', height:24, whiteSpace:'nowrap' }}>Update val.</button>
-                : <button onClick={() => onLogTrade && onLogTrade(h)} className="du3-cta ghost" style={{ fontSize:10.5, padding:'0 7px', height:24 }}>Trade</button>
+                : <button onClick={() => onLogTrade && onLogTrade(h)} className="du3-cta ghost" style={{ fontSize:10.5, padding:'0 7px', height:24 }}>Record</button>
               }
             </div>
           </div>

@@ -97,7 +97,7 @@ const BasketConfirmModal = ({ recs, onCancel, onConfirm }) => {
           <div>
             <div style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--aurum-100)', fontWeight: 600 }}>Confirm basket</div>
             <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: 22, fontWeight: 600, color: 'var(--ink-00)', letterSpacing: '-0.01em', marginTop: 6 }}>
-              Commit {recs.length} {recs.length === 1 ? 'decision' : 'decisions'}
+              Record {recs.length} {recs.length === 1 ? 'decision' : 'decisions'}
             </h2>
             <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--ink-30)', maxWidth: 460 }}>
               {modalCount > 0
@@ -128,7 +128,7 @@ const BasketConfirmModal = ({ recs, onCancel, onConfirm }) => {
         </div>
         <div className="cm-foot" style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
           <button className="du3-cta ghost" onClick={onCancel}>Cancel</button>
-          <button className="du3-cta primary" onClick={onConfirm}>Commit {recs.length} {recs.length === 1 ? 'decision' : 'decisions'} →</button>
+          <button className="du3-cta primary" onClick={onConfirm}>Record {recs.length} {recs.length === 1 ? 'decision' : 'decisions'} →</button>
         </div>
       </div>
     </div>

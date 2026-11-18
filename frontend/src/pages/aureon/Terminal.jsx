@@ -1,7 +1,9 @@
+import {formatAssetPrice} from '@/components/aureon/shared/format';
+import {useChatContextLabel, openResearchChat} from '@/components/aureon/shared/ChatContext';
+import AssetIdentity from '@/components/aureon/shared/AssetIdentity';
 import {useAssetQuote} from '@/hooks/useAssetQuote';
 import {TechnicalIndicators} from '@/components/aureon/terminal/TechnicalIndicators';
 import {WatchlistPicker} from '@/components/aureon/terminal/WatchlistPicker';
-import {AureonChat} from '@/components/aureon/AureonChat';
 import ConciseAnalysis from '@/components/aureon/ConciseAnalysis';
 import {useAssetAnalysis} from '@/hooks/useAssetAnalysis';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
@@ -146,31 +148,9 @@ function SignalsPanel({ sym, signal, signalStatus, signalRetry }) {
     );
 }
 
-function LeftPanel({ sym, picked, fmtPrice, quote, quoteStatus, quoteRetry, signal, signalStatus, signalRetry, watchlists, onToggleWatchlist, onCreateWatchlist }) {
+function LeftPanel({ sym, fmtPrice, quote, quoteStatus, quoteRetry, signal, signalStatus, signalRetry, watchlists, onToggleWatchlist, onCreateWatchlist }) {
     return (
-        <div style={{ position: 'sticky', top: 14, maxHeight: 'calc(100vh - 110px)', overflowY: 'auto', scrollbarWidth: 'none' }}>
-            {/* Identity card */}
-            <div style={{ padding: '13px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)', marginBottom: 14 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 11 }}>
-                    <div style={{ width: 32, height: 32, borderRadius: 7, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-mono)', fontSize: 9.5, fontWeight: 600, color: 'var(--ink-00)', flexShrink: 0 }}>
-                        {sym.slice(0, 4)}
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: 14, fontWeight: 600, color: 'var(--ink-00)', letterSpacing: '0.04em' }}>{sym}</div>
-                        <div style={{ fontSize: 10.5, color: 'var(--ink-40)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{picked.name}</div>
-                    </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 20, fontWeight: 500, color: 'var(--ink-00)', letterSpacing: '-0.015em' }}>{fmtPrice(quote?.last_price ?? picked.price)}</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: (isFutures(picked) || picked.dayPct == null) ? 'var(--ink-40)' : picked.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)' }}>
-                        {(isFutures(picked) || picked.dayPct == null) ? '—' : `${picked.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(picked.dayPct) * 100).toFixed(2)}%`}
-                    </span>
-                </div>
-                <div style={{ fontSize: 10.5, color: 'var(--ink-40)', marginTop: 4 }}>
-                    {CLASS_LABEL[picked.class] || picked.class} · {picked.sector}
-                </div>
-            </div>
-
+        <div className="terminal-panel">
             <div style={{ paddingLeft: 2, paddingRight: 2 }}>
                 <QuotePanel sym={sym} quote={quote} quoteStatus={quoteStatus} quoteRetry={quoteRetry} fmtPrice={fmtPrice} />
                 <WatchlistPicker symbol={sym} lists={watchlists} onToggle={onToggleWatchlist} onCreate={onCreateWatchlist} />
@@ -309,9 +289,7 @@ function AIAnalysisPanel({ sym, aiData, aiStatus, aiError, onRun, onRetry }) {
                 {aiStatus === 'ok' && !aiData && (
                     <div style={{ padding: '18px', textAlign: 'center' }}>
                         <div style={{ fontSize: 13, color: 'var(--ink-30)', marginBottom: 12 }}>No AI analysis available for {sym}</div>
-                        <button onClick={onRun} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 14px', borderRadius: 7, background: 'rgba(201,168,106,0.08)', border: '1px solid rgba(201,168,106,0.25)', color: 'var(--aurum-100)', fontSize: 11.5, fontFamily: 'var(--font-ui)', cursor: 'pointer' }}>
-                            <Zap sz={11} /> Run analysis
-                        </button>
+                        <p className="research-note">Use Run AI above to generate an analysis.</p>
                     </div>
                 )}
             </div>
@@ -420,7 +398,7 @@ function ThemeExposurePanel({ sym, themes, themesStatus, themesRetry }) {
     );
 }
 
-function AskAureonPanel({sym}) { return <AureonChat contextType="signal" contextId={sym} title={`Ask about ${sym}`}/>; }
+function AskAureonPanel({sym}) { return <div><strong>Research conversation</strong><p className="research-note">Ask about evidence, risks or missing data for {sym}. Your conversation follows you across the app.</p><button className="du3-cta ghost" onClick={openResearchChat}>Open research chat</button></div>; }
 
 function AnalysisHistoryPanel({ history }) {
     const [open, setOpen] = useState(false);
@@ -473,7 +451,7 @@ function Divider() {
 
 function RightPanel({ sym, quote, aiData, aiStatus, aiError, onRunAI, aiHistory, recs, news, newsStatus, newsRetry, themes, themesStatus, themesRetry }) {
     return (
-        <div style={{ position: 'sticky', top: 14, maxHeight: 'calc(100vh - 110px)', overflowY: 'auto', scrollbarWidth: 'none' }}>
+        <div className="terminal-panel terminal-research">
             <div style={{ paddingLeft: 2, paddingRight: 2 }}>
                 <AIAnalysisPanel sym={sym} aiData={aiData} aiStatus={aiStatus} aiError={aiError} onRun={onRunAI} onRetry={onRunAI} />
                 <Divider />
@@ -495,6 +473,8 @@ function RightPanel({ sym, quote, aiData, aiStatus, aiError, onRunAI, aiHistory,
    ASSET VIEW — 3-panel orchestrator
    ═══════════════════════════════════════════════════════════════════════════ */
 function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActive }) {
+    useChatContextLabel('signal', sym, picked.name);
+
     const navigate = useNavigate();
 
     // ── Data state ─────────────────────────────────────────────────
@@ -581,6 +561,19 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
         <>
             <style>{`@keyframes tSpin{to{transform:rotate(360deg)}} @keyframes cardEnter{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}`}</style>
 
+            <div className="terminal-asset-header">
+                <div><AssetIdentity name={picked.name} symbol={sym}/><small className="research-note">{[CLASS_LABEL[picked.class] || picked.class, picked.sector].filter((v,i,a)=>v && a.indexOf(v)===i).join(' · ')}</small></div>
+                <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 26, fontWeight: 500, color: 'var(--ink-00)', letterSpacing: '-0.02em' }}>{fmtPrice(quote?.last_price ?? picked.price)}</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: (isFutures(picked) || picked.dayPct == null) ? 'var(--ink-40)' : picked.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)' }}>
+                        {(isFutures(picked) || picked.dayPct == null) ? '—' : `${picked.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(picked.dayPct) * 100).toFixed(2)}%`}
+                    </span>
+                    <span style={{ fontSize: 10.5, color: 'var(--ink-40)', padding: '2px 7px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 4 }}>
+                        {picked.ex} · {picked.region}
+                    </span>
+                </div>
+            </div>
+
             {/* Action bar */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
                 <button
@@ -603,31 +596,11 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
                         Open full detail →
                     </button>
                 )}
+                <button className="du3-cta ghost" disabled={refreshingAsset} onClick={async()=>{setRefreshingAsset(true);setDataMessage(null);try{const r=await apiService.refreshAssetData(sym);setDataMessage(Object.entries(r.steps||{}).map(([name,step])=>`${name}: ${step.status}${step.error?' · '+step.error:''}`).join(' | '));quoteQuery.refetch();setSigAttempt(a=>a+1);setNewsAttempt(a=>a+1);setThemesAttempt(a=>a+1);}catch(e){setDataMessage(e.message);}finally{setRefreshingAsset(false);}}}>{refreshingAsset?'Refreshing asset…':'Refresh asset data'}</button>
             </div>
 
-            <div style={{display:'flex',gap:12,marginBottom:10}}><button className="du3-cta ghost" disabled={refreshingAsset} onClick={async()=>{setRefreshingAsset(true);setDataMessage(null);try{const r=await apiService.refreshAssetData(sym);setDataMessage(Object.entries(r.steps||{}).map(([name,step])=>`${name}: ${step.status}${step.error?' · '+step.error:''}`).join(' | '));quoteQuery.refetch();setSigAttempt(a=>a+1);setNewsAttempt(a=>a+1);setThemesAttempt(a=>a+1);}catch(e){setDataMessage(e.message);}finally{setRefreshingAsset(false);}}}>{refreshingAsset?'Refreshing asset…':'Refresh asset data'}</button>{dataMessage&&<small role="status">{dataMessage}</small>}</div>
-            {/* Symbol strip */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-                <div style={{ width: 32, height: 32, borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-mono)', fontSize: 9.5, fontWeight: 600, color: 'var(--ink-00)', flexShrink: 0 }}>
-                    {sym.slice(0, 4)}
-                </div>
-                <div>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: 13.5, fontWeight: 600, color: 'var(--ink-00)', letterSpacing: '0.04em' }}>{sym}</div>
-                    <div style={{ fontSize: 11, color: 'var(--ink-40)' }}>{picked.name} · {picked.sector}</div>
-                </div>
-                <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 26, fontWeight: 500, color: 'var(--ink-00)', letterSpacing: '-0.02em' }}>{fmtPrice(quote?.last_price ?? picked.price)}</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: (isFutures(picked) || picked.dayPct == null) ? 'var(--ink-40)' : picked.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)' }}>
-                        {(isFutures(picked) || picked.dayPct == null) ? '—' : `${picked.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(picked.dayPct) * 100).toFixed(2)}%`}
-                    </span>
-                    <span style={{ fontSize: 10.5, color: 'var(--ink-40)', padding: '2px 7px', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 4 }}>
-                        {picked.ex} · {picked.region}
-                    </span>
-                </div>
-            </div>
-
-            {/* 3-panel body */}
-            <div style={{ display: 'grid', gridTemplateColumns: '224px 1fr 288px', gap: 14, alignItems: 'start' }}>
+            {dataMessage&&<small role="status">{dataMessage}</small>}
+            <div className="terminal-layout">
                 <LeftPanel
                     sym={sym}
                     picked={picked}
@@ -642,11 +615,11 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
                     onToggleWatchlist={handleToggleWatchlist}
                     onCreateWatchlist={handleCreateWatchlist}
                 />
-                <CenterPanel refreshTick={quoteQuery.dataUpdatedAt} nativeCurrency={picked.class==='index'?'index points':quote?.currency || picked.currency || 'native currency'}
+                <div className="terminal-chart"><CenterPanel refreshTick={quoteQuery.dataUpdatedAt} nativeCurrency={picked.class==='index'?'index points':quote?.currency || picked.currency || 'native currency'}
                     sym={sym}
                     picked={picked}
                     onTechnicalUpdated={handleTechnicalUpdated}
-                />
+                /></div>
                 <RightPanel
                     sym={sym}
                     picked={picked}
@@ -796,12 +769,9 @@ export default function Terminal() {
                             <button key={r.sym} onClick={() => selectSym(r.sym)} style={{ display: 'grid', gridTemplateColumns: '1.4fr 0.6fr 1fr 0.7fr', gap: 12, width: '100%', padding: '10px 12px', background: 'transparent', border: 'none', borderRadius: 8, cursor: 'pointer', color: 'inherit', textAlign: 'left' }}
                                 onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
                                 onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                                <div>
-                                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5, color: 'var(--ink-00)', fontWeight: 600, letterSpacing: '0.04em' }}>{r.sym}</div>
-                                    <div style={{ fontSize: 11, color: 'var(--ink-30)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</div>
-                                </div>
+                                <AssetIdentity name={r.name} symbol={r.sym}/>
                                 <span style={{ fontSize: 10, letterSpacing: '0.10em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, alignSelf: 'center' }}>{r.ex}</span>
-                                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink-10)', alignSelf: 'center' }}>{r.region === 'IN' ? fmt(r.price, 'INR') : fmt(r.price, 'USD')}</span>
+                                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink-10)', alignSelf: 'center' }}>{formatAssetPrice(r.price,r,fmt)}</span>
                                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: (r.dayPct ?? 0) >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)', alignSelf: 'center', textAlign: 'right' }}>
                                     {r.dayPct == null ? '—' : `${r.dayPct >= 0 ? '+' : ''}${(r.dayPct * 100).toFixed(2)}%`}
                                 </span>

@@ -1,3 +1,4 @@
+import AssetIdentity from '@/components/aureon/shared/AssetIdentity';
 /* Aureon — Transactions ledger (prototype-aligned) */
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -139,9 +140,9 @@ function FilterBar({ q, setQ, fDate, setFDate, fMethod, setFMethod, fType, setFT
       </div>
       <div style={{ display:'flex', alignItems:'center', gap:5, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.07)', borderRadius:7, padding:'0 10px', height:36, flexShrink:0 }}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ color:'var(--ink-40)', flexShrink:0 }}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <input type="date" value={fDate.from} onChange={e => setFDate(d => ({...d, from:e.target.value}))} style={{ background:'transparent', border:'none', color:fDate.from?'var(--ink-10)':'var(--ink-40)', fontSize:12, outline:'none', colorScheme:'dark', width:105, cursor:'pointer', fontFamily:'var(--font-mono)' }}/>
+        <input aria-label="Transactions from date" type="date" value={fDate.from} onChange={e => setFDate(d => ({...d, from:e.target.value}))} style={{ background:'transparent', border:'none', color:fDate.from?'var(--ink-10)':'var(--ink-40)', fontSize:12, outline:'none', colorScheme:'dark', width:105, cursor:'pointer', fontFamily:'var(--font-mono)' }}/>
         <span style={{ color:'var(--ink-50)', fontSize:11, flexShrink:0 }}>–</span>
-        <input type="date" value={fDate.to} onChange={e => setFDate(d => ({...d, to:e.target.value}))} style={{ background:'transparent', border:'none', color:fDate.to?'var(--ink-10)':'var(--ink-40)', fontSize:12, outline:'none', colorScheme:'dark', width:105, cursor:'pointer', fontFamily:'var(--font-mono)' }}/>
+        <input aria-label="Transactions to date" type="date" value={fDate.to} onChange={e => setFDate(d => ({...d, to:e.target.value}))} style={{ background:'transparent', border:'none', color:fDate.to?'var(--ink-10)':'var(--ink-40)', fontSize:12, outline:'none', colorScheme:'dark', width:105, cursor:'pointer', fontFamily:'var(--font-mono)' }}/>
       </div>
       <TxnSelect label="Method" value={fMethod} onChange={setFMethod} options={['All', ...methods]}/>
       <TxnSelect label="Type"   value={fType}   onChange={setFType}   options={['All', ...ALL_TYPES]}/>
@@ -153,8 +154,8 @@ function FilterBar({ q, setQ, fDate, setFDate, fMethod, setFMethod, fType, setFT
 
 /* ── ledger table ───────────────────────────────────────────────────────── */
 const LedgerHead = () => (
-  <div style={{ display:'grid', gridTemplateColumns:LCOLS, gap:8, padding:'10px 18px', fontSize:10.5, letterSpacing:'0.13em', textTransform:'uppercase', color:'var(--ink-40)', fontWeight:700, borderBottom:'1px solid rgba(255,255,255,0.07)', minWidth:1000, userSelect:'none' }}>
-    <div>Trade</div><div>Symbol</div><div>Origin</div><div>Dir</div>
+  <div className="ledger-grid" style={{ display:'grid', gridTemplateColumns:LCOLS, gap:8, padding:'10px 18px', fontSize:10.5, letterSpacing:'0.13em', textTransform:'uppercase', color:'var(--ink-40)', fontWeight:700, borderBottom:'1px solid rgba(255,255,255,0.07)', minWidth:1000, userSelect:'none' }}>
+    <div>Date</div><div>Asset</div><div>Origin</div><div>Type</div>
     <div style={{textAlign:'right'}}>Qty</div><div style={{textAlign:'right'}}>Avg Price</div><div style={{textAlign:'right'}}>Value</div>
     <div style={{textAlign:'right'}}>Fees</div><div style={{textAlign:'right'}}>Taxes</div>
     <div>Notes</div><div/>
@@ -172,12 +173,13 @@ function LedgerRow({ txn, onEdit, onDelete }) {
 
   return (
     <div
+      className="ledger-grid"
       onMouseEnter={() => setHov(true)}
       onMouseLeave={() => setHov(false)}
       style={{ display:'grid', gridTemplateColumns:LCOLS, gap:8, padding:'12px 18px', borderBottom:'1px solid rgba(255,255,255,0.04)', alignItems:'center', minWidth:1000, background:hov?'rgba(255,255,255,0.018)':'transparent', transition:'background 80ms' }}
     >
-      <span style={{ fontFamily:'var(--font-mono)', fontSize:12, color:'var(--ink-30)' }}>{date.slice(5) || '—'}</span>
-      <span style={{ fontFamily:'var(--font-mono)', fontSize:13, fontWeight:600, color:'var(--ink-00)', letterSpacing:'0.03em', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{txn.symbol}</span>
+      <span style={{ fontFamily:'var(--font-mono)', fontSize:12, color:'var(--ink-30)' }}>{date || '—'}</span>
+      <AssetIdentity name={txn.asset?.name || txn.asset_name || txn.name} symbol={txn.symbol}/>
       <OriginCell txn={txn} method={method}/>
       <TypeBadge type={type}/>
       <span style={{ fontFamily:'var(--font-mono)', fontSize:12.5, color:'var(--ink-20)', textAlign:'right' }}>
@@ -877,7 +879,7 @@ function StatBar({ filtered, total, loaded }) {
 
 /* ── transactions ledger ────────────────────────────────────────────────── */
 function TransactionsLedger({ txns, isLoading, isError, refetch, onAdd, onMutated }) {
-  const qc = useQueryClient();
+  const [view, setView] = useState('compact');
   const [q, setQ]           = useState('');
   const [fDate, setFDate]   = useState({ from:'', to:'' });
   const [fMethod, setFMethod] = useState('All');
@@ -917,7 +919,7 @@ function TransactionsLedger({ txns, isLoading, isError, refetch, onAdd, onMutate
       const date = txnDate(t);
       if (fDate.from && date < fDate.from) return false;
       if (fDate.to   && date > fDate.to)   return false;
-      if (ql && !(t.symbol||'').toLowerCase().includes(ql)) return false;
+      if (ql && !`${t.symbol||''} ${t.asset?.name||t.asset_name||t.name||''}`.toLowerCase().includes(ql)) return false;
       return true;
     });
   }, [txns, q, fDate, fMethod, fType, fBroker]);
@@ -947,7 +949,8 @@ function TransactionsLedger({ txns, isLoading, isError, refetch, onAdd, onMutate
       <StatBar filtered={filtered} total={txns.length} loaded={!isLoading && !isError}/>
       <FilterBar q={q} setQ={setQ} fDate={fDate} setFDate={setFDate} fMethod={fMethod} setFMethod={setFMethod} fType={fType} setFType={setFType} fBroker={fBroker} setFBroker={setFBroker} methods={methods} brokers={brokers} dirty={dirty} onClear={clearFilters}/>
 
-      <div className="layer-1" style={{ padding:0, overflow:'hidden' }}>
+      <div className="research-tabs" aria-label="Ledger columns">{[['compact','Essential columns'],['full','All details']].map(([id,label])=><button key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}</div>
+      <div className="layer-1 transaction-ledger" data-view={view} style={{ padding:0, overflowX:'auto' }}>
         <LedgerHead/>
         <div style={{ overflowX:'auto', overflowY:'auto', maxHeight:620 }}>
           {isLoading && <SkeletonRows/>}
@@ -1036,7 +1039,7 @@ export default function Transactions() {
   });
 
   const handleSaved = useCallback(() => {
-    qc.invalidateQueries({ queryKey: TXN_QUERY_KEY });
+    qc.invalidateQueries({ queryKey: ["portfolio", activePortfolioId, "transactions"] });
     setShowDrawer(false);
   }, [qc, activePortfolioId]);
 

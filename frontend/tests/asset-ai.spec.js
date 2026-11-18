@@ -113,7 +113,7 @@ test('terminal uses full-catalog results and keeps the selected context in the U
     await installTerminalCatalog(page);
     await page.goto('/terminal');
     await page.getByPlaceholder('Search symbol or company name…').fill('MSFT');
-    await page.getByRole('button',{name:/^MSFT MSFT fixture/}).click();
+    await page.getByRole('button',{name:/^MSFT fixture MSFT/}).click();
     await expect(page).toHaveURL(/\/terminal\/MSFT$/);
     await expect(page.getByRole('button',{name:'Candle',exact:true})).toBeVisible();
 });
@@ -266,7 +266,7 @@ test('saving a Massive key updates the row in place and never crashes Connection
     await row.getByRole('button',{name:'Check',exact:true}).click();
     await expect(row).toContainText('Check passed');
     const initialProviderReads=providerReads;
-    await row.getByRole('button',{name:'Configure',exact:true}).click();
+    await row.getByRole('button',{name:'Manage connection',exact:true}).click();
     const input=row.getByLabel('Massive API Key',{exact:true});
     await input.fill('fixture-new-key');
     await row.getByRole('button',{name:'Save Massive API Key',exact:true}).click();
@@ -528,4 +528,123 @@ test('Explorer remains usable at phone width with no clipped controls',async({pa
     await expect(explorer.locator('tbody tr')).toHaveCount(10);
     await explorer.getByRole('link',{name:'Open EXP1.NS in Terminal',exact:true}).click();
     await expect(page).toHaveURL(/\/terminal\/EXP1\.NS$/);
+});
+
+test('Watchlist defaults to readable names and index points, with AI research retained',async({page})=>{
+    await fixture(page);
+    await page.route('**/api/v1/watchlist/',route=>route.fulfill({json:[{id:'indices',name:'My indices',symbols:[{symbol:'^NSEI',name:'NIFTY 50',currency:'INR',currentPrice:25000,previousClose:24900}]}]}));
+    await page.goto('/watchlist');
+    const table=page.locator('.watchlist-table');
+    await expect(table.locator('.asset-identity strong')).toHaveText('NIFTY 50');
+    await expect(table).toContainText('25,000 pts');
+    await expect(table.getByText('AI Rating',{exact:true})).toBeHidden();
+    await page.getByRole('button',{name:'Research & AI',exact:true}).click();
+    await expect(table.getByText('AI Rating',{exact:true})).toBeVisible();
+    await table.locator('.wl-row').getByRole('button').first().click();
+    await expect(page).toHaveURL(/terminal\/(%5E|\^)NSEI$/);
+});
+
+test('chat uses the loaded asset name, preserves full replies and closes with Escape',async({page})=>{
+    await fixture(page);
+    const full='Evidence and risks. '.repeat(70)+'Final evidence marker.';
+    await page.addInitScript(answer=>sessionStorage.setItem('aureon-research-chat-v1',JSON.stringify({shared:[{question:'Review',context:'signal:AAPL',answer}]})),full);
+    await page.goto('/assets/AAPL');
+    await page.getByRole('button',{name:'Ask Aureon',exact:true}).click();
+    await expect(page.getByText('Ask Aureon · Apple',{exact:true})).toBeVisible();
+    const answer=page.getByTestId('aureon-answer');
+    await expect(answer.getByText(/Final evidence marker/)).toBeHidden();
+    await answer.getByText('Read full reply',{exact:true}).click();
+    await expect(answer.getByText(/Final evidence marker/)).toBeVisible();
+    await page.getByRole('textbox',{name:'Question for Aureon'}).press('Escape');
+    await expect(page.getByRole('button',{name:'Ask Aureon',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Ask Aureon',exact:true}).click();
+    await expect(page.getByText('You: Review',{exact:true})).toBeVisible();
+});
+
+test('Run History keeps server filters and pagination with readable elapsed time',async({page})=>{
+    await fixture(page);
+    const requests=[];
+    await page.route('**/api/v1/config/jobs/logs**',route=>{
+        const url=new URL(route.request().url());requests.push({status:url.searchParams.get('status'),offset:url.searchParams.get('offset')});
+        const later=Number(url.searchParams.get('offset'))>0;
+        return route.fulfill({json:{total:2,logs:[{id:later?'two':'one',job_name:later?'refresh_prices':'fetch_news',status:'SUCCESS',started_at:'2026-11-18T08:00:00Z',duration_ms:65000,result_summary:{symbol:later?'MSFT':'AAPL',processed:1}}]}});
+    });
+    await page.goto('/settings#job-history');
+    await expect(page.getByRole('cell',{name:'1m 5s',exact:true})).toBeVisible();
+    await page.getByPlaceholder('Job or symbol…').fill('AAPL');
+    await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(1);
+    await page.getByRole('button',{name:'Load more',exact:true}).click();
+    await expect.poll(()=>requests.some(r=>r.offset==='1')).toBe(true);
+    await page.getByPlaceholder('Job or symbol…').fill('');
+    await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(2);
+    await page.getByRole('button',{name:'failed',exact:true}).click();
+    await expect.poll(()=>requests.some(r=>r.status==='failed'&&r.offset==='0')).toBe(true);
+});
+
+test('Portfolio empty state prioritizes import and hides empty performance',async({page})=>{
+    await fixture(page);
+    await page.goto('/portfolio');
+    await expect(page.getByRole('heading',{name:'Start your portfolio'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Performance',exact:true})).toHaveCount(0);
+    await page.getByRole('button',{name:'Import holdings',exact:true}).click();
+    await expect(page).toHaveURL(/settings#import-data$/);
+});
+
+test('Terminal stacks the chart first at phone width and keeps AI analysis reachable',async({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    await installTerminalCatalog(page);
+    await page.goto('/terminal/AAPL');
+    const chart=page.locator('.terminal-chart');
+    await expect(chart).toBeVisible();
+    expect(await chart.evaluate(el=>getComputedStyle(el).order)).toBe('-1');
+    const box=await page.locator('.terminal-layout').evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
+    expect(box.scroll).toBeLessThanOrEqual(box.width+1);
+    await expect(page.getByRole('button',{name:'Run AI',exact:true})).toBeVisible();
+});
+
+test('Transactions offers compact and full columns without losing origin and costs',async({page})=>{
+    await fixture(page);
+    await page.route('**/api/v1/portfolio/portfolios/*/transactions',route=>route.fulfill({json:[{id:'transaction',symbol:'AAPL',asset_name:'Apple Inc.',transaction_type:'buy',quantity:2,price:100,fees:1,taxes:2,transaction_date:'2026-11-18',notes:'Fixture ledger'}]}));
+    await page.goto('/transactions');
+    const ledger=page.locator('.transaction-ledger');
+    await expect(ledger.locator('.asset-identity strong')).toHaveText('Apple Inc.');
+    await expect(ledger.getByText('Fees',{exact:true})).toBeHidden();
+    await page.getByRole('button',{name:'All details',exact:true}).click();
+    await expect(ledger.getByText('Fees',{exact:true})).toBeVisible();
+    await expect(ledger.getByText('Fixture ledger',{exact:true})).toBeVisible();
+    await expect(ledger).toContainText('2026-11-18');
+});
+
+test('Basket groups preserve technical views and shared chat uses the basket name',async({page})=>{
+    await fixture(page);
+    const id='c1000000-0000-4000-8000-000000000001';
+    await page.route(`**/api/v1/market/themes/${id}`,route=>route.fulfill({json:{id,name:'Energy transition',constituents:[{sym:'AAPL',name:'Apple',weight:1}],fundamentals:{pe:20}}}));
+    await page.goto(`/markets/themes/${id}`);
+    await page.getByRole('button',{name:'Analysis',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Technical',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Recommendations',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Ask Aureon',exact:true}).first().click();
+    await page.getByRole('button',{name:'Open research chat',exact:true}).click();
+    await expect(page.getByText('Ask Aureon · Energy transition',{exact:true})).toBeVisible();
+    await expect(page.locator('.chat-drawer')).not.toContainText(id);
+});
+
+test('Mobile Watchlist contains its wide table and retains view controls',async({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    await fixture(page);
+    await page.route('**/api/v1/watchlist/',route=>route.fulfill({json:[{id:'indices',name:'Indices',symbols:[{symbol:'^NSEI',name:'NIFTY 50',currency:'INR',currentPrice:25000}]}]}));
+    await page.goto('/watchlist');
+    await expect(page.getByRole('button',{name:'Research & AI',exact:true})).toBeVisible();
+    const box=await page.locator('.watchlist-layout').evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
+    expect(box.scroll).toBeLessThanOrEqual(box.width+1);
+    await page.getByRole('button',{name:'Research & AI',exact:true}).click();
+    await expect(page.locator('.watchlist-table')).toHaveAttribute('data-view','research');
+});
+
+test('Desktop alerts are directly accessible without hiding AI Usage',async({page})=>{
+    await fixture(page);
+    await page.goto('/decisions?tab=ai-performance');
+    await expect(page.getByRole('tab',{name:'AI Usage',exact:true})).toHaveAttribute('aria-selected','true');
+    await page.getByRole('link',{name:'Notifications',exact:true}).click();
+    await expect(page).toHaveURL(/notifications$/);
 });

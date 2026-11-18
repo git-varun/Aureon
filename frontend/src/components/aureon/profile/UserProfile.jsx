@@ -86,7 +86,7 @@ export default function UserProfile({form, setForm, setIsDirty}) {
                 <>
                     {/* Identity */}
                     <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, marginBottom: 12}}>Identity</div>
-                    <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16}}>
+                    <div className="profile-fields" style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16}}>
                         <Field label="Email" full>
                             <input value={profile.email} disabled style={{...inputStyle, opacity: 0.55, cursor: 'not-allowed'}}/>
                         </Field>
@@ -108,7 +108,7 @@ export default function UserProfile({form, setForm, setIsDirty}) {
 
                     {/* Investment profile */}
                     <div style={{fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, paddingTop: 22, paddingBottom: 12, marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.06)'}}>Investment profile</div>
-                    <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 14}}>
+                    <div className="profile-fields" style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginTop: 14}}>
                         <Field label="Annual target %">
                             <div style={{fontSize: 11, color: 'var(--ink-40)', marginBottom: 6}}>Optional objective supplied to AI research.</div>
                             <div style={{position: 'relative'}}>
@@ -160,7 +160,7 @@ export default function UserProfile({form, setForm, setIsDirty}) {
                                 </>
                             )}
                         </button>
-                        {savedAt && <span style={{fontSize: 11.5, color: 'var(--sage-500)'}}>✓ Saved at {savedAt}</span>}
+                        {savedAt && <span role="status" style={{fontSize: 11.5, color: 'var(--sage-500)'}}>✓ Saved at {savedAt}</span>}
                     </div>
                 </>
             )}

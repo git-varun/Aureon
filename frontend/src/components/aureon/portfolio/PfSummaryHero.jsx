@@ -68,7 +68,7 @@ export function PfSummaryHero({
           )}
           <span style={{ width:1, height:14, background:'rgba(255,255,255,0.10)' }}/>
           <button onClick={onSnapshot} className="du3-cta ghost" style={{ fontSize:11, padding:'0 8px', height:24 }}>♥ Take snapshot</button>
-          <button onClick={onLogTrade} className="du3-cta ghost" style={{ fontSize:11, padding:'0 8px', height:24 }}>+ Log trade</button>
+          <button onClick={onLogTrade} className="du3-cta ghost" style={{ fontSize:11, padding:'0 8px', height:24 }}>+ Record transaction</button>
         </div>
       </div>
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:'14px 28px', minWidth:480 }}>

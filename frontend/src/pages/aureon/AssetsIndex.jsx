@@ -119,7 +119,7 @@ export default function AssetsIndex() {
                                             fontWeight: 600,
                                             color: 'var(--ink-00)',
                                             letterSpacing: '0.04em'
-                                        }}>{h.ticker}</span>
+                                        }}>{h.name || h.ticker}</span>
                                         {recsByAsset[h.ticker] && (
                                             <span style={{
                                                 fontSize: 9.5,
@@ -140,7 +140,7 @@ export default function AssetsIndex() {
                                         whiteSpace: 'nowrap',
                                         overflow: 'hidden',
                                         textOverflow: 'ellipsis'
-                                    }}>{h.name}</div>
+                                    }}>{h.ticker}</div>
                                     <div style={{
                                         display: 'flex',
                                         alignItems: 'flex-end',

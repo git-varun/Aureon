@@ -1,3 +1,4 @@
+import {useChatContextLabel} from '@/components/aureon/shared/ChatContext';
 /* Aureon — Asset Detail page.
    Sections: Overview · Quote · Fundamentals · Technical · Analyst Signals · AI Take · News · Related Themes
    Each section loads independently with loading / empty / error / retry states.
@@ -75,7 +76,7 @@ const IcoExternal = ({sz = 10}) => (
 function SectionCard({id, eyebrow, title, status, retry, meta, action, children}) {
     const ready = status === 'ok';
     return (
-        <section id={id} className="layer-1" style={{marginBottom: 14, overflow: 'hidden'}}>
+        <section id={id} className="layer-1 research-section" style={{marginBottom: 14, overflow: 'hidden'}}>
             <div style={{
                 display: 'flex', alignItems: 'center', gap: 12, padding: '13px 18px',
                 borderBottom: ready ? '1px solid rgba(255,255,255,0.05)' : 'none',
@@ -793,6 +794,8 @@ export default function AssetDetail() {
     const displayAsset = baseDisplayAsset && canonicalQuote.data?.price != null && !['manual','epf_estimated'].includes(h?.priceSource)
         ? {...baseDisplayAsset, price:canonicalQuote.data.price, dayPct:canonicalQuote.data.day_change_pct ?? null} : baseDisplayAsset;
 
+    useChatContextLabel('signal', ticker, displayAsset?.name);
+
     /* Page-level loading / not-found states */
     if (assetState.loading && !h && (holdingsLoading || !displayAsset)) {
         return (
@@ -876,7 +879,7 @@ export default function AssetDetail() {
             <button disabled={backfilling} onClick={handleBackfill}
                 style={{display: 'inline-flex', alignItems: 'center', gap: 7, height: 32, padding: '0 14px', borderRadius: 7, width: '100%', justifyContent: 'flex-start', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.10)', color: backfilling ? 'var(--ink-40)' : 'var(--ink-20)', fontSize: 12.5, fontFamily: 'var(--font-ui)', cursor: backfilling ? 'default' : 'pointer', fontWeight: 500}}>
                 {backfilling ? <IcoSpin sz={12}/> : <IcoHistory sz={13}/>}
-                {backfilling ? 'Queuing…' : 'Trigger Historical Backfill'}
+                {backfilling ? 'Queuing…' : 'Update price history'}
             </button>
         </div>
     );
@@ -892,6 +895,7 @@ export default function AssetDetail() {
                 <span style={{color: 'var(--ink-10)', fontFamily: 'var(--font-mono)'}}>{displayAsset.ticker}</span>
             </div>
 
+            <nav className="research-tabs" aria-label="Asset research sections">{[['quote','Overview'],['fundamentals','Financials'],['technical','Technicals'],['analyst','Analysts'],['ai','AI analysis'],['news','News']].map(([id,label])=><a key={id} href={`#section-${id}`}>{label}</a>)}</nav>
             {/* ── Asset header ───────────────────────────────────── */}
             <div style={{display: 'flex', alignItems: 'flex-start', gap: 24, paddingBottom: 20, borderBottom: '1px solid rgba(255,255,255,0.05)', marginBottom: 22, flexWrap: 'wrap'}}>
                 <div style={{display: 'flex', alignItems: 'center', gap: 14, minWidth: 0}}>
@@ -903,14 +907,14 @@ export default function AssetDetail() {
                     }}>{displayAsset.ticker.slice(0, 4)}</div>
                     <div style={{minWidth: 0}}>
                         <div style={{display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap'}}>
-                            <span style={{fontFamily: 'var(--font-mono)', fontSize: 22, fontWeight: 600, color: 'var(--ink-00)', letterSpacing: '0.04em'}}>{displayAsset.ticker}</span>
+                            <span style={{fontFamily: 'var(--font-mono)', fontSize: 22, fontWeight: 600, color: 'var(--ink-00)', letterSpacing: '0.04em'}}>{displayAsset.name || displayAsset.ticker}</span>
                             <TierChip tier={displayAsset.tier}/>
                             {!h && (
                                 <span style={{display: 'inline-block', background: 'rgba(122,168,212,0.10)', border: '1px solid rgba(122,168,212,0.25)', borderRadius: 999, padding: '3px 10px', color: 'var(--azure-500,#7AA8D4)', fontSize: 11, fontWeight: 600, letterSpacing: '0.10em', textTransform: 'uppercase'}}>Not in portfolio</span>
                             )}
                         </div>
                         {displayAsset.name !== displayAsset.ticker && (
-                            <div style={{fontFamily: 'var(--font-heading)', fontSize: 18, fontWeight: 600, color: 'var(--ink-10)', letterSpacing: '-0.01em', marginTop: 2}}>{displayAsset.name}</div>
+                            <div style={{fontFamily: 'var(--font-heading)', fontSize: 18, fontWeight: 600, color: 'var(--ink-10)', letterSpacing: '-0.01em', marginTop: 2}}>{displayAsset.ticker}</div>
                         )}
                         <div style={{fontSize: 11.5, color: 'var(--ink-40)', marginTop: 4}}>
                             {classLabel[displayAsset.class] || displayAsset.class}{displayAsset.sector ? ` · ${displayAsset.sector}` : ''}
@@ -978,7 +982,7 @@ export default function AssetDetail() {
                     <section className="layer-1" style={{padding: '13px 18px', marginTop: 12, display: 'flex', alignItems: 'center', gap: 10}}>
                         <div style={{flex: 1, fontSize: 13, color: 'var(--ink-30)'}}>This asset is not in your portfolio.</div>
                         <button className="du3-cta ghost">Add to Watchlist</button>
-                        <button onClick={() => navigate('/transactions')} style={{height: 32, padding: '0 14px', borderRadius: 6, cursor: 'pointer', fontSize: 13, fontFamily: 'var(--font-ui)', fontWeight: 500, background: 'rgba(201,168,106,0.14)', border: '1px solid rgba(201,168,106,0.35)', color: 'var(--aurum-100)'}}>Buy / Record</button>
+                        <button onClick={() => navigate('/transactions')} style={{height: 32, padding: '0 14px', borderRadius: 6, cursor: 'pointer', fontSize: 13, fontFamily: 'var(--font-ui)', fontWeight: 500, background: 'rgba(201,168,106,0.14)', border: '1px solid rgba(201,168,106,0.35)', color: 'var(--aurum-100)'}}>Record transaction</button>
                     </section>
                 )}
             </div>

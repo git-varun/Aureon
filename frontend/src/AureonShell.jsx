@@ -1,3 +1,4 @@
+import '@/styles/aureon/usability.css';
 /* Aureon shell — composes sidebar/topbar/router/pages. */
 import React, {lazy, Suspense, useEffect, useRef} from 'react';
 import {Routes, Route, Navigate, useLocation} from 'react-router-dom';
@@ -35,13 +36,13 @@ function AureonShellInner() {
     useEffect(() => { contentRef.current?.scrollTo({top:0,left:0}); }, [location.pathname]);
 
     return (
-        <div style={{display: 'flex', height: '100vh', overflow: 'hidden', background: 'var(--canvas)', color: 'var(--ink-10)'}}>
+        <div className="aureon-app" style={{display: 'flex', height: '100vh', overflow: 'hidden', background: 'var(--canvas)', color: 'var(--ink-10)'}}>
             <Sidebar
                 portfolioCount={holdings.length || null}
                 transactionCount={activity.length || null}
             />
             <main style={{flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden'}}>
-                <TopBar/>
+                <TopBar unreadCount={unreadCount}/>
                 <div ref={contentRef} style={{flex: 1, overflowY: 'auto', padding: '22px 28px 88px'}}>
                     <div style={{maxWidth: 1280, width: '100%', margin: '0 auto'}}>
                         <ErrorBoundary resetKey={location.pathname}>

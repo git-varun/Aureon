@@ -1,3 +1,4 @@
+import {formatDuration} from '@/components/aureon/shared/format';
 /* eslint-disable react-refresh/only-export-components */
 import React, {useEffect, useState, useCallback, useRef} from 'react';
 import {toast} from 'react-hot-toast';
@@ -64,7 +65,7 @@ const JOB_GROUPS = [
     {
         id: 'market_data',
         label: 'Market Data',
-        desc: 'Fetch prices, fundamentals, and price history — all Yahoo-primary',
+        desc: 'Refresh stored prices, fundamentals and available price history using configured providers',
         jobs: ['refresh_prices', 'refresh_fundamentals', 'seed_price_history'],
     },
     {
@@ -297,7 +298,7 @@ function JobRow({job, onUpdate, onRun, note}) {
                             : logs.map((l, i) => (
                                 <div key={l.id ?? i} style={{padding: '8px 12px', borderTop: i > 0 ? '1px solid rgba(255,255,255,0.04)' : 'none'}}>
                                     <div style={{fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-20)'}}>
-                                        ▸ {fmt(l.started_at)}  {l.status}{l.duration_ms ? `  ${l.duration_ms}ms` : ''}
+                                        ▸ {fmt(l.started_at)}  {l.status}{l.duration_ms != null ? ` · ${formatDuration(l.duration_ms)}` : ''}
                                     </div>
                                     {l.error_message && <JobErrorDetail message={l.error_message}/>}
                                 </div>
@@ -412,6 +413,8 @@ function JobGroupCard({group, jobs, onUpdate, onRun, onSettled}) {
     return (
         <div className="layer-1" style={{padding: 0, marginBottom: 12, overflow: 'hidden'}}>
             <div
+                role="button" tabIndex={0} aria-expanded={expanded}
+                onKeyDown={e=>{if(e.target===e.currentTarget && ['Enter',' '].includes(e.key)){e.preventDefault();setExpanded(v=>!v);}}}
                 onClick={() => setExpanded(v => !v)}
                 style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 18px', cursor: 'pointer'}}
             >
@@ -430,7 +433,7 @@ function JobGroupCard({group, jobs, onUpdate, onRun, onSettled}) {
                         })}
                     </div>
                 </div>
-                <button onClick={runAll} disabled={running} className="du3-cta primary" style={{height: 32, padding: '0 14px', whiteSpace: 'nowrap', flexShrink: 0}}>
+                <button title={`Run the configured jobs in ${group.label}; credentials and asset coverage may limit results.`} onClick={runAll} disabled={running} className="du3-cta primary" style={{height: 32, padding: '0 14px', whiteSpace: 'nowrap', flexShrink: 0}}>
                     {running ? `Running… ${doneCount}/${group.jobs.length}` : 'Run all'}
                 </button>
             </div>
@@ -574,6 +577,7 @@ export default function JobConfig() {
                     animation: 'pulse-fast 1.5s infinite'
                 }}/>
             )}
+            <p className="research-note" style={{padding:'12px 18px 0'}}>Run all starts only the jobs listed in its group. Review provider connections and asset coverage first; unavailable prerequisites appear in Run History.</p>
             {loading ? (
                 <div style={{padding: 40, textAlign: 'center', color: 'var(--ink-40)', fontSize: 13}}>Loading jobs…</div>
             ) : (<>

@@ -163,18 +163,18 @@ function CalibrationStrip() {
             <div style={{ display: 'flex', gap: 22, alignItems: 'flex-end' }}>
                 <MetricCol
                     label="High confidence"
-                    value={bandRate(cal?.high)}
-                    valueStyle={{ fontSize: 22, color: bandColor(cal?.high) }}
+                    value={`${bandRate(cal?.high)} · ${cal?.high?.total_recommendations ?? 0} records`}
+                    valueStyle={{ fontSize: 15, color: bandColor(cal?.high) }}
                 />
                 <MetricCol
                     label="Med confidence"
-                    value={bandRate(cal?.medium)}
-                    valueStyle={{ fontSize: 17, color: bandColor(cal?.medium) }}
+                    value={`${bandRate(cal?.medium)} · ${cal?.medium?.total_recommendations ?? 0} records`}
+                    valueStyle={{ fontSize: 14, color: bandColor(cal?.medium) }}
                 />
                 <MetricCol
                     label="Low confidence"
-                    value={bandRate(cal?.low)}
-                    valueStyle={{ fontSize: 17, color: bandColor(cal?.low) }}
+                    value={`${bandRate(cal?.low)} · ${cal?.low?.total_recommendations ?? 0} records`}
+                    valueStyle={{ fontSize: 14, color: bandColor(cal?.low) }}
                 />
                 {settling > 0 && (
                     <MetricCol
@@ -185,6 +185,7 @@ function CalibrationStrip() {
                 )}
             </div>
 
+            <details className="research-note"><summary>Scope and calculation</summary><p>Global saved recommendations, grouped by confidence. Record counts include all statuses; rates use applied recommendations and recorded realized impact. Missing outcomes count as zero in this existing calculation. This is not a fixed-horizon historical backtest.</p>{calibQuery.error && <p role="alert">Calibration unavailable. <button onClick={()=>calibQuery.refetch()}>Retry</button></p>}</details>
             {/* Spacer */}
             <div style={{ flex: 1 }} />
 

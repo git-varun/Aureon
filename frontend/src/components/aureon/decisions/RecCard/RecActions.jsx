@@ -38,7 +38,7 @@ export default function RecActions({
             style={{ height: 28, fontSize: 12 }}
             onClick={onApply}
           >
-            Apply
+            Record decision
           </button>
         )}
 

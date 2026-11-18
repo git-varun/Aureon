@@ -1,3 +1,4 @@
+import {formatDuration} from '@/components/aureon/shared/format';
 import {useInfiniteQuery, useQuery, useQueryClient} from '@tanstack/react-query';
 import React, {useState, useRef, useCallback, useEffect, useMemo} from 'react';
 import {useNavigate, useLocation} from 'react-router-dom';
@@ -158,12 +159,57 @@ const fmtTs = (iso) => {
 const JOB_HISTORY_PAGE_SIZE = 50;
 
 function JobHistorySection() {
- const [filter,setFilter]=useState('all');
- const q=useInfiniteQuery({queryKey:['job-history',filter],initialPageParam:0,queryFn:({pageParam})=>apiService.getAllJobLogs(JOB_HISTORY_PAGE_SIZE,pageParam,filter),getNextPageParam:(last,pages)=>{const count=pages.reduce((n,p)=>n+p.logs.length,0);return count<last.total?count:undefined;},refetchInterval:5000});
- const entries=[...new Map((q.data?.pages.flatMap(p=>p.logs)||[]).map(e=>[e.id,e])).values()];
- const total=q.data?.pages[0]?.total||0, loading=q.isFetching, error=q.error?.message;
- const load=(offset=0)=>offset?q.fetchNextPage():q.refetch();
- return <section className="layer-1" style={{padding:24}}><h2>Run History</h2><p>Task execution, including asset AI analysis. Completed work and missing prerequisites are reported separately.</p><div style={{display:'flex',gap:8}}>{['all','success','failed','pending','running','skipped'].map(f=><button className="du3-cta ghost" aria-pressed={filter===f} key={f} onClick={()=>setFilter(f)}>{f}</button>)}</div>{error&&<p role="alert">{error}<button onClick={()=>load()}>Retry</button></p>}{loading&&!entries.length?<p>Loading runs…</p>:!entries.length&&!error?<p>No matching runs recorded.</p>:entries.map(h=><article key={h.id} style={{padding:'12px 0',borderBottom:'1px solid #333'}}><strong>{JOB_LABELS[h.job_name]?.label||h.job_name}</strong> · {h.status} · {fmtTs(h.started_at)}{h.duration_ms!=null&&` · ${h.duration_ms}ms`}{h.error_message&&<JobErrorDetail message={h.error_message}/>} {h.result_summary&&<details><summary>Result details</summary><pre style={{whiteSpace:'pre-wrap'}}>{JSON.stringify(h.result_summary,null,2)}</pre></details>}</article>)}<p>{entries.length} of {total}</p>{entries.length<total&&<button disabled={loading} onClick={()=>load(entries.length)}>Load more</button>}</section>;
+    const [filter, setFilter] = useState('all');
+    const [search, setSearch] = useState('');
+    const query = useInfiniteQuery({
+        queryKey: ['job-history', filter],
+        initialPageParam: 0,
+        queryFn: ({pageParam}) => apiService.getAllJobLogs(JOB_HISTORY_PAGE_SIZE, pageParam, filter),
+        getNextPageParam: (last, pages) => {
+            const count = pages.reduce((n, page) => n + page.logs.length, 0);
+            return count < last.total ? count : undefined;
+        },
+        refetchInterval: 5000,
+    });
+    const entries = [...new Map((query.data?.pages.flatMap(page => page.logs) || []).map(entry => [entry.id, entry])).values()];
+    const total = query.data?.pages[0]?.total || 0;
+    const visible = entries.filter(entry => `${JOB_LABELS[entry.job_name]?.label || entry.job_name} ${JSON.stringify(entry.result_summary || {})}`.toLowerCase().includes(search.toLowerCase()));
+
+    return (
+        <section className="layer-1" style={{padding:24}}>
+            <h2>Run History</h2>
+            <p className="research-note">Task execution, including asset AI analysis. Completed work and missing prerequisites are reported separately.</p>
+            <div className="research-tabs" aria-label="Run status">
+                {['all','success','failed','pending','running','skipped'].map(state => (
+                    <button aria-pressed={filter === state} key={state} onClick={() => setFilter(state)}>{state}</button>
+                ))}
+            </div>
+            <label className="research-note">Search loaded runs by job or asset <input className="research-field" value={search} onChange={event => setSearch(event.target.value)} placeholder="Job or symbol…"/></label>
+            <p className="research-note">Status filters apply to all runs. Text search covers the loaded pages; load more to search earlier runs.</p>
+            {query.error && <p role="alert">{query.error.message} <button onClick={() => query.refetch()}>Retry</button></p>}
+            {query.isFetching && !entries.length ? <p>Loading runs…</p> : !visible.length && !query.error ? <p>No matching runs recorded.</p> : (
+                <div className="research-table-wrap">
+                    <table className="research-table">
+                        <thead><tr><th>Job</th><th>Status</th><th>Started</th><th>Elapsed</th><th>Details</th></tr></thead>
+                        <tbody>{visible.map(entry => (
+                            <tr key={entry.id}>
+                                <td><strong>{JOB_LABELS[entry.job_name]?.label || entry.job_name}</strong></td>
+                                <td><span className="research-status" data-state={entry.status?.toUpperCase()}>{entry.status}</span></td>
+                                <td>{fmtTs(entry.started_at)}</td>
+                                <td>{formatDuration(entry.duration_ms)}</td>
+                                <td>
+                                    {entry.error_message && <JobErrorDetail message={entry.error_message}/>}
+                                    {entry.result_summary && <details><summary>Result details</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxWidth:440}}>{JSON.stringify(entry.result_summary,null,2)}</pre></details>}
+                                </td>
+                            </tr>
+                        ))}</tbody>
+                    </table>
+                </div>
+            )}
+            <p className="research-note">{visible.length} shown · {entries.length} loaded of {total}</p>
+            {query.hasNextPage && <button className="du3-cta ghost" disabled={query.isFetching} onClick={() => query.fetchNextPage()}>{query.isFetching ? 'Loading…' : 'Load more'}</button>}
+        </section>
+    );
 }
 
 // ── Section: Import Data ──────────────────────────────────────────────────────

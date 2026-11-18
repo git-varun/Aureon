@@ -102,6 +102,7 @@ export default function Decisions() {
     return (
         <>
             {['recommendations','signals'].includes(tab)&&<div style={{marginBottom:16}}><button className="du3-cta primary" onClick={generate} disabled={generating}>{generating?'Evaluating held assets…':'Generate signals & recommendations'}</button>{generationResult&&<div role={generationResult.error?'alert':'status'}><p>{generationResult.error||`${generationResult.count} recommendations. ${generationResult.message}`}</p>{generationResult.skipped?.map(s=><p key={s.symbol}>{s.symbol}: {s.reason}</p>)}</div>}</div>}
+<p className="research-note">Recommendations and briefings support your decisions. Signals, outcomes and accuracy provide evaluation; AI Usage shows provider activity. Recording a decision does not place a broker order.</p>
             {/* Tab bar */}
             <div role="tablist" style={{display: 'flex', alignItems: 'flex-end', gap: 22, borderBottom: '1px solid rgba(255,255,255,0.07)', marginBottom: 22, flexWrap: 'wrap'}}>
                 {DECISION_TABS.map(t => {
