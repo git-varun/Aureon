@@ -403,3 +403,17 @@ test('mobile Settings navigation works without an account drawer',async({page})=
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByRole('button',{name:'Account',exact:true})).toHaveCount(0);
 });
+
+test('crypto context loads automatically and failed refresh retains the visible snapshot',async({page})=>{
+    await fixture(page);let fail=false;
+    await page.route('**/api/v1/market/crypto-context',route=>fail?route.fulfill({status:502,json:{detail:'Provider temporarily unavailable'}}):route.fulfill({json:{global:{btc_dominance_pct:60,eth_dominance_pct:10,total_market_cap_usd:1000,market_cap_change_pct_24h_usd:1,updated_at:'2026-11-18T08:00:00Z'},trending:[{id:'bitcoin',symbol:'BTC',price_change_pct_24h_usd:1}],warnings:['Trending uses the last available observation.'],coverage:{trending:{fetched_at:'2026-11-18T08:00:00Z',stale:true}}}}));
+    await page.goto('/markets');
+    const section=page.locator('section').filter({has:page.getByRole('heading',{name:'Crypto market context',exact:true})});
+    await expect(section.getByText('60.0%',{exact:true})).toBeVisible();
+    await expect(section.getByText('BTC',{exact:true})).toBeVisible();
+    await expect(section.getByText('₹83.3K',{exact:true})).toBeVisible();
+    await expect(section.getByText('Trending uses the last available observation.',{exact:true})).toBeVisible();
+    fail=true;await section.getByRole('button',{name:'Refresh',exact:true}).click();
+    await expect(section.getByRole('alert')).toContainText('Showing the previous observation');
+    await expect(section.getByText('60.0%',{exact:true})).toBeVisible();
+});

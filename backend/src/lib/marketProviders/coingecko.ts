@@ -1,3 +1,4 @@
+import {logger} from "../logger";
 import {ProviderError} from "../errors";
 import {
     cacheCryptoContext,
@@ -250,6 +251,8 @@ export interface TrendingCoin {
 }
 
 export interface CryptoContext {
+    coverage?: {global:{stale:boolean;fetched_at:string|null;available:boolean};trending:{stale:boolean;fetched_at:string|null;available:boolean}};
+    warnings?:string[];
     trending: TrendingCoin[];
     global: {
         active_cryptocurrencies: number | null;
@@ -263,26 +266,38 @@ export interface CryptoContext {
     };
 }
 
-/** Market-wide crypto context — trending coins and global market cap/
- * dominance, not per-asset. Redis-cached (5 min) since this is shared
- * across every viewer, and the two calls below alone consume the entire
- * 2-calls/60s budget for this provider. */
-export async function getCryptoContext(): Promise<CryptoContext> {
-    const cached = await getCachedCryptoContext();
-    if (cached) return cached as unknown as CryptoContext;
-
-    try {
-        return await fetchCryptoContext();
-    } catch (e) {
-        if (e instanceof ProviderError) throw e;
-        throw new ProviderError(`CoinGecko get_crypto_context failed: ${(e as Error).message}`);
-    }
+/** Coalesce page loads and preserve independently fetched sections. */
+let contextRequest:Promise<CryptoContext>|null=null;
+export function getCryptoContext():Promise<CryptoContext>{
+    if(!contextRequest)contextRequest=fetchCryptoContext().finally(()=>{contextRequest=null;});
+    return contextRequest;
 }
 
 async function fetchCryptoContext(): Promise<CryptoContext> {
-    await checkBudget();
-    const trendingRes = await get("/search/trending", {});
-    const trendingData = (await trendingRes.json()) as {
+    const warnings:string[]=[];
+    async function section(name:'global'|'trending',path:string){
+        const cached=await getCachedCryptoContext(name);
+        if(cached)return {data:cached,stale:false};
+        try{
+            await checkBudget();
+            const response=await get(path,{});
+            const data=await response.json() as Record<string,unknown>;
+            if(name==='global'&&(!data.data||typeof data.data!=='object'))throw new ProviderError('CoinGecko global response has no data');
+            if(name==='trending'&&!Array.isArray(data.coins))throw new ProviderError('CoinGecko trending response has no coin list');
+            await cacheCryptoContext(data,name);
+            return {data:{...data,fetched_at:new Date().toISOString()},stale:false};
+        }catch(error){
+            const last=await getCachedCryptoContext(name,true);
+            warnings.push(`${name==='global'?'Global metrics':'Trending coins'} could not refresh. ${last?'Showing the last available observation.':'Retry after the provider call limit resets.'}`);
+            logger.warn({event:'crypto.context_section_failed',section:name,last_available:!!last,err:error},'Crypto context section unavailable');
+            return {data:last,stale:!!last};
+        }
+    }
+    // Global context is useful even when trending cannot consume a second slot.
+    const globalPart=await section('global','/global');
+    const trendingPart=await section('trending','/search/trending');
+    if(!globalPart.data&&!trendingPart.data)throw new ProviderError('Crypto context is temporarily unavailable from CoinGecko. The shared call limit may be in use; retry shortly.');
+    const trendingData=(trendingPart.data||{coins:[]}) as {
         coins?: Array<{
             item: {
                 id: string; symbol: string; name?: string; market_cap_rank?: number | null; thumb?: string;
@@ -290,7 +305,7 @@ async function fetchCryptoContext(): Promise<CryptoContext> {
             };
         }>;
     };
-    const trending: TrendingCoin[] = (trendingData.coins ?? []).map((c) => ({
+    const trending: TrendingCoin[] = (trendingData.coins ?? []).filter(c=>c?.item && typeof c.item.id==='string').map((c) => ({
         id: c.item.id,
         symbol: c.item.symbol?.toUpperCase() ?? c.item.id,
         name: c.item.name ?? null,
@@ -301,22 +316,12 @@ async function fetchCryptoContext(): Promise<CryptoContext> {
         thumb: c.item.thumb ?? null,
     }));
 
-    await checkBudget();
-    const globalRes = await get("/global", {});
-    const globalData = (await globalRes.json()) as {
-        data?: {
-            active_cryptocurrencies?: number;
-            markets?: number;
-            total_market_cap?: Record<string, number>;
-            total_volume?: Record<string, number>;
-            market_cap_change_percentage_24h_usd?: number;
-            market_cap_percentage?: Record<string, number>;
-            updated_at?: number;
-        };
-    };
+    const globalData=(globalPart.data||{}) as {data?:{active_cryptocurrencies?:number;markets?:number;total_market_cap?:Record<string,number>;total_volume?:Record<string,number>;market_cap_change_percentage_24h_usd?:number;market_cap_percentage?:Record<string,number>;updated_at?:number}};
     const g = globalData.data;
     const result: CryptoContext = {
         trending,
+        warnings,
+        coverage:{global:{stale:globalPart.stale,available:!!globalPart.data,fetched_at:globalPart.data?.fetched_at as string || null},trending:{stale:trendingPart.stale,available:!!trendingPart.data,fetched_at:trendingPart.data?.fetched_at as string || null}},
         global: {
             active_cryptocurrencies: g?.active_cryptocurrencies ?? null,
             markets: g?.markets ?? null,
@@ -329,7 +334,7 @@ async function fetchCryptoContext(): Promise<CryptoContext> {
         },
     };
 
-    await cacheCryptoContext(result as unknown as Record<string, unknown>);
+    logger.info({event:"crypto.context_loaded",global_available:!!globalPart.data,trending_available:!!trendingPart.data,partial:warnings.length>0},"Crypto context loaded");
     return result;
 }
 

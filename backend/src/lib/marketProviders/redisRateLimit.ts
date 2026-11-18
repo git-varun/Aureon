@@ -166,26 +166,19 @@ export async function getCachedStatement(symbol: string, statementType: string):
 // Versioned: a warm 5min entry from a prior response-shape must not get
 // served to a frontend built against a newer shape — bump the suffix on
 // any CryptoContext shape change rather than let a stale cast slip through.
-const CRYPTO_CONTEXT_CACHE_KEY = "coingecko:crypto_context:v1";
+const CRYPTO_CONTEXT_CACHE_KEY = "coingecko:crypto_context:v2";
 const CRYPTO_CONTEXT_CACHE_TTL_SECONDS = 300;
-
-export async function cacheCryptoContext(data: Record<string, unknown>): Promise<void> {
+export async function cacheCryptoContext(data: Record<string, unknown>, section = 'all'): Promise<void> {
     try {
-        await redis.setex(CRYPTO_CONTEXT_CACHE_KEY, CRYPTO_CONTEXT_CACHE_TTL_SECONDS, JSON.stringify(data));
-    } catch {
-        // Best-effort, matches cacheStatement's swallow.
-    }
+        const value=JSON.stringify({...data,fetched_at:new Date().toISOString()});
+        await redis.setex(`${CRYPTO_CONTEXT_CACHE_KEY}:${section}`,CRYPTO_CONTEXT_CACHE_TTL_SECONDS,value);
+        await redis.setex(`${CRYPTO_CONTEXT_CACHE_KEY}:${section}:last`,86400,value);
+    } catch { /* Cache writes are best-effort; provider data still reaches the caller. */ }
 }
-
-export async function getCachedCryptoContext(): Promise<Record<string, unknown> | null> {
+export async function getCachedCryptoContext(section = 'all', lastKnown = false): Promise<Record<string, unknown> | null> {
     try {
-        const data = await redis.get(CRYPTO_CONTEXT_CACHE_KEY);
-        if (data) {
-            const result = JSON.parse(data);
-            if (result && typeof result === "object" && !Array.isArray(result)) return result;
-        }
-    } catch {
-        // Best-effort, matches getCachedStatement's swallow.
-    }
+        const data=await redis.get(`${CRYPTO_CONTEXT_CACHE_KEY}:${section}${lastKnown?':last':''}`);
+        if(data){const result=JSON.parse(data);if(result&&typeof result==='object'&&!Array.isArray(result))return result;}
+    } catch { /* A cache outage must not prevent a provider request. */ }
     return null;
 }

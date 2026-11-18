@@ -177,9 +177,8 @@ export default function Markets() {
     const generateBaskets = async () => { setGeneratingBaskets(true); setBasketError(null); try { const result = await apiService.generateThematicBaskets(region === 'ALL' ? 'GLOBAL' : region); setBasketError(result.warning || null); fetchThemes(); } catch (e) { setBasketError(e.message); } finally { setGeneratingBaskets(false); } };
     const [themes,   setThemes]   = useState(mkLoading());
     const [universe, setUniverse] = useState(mkLoading());
-    // Not mkLoading() — this section is on-demand (button-triggered below),
-    // so its initial state is idle, not loading.
-    const [cryptoCtx, setCryptoCtx] = useState({loading: false, data: null, error: null});
+    // Loads automatically through independently cached provider sections.
+    const [cryptoCtx, setCryptoCtx] = useState(mkLoading());
 
     /* Asset Explorer state */
     const [search,       setSearch]       = useState('');
@@ -196,8 +195,8 @@ export default function Markets() {
     const fetchThemes   = useCallback(() => { setThemes(mkLoading());   apiService.getMarketThemes().then(d => setThemes(mkSection(d))).catch(e => setThemes(mkError(e)));    },[setThemes]);
     const fetchUniverse = useCallback(() => { setUniverse(mkLoading()); apiService.getMarketUniverse({search, region, category:assetClass, exchange, sector:sectorFilter, page, page_size:10, sort:sort.key, direction:sort.dir}).then(d => setUniverse(mkSection(d))).catch(e => setUniverse(mkError(e))); },[search,region,assetClass,exchange,sectorFilter,page,sort,setUniverse]);
     const fetchCryptoCtx = () => {
-        setCryptoCtx(mkLoading());
-        apiService.getCryptoContext().then(d => setCryptoCtx(mkSection(d))).catch(e => setCryptoCtx(mkError(e)));
+        setCryptoCtx(previous=>({...previous,loading:true,error:null}));
+        apiService.getCryptoContext().then(d => setCryptoCtx(mkSection(d))).catch(e => setCryptoCtx(previous=>({...previous,loading:false,error:e.message})));
     };
 
     /* Initial load — no synchronous setState in effect body; initial mkLoading() set in useState */
@@ -205,10 +204,9 @@ export default function Markets() {
         apiService.getMarketIndices().then(d => setIndices(mkSection(d))).catch(e => setIndices(mkError(e)));
         apiService.getMarketSectors().then(d => setSectors(mkSection(d))).catch(e => setSectors(mkError(e)));
         apiService.getMarketThemes().then(d => setThemes(mkSection(d))).catch(e => setThemes(mkError(e)));
-        // Not auto-fetched on mount, unlike the sections above — CoinGecko's
-        // 2-calls/60s budget is shared globally, and this alone spends both
-        // slots. Matches the AlphaVantage statements precedent: on-demand,
-        // user-triggered only, never fetched just because the page loaded.
+        let cancelled=false;
+        apiService.getCryptoContext().then(d=>{if(!cancelled)setCryptoCtx(mkSection(d));}).catch(e=>{if(!cancelled)setCryptoCtx(mkError(e));});
+        return()=>{cancelled=true;};
     }, []);
 
     useEffect(() => {
@@ -426,44 +424,37 @@ export default function Markets() {
             {/* ══════════════════════════════════════════
                 § 2.5 · Crypto Context (market-wide, CoinGecko — trending +
                 global cap/dominance; not tied to any single asset, so it
-                lives here rather than on an asset detail page). On-demand,
-                not fetched on page load — see fetchCryptoCtx's comment.
+                lives here rather than on an asset detail page).
             ══════════════════════════════════════════ */}
-            <MktSection eyebrow="Crypto · CoinGecko" title="Market Context"
-                        action={!cryptoCtx.loading && !cryptoCtx.data && !cryptoCtx.error ? undefined :
+            <MktSection eyebrow="Global crypto · CoinGecko" title="Crypto market context"
+                        action={
                             <button className="du3-cta ghost" style={{height: 28, padding: '0 14px', fontSize: 11.5}}
                                     onClick={fetchCryptoCtx} disabled={cryptoCtx.loading}>Refresh</button>}>
                 <div className="layer-1" style={{padding: '16px 20px'}}>
-                    {(!cryptoCtx.loading && !cryptoCtx.data && !cryptoCtx.error) ? (
-                        <div style={{padding: '20px 0', textAlign: 'center'}}>
-                            <div style={{fontSize: 12, color: 'var(--ink-40)', marginBottom: 12}}>Trending coins and
-                                global market cap/dominance, fetched on demand.
-                            </div>
-                            <button className="du3-cta ghost" style={{height: 30, padding: '0 16px', fontSize: 12}}
-                                    onClick={fetchCryptoCtx}>Load crypto context
-                            </button>
-                        </div>
-                    ) : cryptoCtx.loading ? (
+                    {cryptoCtx.loading && !cryptoCtx.data ? (
                         <div style={{display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10}}>
                             {[0, 1, 2, 3].map(i => <SkeletonCard key={i} h={82}/>)}
                         </div>
-                    ) : cryptoCtx.error ? (
+                    ) : cryptoCtx.error && !cryptoCtx.data ? (
                         <ErrorState title="Could not load crypto context" body={cryptoCtx.error}
                                     actions={<button className="du3-cta ghost"
                                                      style={{height: 28, padding: '0 14px', fontSize: 11.5}}
                                                      onClick={fetchCryptoCtx}>Retry</button>}/>
                     ) : (
                         <>
+                            {cryptoCtx.error && <p role="alert" style={{fontSize:12,color:'var(--ink-30)'}}>Refresh failed: {cryptoCtx.error} Showing the previous observation.</p>}
+                            {cryptoCtx.data?.warnings?.map(w=><p role="status" key={w} style={{fontSize:12,color:'var(--ink-30)'}}>{w}</p>)}
+                            <p style={{fontSize:10.5,color:'var(--ink-40)',marginTop:0}}>Global data: {cryptoCtx.data?.global?.updated_at ? new Date(cryptoCtx.data.global.updated_at).toLocaleString() : 'Observation date unavailable'}{cryptoCtx.data?.coverage?.global?.stale?' · Last available snapshot':''} · Trending: {cryptoCtx.data?.coverage?.trending?.fetched_at?new Date(cryptoCtx.data.coverage.trending.fetched_at).toLocaleString():'Fetch date unavailable'}{cryptoCtx.data?.coverage?.trending?.stale?' · Last available snapshot':''}</p>
                             <div style={{
                                 display: 'grid',
-                                gridTemplateColumns: 'repeat(4,1fr)',
+                                gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))',
                                 gap: '14px 20px',
                                 marginBottom: 20
                             }}>
                                 {[
                                     ['BTC dominance', cryptoCtx.data?.global?.btc_dominance_pct != null ? cryptoCtx.data.global.btc_dominance_pct.toFixed(1) + '%' : '—'],
                                     ['ETH dominance', cryptoCtx.data?.global?.eth_dominance_pct != null ? cryptoCtx.data.global.eth_dominance_pct.toFixed(1) + '%' : '—'],
-                                    ['Total market cap', cryptoCtx.data?.global?.total_market_cap_usd != null ? fmt(cryptoCtx.data.global.total_market_cap_usd) : '—'],
+                                    ['Total market cap', cryptoCtx.data?.global?.total_market_cap_usd != null ? fmt(cryptoCtx.data.global.total_market_cap_usd,'USD',{compact:true}) : '—'],
                                     ['24h cap change', cryptoCtx.data?.global?.market_cap_change_pct_24h_usd != null ? cryptoCtx.data.global.market_cap_change_pct_24h_usd.toFixed(2) + '%' : '—'],
                                 ].map(([k, v]) => (
                                     <div key={k}>
@@ -496,7 +487,7 @@ export default function Markets() {
                             {(!cryptoCtx.data?.trending || cryptoCtx.data.trending.length === 0) ? (
                                 <MktEmpty msg="No trending coin data right now."/>
                             ) : (
-                                <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '4px 24px'}}>
+                                <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: '4px 24px'}}>
                                     {cryptoCtx.data.trending.map(c => (
                                         <div key={c.id} style={{
                                             display: 'flex',
