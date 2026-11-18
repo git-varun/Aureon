@@ -648,3 +648,37 @@ test('Desktop alerts are directly accessible without hiding AI Usage',async({pag
     await page.getByRole('link',{name:'Notifications',exact:true}).click();
     await expect(page).toHaveURL(/notifications$/);
 });
+
+test('Portfolio Sync exposes broker automation switches by default and saves them separately',async({page})=>{
+    await fixture(page);
+    const jobs=['sync_groww','sync_binance'].map(job_name=>({job_name,enabled:false,schedule_display:'Manual only',last_status:null}));
+    let updates=0;
+    await page.route('**/api/v1/config/jobs**',async route=>{
+        const req=route.request();
+        if(req.method()==='PUT') {const name=new URL(req.url()).pathname.split('/').at(-1);jobs.find(job=>job.job_name===name).enabled=req.postDataJSON().enabled;updates++;}
+        return route.fulfill({json:{jobs}});
+    });
+    await page.goto('/settings#job-status');
+    const groww=page.getByRole('switch',{name:'Groww Sync automation',exact:true});
+    await expect(groww).toBeVisible();
+    await expect(groww).toHaveAttribute('aria-checked','false');
+    await expect(page.getByRole('switch',{name:'Binance Sync automation',exact:true})).toBeVisible();
+    await groww.click();
+    expect(updates).toBe(0);
+    await page.getByRole('button',{name:'Save',exact:true}).click();
+    await expect.poll(()=>updates).toBe(1);
+    await expect(groww).toHaveAttribute('aria-checked','true');
+    await expect(page.getByText('1 of 2 jobs enabled',{exact:true})).toBeVisible();
+});
+
+test('Partial broker status explains coverage and links to separate sync automation',async({page})=>{
+    await fixture(page);
+    await page.route('**/api/v1/config/providers',route=>route.fulfill({json:{providers:[{provider_name:'groww',provider_type:'broker',enabled:true,status:'PARTIAL',key_names:['api_key','api_secret'],keys_status:{api_key:true,api_secret:true},keys_health:{api_key:'ok',api_secret:'ok'},config:{}}]}}));
+    await page.route('**/api/v1/portfolio/sync/status',route=>route.fulfill({json:[]}));
+    await page.goto('/settings#provider-list');
+    const broker=page.getByTestId('provider-row-groww');
+    await expect(broker).toContainText('Partial means limited adapter coverage');
+    await expect(page.getByText('1 of 1 enabled with required credentials.',{exact:false})).toBeVisible();
+    await broker.getByRole('link',{name:'Manage sync automation →',exact:true}).click();
+    await expect(page).toHaveURL(/settings#job-status$/);
+});

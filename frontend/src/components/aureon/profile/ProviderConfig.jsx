@@ -1,3 +1,4 @@
+import {Link} from 'react-router-dom';
 import React, {useEffect, useState, useCallback, useRef} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {toast} from 'react-hot-toast';
@@ -319,6 +320,8 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
                     </button>
                 )}
             </div>
+
+            {provider.provider_type === 'broker' && <p className="research-note" style={{padding:'0 18px 12px',margin:0}}>{provider.status === 'PARTIAL' && <>Partial means limited adapter coverage; it is separate from credential health. Use Check to test the connection. </>}Connector access and sync automation have separate switches. <Link to="/settings#job-status">Manage sync automation →</Link></p>}
 
             {expanded && isEpfRates && (
                 <EpfRateEditor provider={provider} onSaveConfig={(config) => onSaveConfig(provider.provider_name, config)}/>
@@ -745,7 +748,7 @@ export default function ProviderConfig({onNavigate}) {
     }, {});
     Object.values(grouped).forEach(list => list.sort((a, b) => actionableRank(a, health[a.provider_name]) - actionableRank(b, health[b.provider_name])));
 
-    const connected = usableProviders.filter(p => computeProviderStatus(p).connected).length;
+    const configured = usableProviders.filter(p => p.enabled && parseKeyNames(p.key_names).every(key => p.keys_status?.[key])).length;
     const withKeys = usableProviders.filter(p => parseKeyNames(p.key_names).length > 0);
 
     return (
@@ -758,7 +761,7 @@ export default function ProviderConfig({onNavigate}) {
                             Connections
                         </div>
                         <div style={{fontSize: 11.5, color: 'var(--ink-30)', marginTop: 2}}>
-                            API keys are encrypted at rest. {connected} of {usableProviders.length} configured.
+                            API keys are encrypted at rest. {configured} of {usableProviders.length} enabled with required credentials.
                         </div>
                         <div style={{fontSize: 10.5, color: 'var(--ink-50)', marginTop: 4}} title="PLANNED/STUB: no real adapter built yet · PARTIAL: adapter covers only some functionality · ACTIVE: fully implemented (still needs enabling + keys to actually connect)">
                             Status badges reflect real build state, not just enabled/keys — hover a badge for details

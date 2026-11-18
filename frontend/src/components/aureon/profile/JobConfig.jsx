@@ -261,7 +261,7 @@ function JobRow({job, onUpdate, onRun, note}) {
                 <button
                     disabled={job.internal} title={job.internal ? "Required housekeeping" : "Enable automation"}
                     onClick={() => setEnabledOverride(!enabled)}
-                    aria-label="toggle"
+                    role="switch" aria-checked={enabled} aria-label={`${label} automation`}
                     style={{
                         width: 36, height: 20, borderRadius: 999, padding: 2,
                         background: enabled ? 'rgba(201,168,106,0.30)' : 'rgba(255,255,255,0.06)',
@@ -364,7 +364,7 @@ function GroupMemberRow({jobName, jobs, onUpdate, onRun}) {
 }
 
 function JobGroupCard({group, jobs, onUpdate, onRun, onSettled}) {
-    const [expanded, setExpanded] = useState(false);
+    const [expanded, setExpanded] = useState(group.id === 'portfolio_sync');
     const [results, setResults] = useState({});
     const [running, setRunning] = useState(false);
     const cancelledRef = useRef(false);
@@ -423,6 +423,7 @@ function JobGroupCard({group, jobs, onUpdate, onRun, onSettled}) {
                     <div style={{minWidth: 0}}>
                         <div style={{fontFamily: 'var(--font-heading)', fontSize: 14, fontWeight: 600, color: 'var(--ink-00)'}}>{group.label}</div>
                         <div style={{fontSize: 11.5, color: 'var(--ink-40)', marginTop: 2}}>{group.desc}</div>
+                        <div className="research-note">{members.filter(job=>job.enabled).length} of {members.length} jobs enabled · {expanded ? 'Controls shown below' : 'Expand to manage jobs'}</div>
                     </div>
                     <div style={{display: 'flex', gap: 6, flexShrink: 0}}>
                         {members.map(m => {
@@ -457,6 +458,7 @@ function JobGroupCard({group, jobs, onUpdate, onRun, onSettled}) {
             )}
             {expanded && (
                 <div style={{borderTop: '1px solid rgba(255,255,255,0.06)'}}>
+                    {group.id === 'portfolio_sync' && <p className="research-note" style={{padding:'10px 18px'}}>Enabling a broker in Connections allows access to that provider. Switch its sync job on below, then select Save to allow the job to run. Manual only jobs start when you select Run; enabling them does not create a schedule. Run all skips jobs that are switched off.</p>}
                     {group.jobs.map(name => (
                         <GroupMemberRow key={name} jobName={name} jobs={jobs} onUpdate={onUpdate} onRun={onRun}/>
                     ))}

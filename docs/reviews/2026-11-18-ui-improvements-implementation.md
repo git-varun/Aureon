@@ -33,3 +33,13 @@ Implemented the presentation and navigation improvements from the [UI roadmap](2
 This pass deliberately avoids replacing the app's routing or backend. It does not introduce benchmark/attribution/correlation calculations, fund-specific financial fields, server-side History date/asset search, or a new historical-accuracy methodology. Existing calibration uses applied recommendations and treats missing realized outcomes as zero; the UI now discloses that limitation rather than presenting it as a fixed-horizon backtest. Missing provider data remains explicitly unavailable.
 
 Populated portfolio behavior is covered with browser fixtures; the active local portfolio is empty. No positions were created or portfolios switched to stage a screenshot. The local build succeeds but reports the pre-existing Node 20.13/Vite version warning; runtime upgrades are outside this UI change.
+
+## Follow-up: broker connector versus sync enablement
+
+The Portfolio Sync group previously collapsed its Groww/Binance switches, while provider enablement and job enablement were independent. Broker adapters are marked PARTIAL for implementation coverage; this is not a credential-health verdict.
+
+- Portfolio Sync now opens by default, with a visible enabled-job count and individually labelled switches.
+- Instructions distinguish enabling provider access, enabling/saving a job, and explicitly running a Manual only job. No jobs or schedules are enabled automatically.
+- Broker rows explain Partial coverage and link directly to sync automation.
+- Connection counts include enabled, credentialed PARTIAL adapters rather than treating their limited coverage as missing configuration.
+- Regression coverage verifies separate job saving, visible controls, Partial messaging and the automation link. Credential-saving regression remains covered.
