@@ -4,11 +4,14 @@ import { tmpdir } from "node:os";
 import { ConfigurationError, ProviderError, RateLimitError } from "../../errors";
 import type { FetchUsage } from "./gemini";
 
+export interface ClaudeImage {data:string; media_type:"image/png"|"image/jpeg"}
+
 /** Invokes the supported Claude Code interface with the user's normal login.
  * Data goes over stdin, never through a shell or command-line interpolation. */
-export function claudeCliFetch(prompt: string, jsonMode: boolean, schema?: Record<string, unknown>): Promise<[string, FetchUsage]> {
+export function claudeCliFetch(prompt: string, jsonMode: boolean, schema?: Record<string, unknown>, images?: ClaudeImage[]): Promise<[string, FetchUsage]> {
   return new Promise((resolve, reject) => {
     const args = ["-p", "--safe-mode", "--tools", "", "--disallowedTools", "mcp__*", "--strict-mcp-config", "--no-session-persistence", "--output-format", "json"];
+    if (images?.length) { args.splice(args.length-1,1,"stream-json");args.push("--input-format","stream-json","--verbose"); }
     if (process.env.CLAUDE_MODEL) args.push("--model", process.env.CLAUDE_MODEL);
     if (jsonMode && schema) args.push("--json-schema", JSON.stringify(schema));
     const started=Date.now();
@@ -19,7 +22,8 @@ export function claudeCliFetch(prompt: string, jsonMode: boolean, schema?: Recor
     let output = "";
     let diagnostic = "";
     let settled = false;
-    const timeout = Number(process.env.CLAUDE_TIMEOUT_MS || 120000);
+    let inputClosed = false;
+    const timeout = Number(images?.length ? process.env.CLAUDE_DOCUMENT_TIMEOUT_MS || 240000 : process.env.CLAUDE_TIMEOUT_MS || 120000);
     const finish = (err?: Error, result?: [string, FetchUsage]) => {
       if (settled) return;
       settled = true;
@@ -37,11 +41,12 @@ export function claudeCliFetch(prompt: string, jsonMode: boolean, schema?: Recor
     // Keep a bounded diagnostic only for classification; never return raw
     // stderr or authentication material to the API or logs.
     child.stderr.on("data", (chunk: Buffer) => { diagnostic = (diagnostic + chunk.toString()).slice(-4096); });
-    child.stdin.on("error", () => finish(new ProviderError("Claude closed its input before accepting the analysis")));
+    child.stdin.on("error", () => { inputClosed=true; });
     child.on("close", (code) => {
       if (settled) return;
       try {
-        const response = JSON.parse(output);
+        const response = images?.length ? output.trim().split("\n").map(line=>JSON.parse(line)).find(event=>event.type==="result") : JSON.parse(output);
+        if(!response)throw new Error();
         if (code !== 0 || response.is_error) {
           const message = String(response.result ?? "");
           if (/rate.?limit|usage.?limit|hit your limit/i.test(message)) { finish(new RateLimitError("Claude usage limit reached. Retry when your allowance is available.")); return; }
@@ -54,9 +59,9 @@ export function claudeCliFetch(prompt: string, jsonMode: boolean, schema?: Recor
       } catch {
         finish(new ProviderError(diagnostic.includes("--json-schema is not a valid JSON Schema")
           ? "Claude CLI rejected the analysis schema. Check the CLI version and supported JSON Schema draft."
-          : "Claude analysis failed or returned invalid output. Check the worker's Claude login, usage limits, and selected model."));
+          : inputClosed ? "Claude rejected its input. Check the document schema, Claude login and CLI version." : "Claude analysis failed or returned invalid output. Check the worker's Claude login, usage limits, and selected model."));
       }
     });
-    child.stdin.end(prompt);
+    child.stdin.end(images?.length ? JSON.stringify({type:"user",message:{role:"user",content:[{type:"text",text:prompt},...images.map(({data,media_type})=>({type:"image",source:{type:"base64",data,media_type}}))]},parent_tool_use_id:null})+"\n" : prompt);
   });
 }

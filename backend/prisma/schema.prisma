@@ -452,6 +452,7 @@ model import_runs {
   rows_committed Int
   rows_skipped   Int
   error_summary  String?
+  review_payload Json?
   started_at     DateTime      @db.Timestamp(6)
   duration_ms    Int
   id             String        @id(map: "pk_import_runs") @db.Uuid

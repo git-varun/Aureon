@@ -141,7 +141,7 @@ export function useAureonData() {
                 // found a user-entered valuation, not a market quote — the same
                 // positions PfHoldingsTable/TierChip need flagged "passive" (manually
                 // revalued, no live Trade action) get it from here.
-                tier: (pos.price_source === 'manual' || pos.price_source === 'epf_estimated') ? 'passive' : 'active',
+                tier: (pos.price_source === 'manual' || pos.price_source === 'epf_estimated' || pos.price_source === 'statement') ? 'passive' : 'active',
                 qty: pos.quantity,
                 cost: pos.avg_buy_price,
                 price: price,
@@ -299,7 +299,7 @@ export function useAureonData() {
         valuationCoverage,
         cashNotTracked,
         investedValue: holdings.every(h=>h.cost != null) ? holdings.reduce((sum,h)=>sum+costOfBase(h,fxRates),0) : null,
-        unrealizedPnl: holdings.every(h=>h.cost != null && h.price != null && !['cost_basis','unavailable','imported'].includes(h.priceSource)) ? holdings.reduce((sum,h)=>sum+plOfBase(h,fxRates),0) : null,
+        unrealizedPnl: holdings.every(h=>h.cost != null && h.price != null && !['cost_basis','unavailable','imported','statement','epf_estimated'].includes(h.priceSource)) ? holdings.reduce((sum,h)=>sum+plOfBase(h,fxRates),0) : null,
         realizedPnl: snapshot ? (snapshot.realized_pnl ?? null) : null,
         dayDelta: {dollars: null, pct: null}, // No cash-flow-aware daily return is implemented; do not present a fabricated zero.
         signals,

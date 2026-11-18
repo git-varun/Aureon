@@ -76,24 +76,27 @@ async function rowsFromXlsx(content: Buffer): Promise<string[][]> {
   return rows;
 }
 
-async function rowsFromPdf(content: Buffer): Promise<string[][]> {
-  const pdf = await openPdf(content);
+async function rowsFromPdf(content: Buffer, password?: string): Promise<string[][]> {
+  const pdf = await openPdf(content,password);
+  try {
   const pageTexts: string[] = [];
   for (let p = 1; p <= pdf.numPages; p++) {
     pageTexts.push(await extractText(await pdf.getPage(p)));
   }
   return rowsFromText(pageTexts.join("\n"));
+  } finally {await pdf.destroy();}
 }
 
 export async function parseNpsStatement(
   content: Buffer,
   ext: "csv" | "xlsx" | "xls" | "pdf" = "csv",
-): Promise<{ holdings: NpsHolding[]; transactions: NpsTxn[]; summary: { tier: number; pran: string; schemes_count: number; transactions_parsed: number } }> {
+  password?: string,
+): Promise<{ holdings: NpsHolding[]; transactions: NpsTxn[]; source_rows:string[][]; summary: { tier: number; pran: string; schemes_count: number; transactions_parsed: number; reported_value:number; calculated_value:number; reconciliation:{status:string;scheme_balances_checked:number}; warnings:string[] } }> {
   let rows: string[][];
   if (ext === "xlsx" || ext === "xls") {
     rows = await rowsFromXlsx(content);
   } else if (ext === "pdf") {
-    rows = await rowsFromPdf(content);
+    rows = await rowsFromPdf(content,password);
   } else {
     rows = rowsFromText(content.toString("utf-8").replace(/^﻿/, ""));
   }
@@ -120,6 +123,7 @@ export async function parseNpsStatement(
 
   // ── Investment Details - Scheme Wise Summary ──
   const holdings: NpsHolding[] = [];
+  let reportedValue=0;
   const summaryIdx = rows.findIndex((r) => r && (r[0] ?? "").trim().toLowerCase() === "investment details - scheme wise summary");
   if (summaryIdx !== -1) {
     const headerRow = rows[summaryIdx + 1] ?? [];
@@ -140,6 +144,9 @@ export async function parseNpsStatement(
       const nav = row.length > 3 ? numParen(row[3]) : null;
       const letter = npsSchemeLetter(schemeName);
       if (letter && units !== null) {
+        const value=numParen(row[1]);
+        if(nav==null || nav<=0 || value==null || Math.abs(units*nav-value)>1)throw new ImportParseError("NPS scheme units × NAV does not reconcile to its reported value. No records imported.");
+        reportedValue+=value;
         const symbol = `NPS-${pran}-${letter}-T${tier}`;
         holdings.push({ symbol, name: schemeName, tier, quantity: units, current_nav: nav ?? 0.0, as_of_date: asOfDate });
       }
@@ -148,7 +155,10 @@ export async function parseNpsStatement(
   }
 
   // ── Transaction Details (per-scheme sections) ──
+  if(!holdings.length)throw new ImportParseError("A complete, dated NPS scheme summary is required.");
   const transactions: NpsTxn[] = [];
+  const balances=new Map<string,{opening:number|null;net:number;closing:number|null}>();
+  const warnings:string[]=[];
   const txnIdx = rows.findIndex((r) => r && (r[0] ?? "").trim().toLowerCase() === "transaction details");
   if (txnIdx !== -1) {
     let i = txnIdx + 1;
@@ -177,7 +187,11 @@ export async function parseNpsStatement(
       const units = row.length > 4 ? numParen(row[4]) : null;
 
       const descLower = desc.toLowerCase();
+      const balance=balances.get(currentScheme) || {opening:null,net:0,closing:null};
+      balances.set(currentScheme,balance);
       if (NPS_SKIP_DESCRIPTIONS.has(descLower)) {
+        if(descLower==="opening balance")balance.opening=units;
+        else balance.closing=units;
         i += 1;
         continue;
       }
@@ -206,9 +220,12 @@ export async function parseNpsStatement(
         txnType = units >= 0 ? "BUY" : "SELL";
         quantity = Math.abs(units);
         txnAmount = amount !== null ? Math.abs(amount) : null;
-        logger.warn({ importer: "nps", description: desc, inferredType: txnType }, "unrecognised transaction description");
+        if(!/multiple nav framework|merger of scheme/i.test(desc))warnings.push(`Review transaction classification: ${desc}`);
+        if(!/multiple nav framework|merger of scheme/i.test(desc))logger.warn({ importer: "nps", description: desc, inferredType: txnType }, "unrecognised transaction description");
       }
 
+      if(nav==null || nav<=0)throw new ImportParseError("NPS transaction has no reported NAV; review the source before importing.");
+      balance.net+=txnType==="BUY"?quantity:-quantity;
       transactions.push({
         symbol,
         type: txnType,
@@ -223,9 +240,14 @@ export async function parseNpsStatement(
     }
   }
 
+  let checked=0;
+  for(const balance of balances.values())if(balance.opening!=null && balance.closing!=null) {
+    checked++;
+    if(Math.abs(balance.opening+balance.net-balance.closing)>0.001)throw new ImportParseError("NPS opening units + credits − debits does not reconcile to closing units. No records imported.");
+  }
   return {
     holdings,
-    transactions,
-    summary: { tier, pran, schemes_count: holdings.length, transactions_parsed: transactions.length },
+    transactions,source_rows:rows,
+    summary: { tier, pran, schemes_count: holdings.length, transactions_parsed: transactions.length,reported_value:reportedValue,calculated_value:holdings.reduce((sum,h)=>sum+h.quantity*h.current_nav,0),reconciliation:{status:"matched",scheme_balances_checked:checked},warnings },
   };
 }

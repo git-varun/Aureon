@@ -446,6 +446,7 @@ exports.Prisma.Import_runsScalarFieldEnum = {
   rows_committed: 'rows_committed',
   rows_skipped: 'rows_skipped',
   error_summary: 'error_summary',
+  review_payload: 'review_payload',
   started_at: 'started_at',
   duration_ms: 'duration_ms',
   id: 'id',

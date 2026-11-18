@@ -222,13 +222,9 @@ async function syncFuturesPositions(tx: Tx, portfolioId: string, broker: string,
     const symbol = `${rawSymbol}-${suffix}`;
     seenSymbols.add(symbol);
 
-    const assetId = await ensureAssetExists(tx, symbol);
-    const asset = await tx.asset.findUnique({ where: { symbol } });
-    if (!asset) {
-      await tx.asset.create({
-        data: { id: assetId, symbol, name: rawSymbol, assetClass: "crypto_futures", createdAt: new Date(), updatedAt: new Date() },
-      });
-    }
+    const assetId = await ensureAssetExists(tx, symbol, rawSymbol, "crypto_futures");
+    // Repair identities created by the old default-equity call above.
+    await tx.asset.updateMany({where:{symbol,assetClass:{not:"crypto_futures"}},data:{assetClass:"crypto_futures",updatedAt:new Date()}});
 
     let side = String(p.positionSide ?? "").toUpperCase();
     if (side !== "LONG" && side !== "SHORT") side = positionAmt > 0 ? "LONG" : "SHORT";

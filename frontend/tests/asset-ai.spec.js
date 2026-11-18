@@ -682,3 +682,92 @@ test('Partial broker status explains coverage and links to separate sync automat
     await broker.getByRole('link',{name:'Manage sync automation →',exact:true}).click();
     await expect(page).toHaveURL(/settings#job-status$/);
 });
+
+test('NPS history previews multiple years before any import and merges overlaps',async({page})=>{
+ await fixture(page);let commits=0;const order=[];
+ await page.route('**/api/v1/portfolio/portfolios/*/import/nps',route=>{
+  const body=route.request().postData()||'',first=body.includes('one.csv');
+  if(body.includes('name="preview"'))return route.fulfill({json:{preview:true,holdings_count:1,transactions_parsed:2,transactions_new:2,transactions_skipped:0,transaction_keys:(first?['a','b']:['b','c']).map(key=>({key,duplicate:false})),first_date:first?'2024-04-01':'2025-04-01',last_date:first?'2025-03-01':'2026-03-01',observation_dates:[first?'2025-03-31':'2026-03-31'],warnings:[]}});
+  commits++;order.push(first?'one':'two');return route.fulfill({json:{holdings_imported:1,transactions_committed:first?2:1,transactions_skipped:first?0:1,older_snapshots_skipped:0}});
+ });
+ await page.goto('/settings#import-data');await page.getByRole('button',{name:'NPS Import',exact:true}).click();
+ await page.getByLabel('Select NPS statements',{exact:true}).setInputFiles([{name:'two.csv',mimeType:'text/csv',buffer:Buffer.from('fixture')},{name:'one.csv',mimeType:'text/csv',buffer:Buffer.from('fixture')}]);
+ await expect(page.getByRole('button',{name:'Import reviewed history',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Preview statements',exact:true}).click();
+ await expect(page.getByText('3 distinct new transaction rows in the preview.',{exact:false})).toBeVisible();expect(commits).toBe(0);
+ await page.getByRole('button',{name:'Import reviewed history',exact:true}).click();
+ await expect.poll(()=>commits).toBe(2);expect(order).toEqual(['one','two']);
+ await expect(page.getByText('1 added · 1 duplicates · 0 older balances preserved',{exact:true})).toBeVisible();
+});
+
+test('EPF history exposes password failures and retries without committing',async({page})=>{
+ await fixture(page);let unlocked=false,commits=0;
+ await page.route('**/api/v1/portfolio/portfolios/*/import/epf',route=>{
+  const body=route.request().postData()||'';
+  if(!body.includes('name="preview"'))commits++;
+  if(!unlocked)return route.fulfill({status:400,json:{detail:'PDF_PASSWORD_REQUIRED'}});
+  return route.fulfill({json:{preview:true,transactions_parsed:1,transactions_skipped:0,transaction_keys:[{key:'epf-1',duplicate:false}],first_date:'2025-04-01',last_date:'2025-04-01',observation_dates:['2026-03-31'],warnings:['EPS pension is separate']}});
+ });
+ await page.goto('/settings#import-data');await page.getByRole('button',{name:'EPF Import',exact:true}).click();
+ await page.getByLabel('Select EPF statements',{exact:true}).setInputFiles({name:'passbook.pdf',mimeType:'application/pdf',buffer:Buffer.from('fixture')});
+ await page.getByRole('button',{name:'Preview statements',exact:true}).click();
+ await expect(page.getByRole('alert')).toContainText('correct PDF password');
+ unlocked=true;await page.getByLabel('EPF PDF password',{exact:true}).fill('fixture-only');
+ await page.getByRole('button',{name:'Preview statements',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Import reviewed history',exact:true})).toBeEnabled();expect(commits).toBe(0);
+});
+
+test('Claude statement review requires all pages and keeps unpriced rows visible',async({page})=>{
+ await fixture(page);let parsed=0,committed=0;
+ const ids=['d1000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000002'];
+ await page.route('**/api/v1/portfolio/portfolios/*/import/cdsl/ocr-preview',route=>{
+  parsed++;const pageNumber=parsed%2===1?1:2;
+  return route.fulfill({json:{generation_id:ids[pageNumber-1],total_pages:2,next_page:pageNumber===1?2:null,pages:[{page:pageNumber,page_type:'transactions',text:'Source text <script>must stay text</script>',warnings:[],rows:[{asset_name:'Example asset',isin:'INE000000001',date:'2026-01-01',action:'CREDIT',record_type:'movement',quantity:2,unit_price:null,import_issue:'Movement retained in review; price not supplied'}]}]}});
+ });
+ await page.route('**/api/v1/portfolio/portfolios/*/import/cdsl/ai-commit',route=>{
+  const body=route.request().postDataJSON();if(!body.preview)committed++;
+  expect(body.generation_ids).toEqual(ids);
+  return route.fulfill({json:body.preview?{ready_trades:0,rows_retained_for_review:2,reconciliation:{status:'unavailable',expected:null}}:{rows_imported:0,duplicates:0,rows_retained_for_review:2}});
+ });
+ await page.goto('/settings#import-data');await page.getByRole('button',{name:'CAS Import',exact:true}).click();
+ await page.getByLabel('Select CAS statement',{exact:true}).setInputFiles({name:'statement.pdf',mimeType:'application/pdf',buffer:Buffer.from('fixture')});
+ await page.getByLabel('CAS PDF password',{exact:true}).fill('fixture-only');
+ await expect(page.getByRole('button',{name:'Store reviewed history',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Parse statement with Claude CLI',exact:true}).click();
+ await expect(page.getByText('2 of 2 source pages extracted',{exact:false})).toBeVisible();expect(committed).toBe(0);
+ await page.getByText('Page 1 · transactions · 1 rows',{exact:true}).click();
+ await expect(page.getByText('Price not supplied',{exact:false}).first()).toBeVisible();
+ await page.getByRole('button',{name:'Store reviewed history',exact:true}).click();
+ await expect.poll(()=>committed).toBe(1);
+ await expect(page.getByText('0 trade rows added · 0 duplicates skipped · 2 rows retained in structured review.',{exact:true})).toBeVisible();
+ expect(await page.locator('script').filter({hasText:'must stay text'}).count()).toBe(0);
+});
+
+test('saved retirement review explains EPF components and keeps source text escaped',async({page})=>{
+ await fixture(page);const runId='d1000000-0000-4000-8000-000000000009';
+ await page.route('**/api/v1/portfolio/portfolios/*/import/history',route=>route.fulfill({json:[{id:runId,source:'epf',filename:'fixture-passbook.pdf',status:'SUCCESS',rows_committed:1,rows_skipped:0,has_review:true,started_at:'2026-11-18T10:00:00Z'}]}));
+ await page.route('**/api/v1/portfolio/portfolios/*/import/history/*/review',route=>route.fulfill({json:{source:'epf',transferred_accounts_closed:1,statement:{holdings:[{symbol:'EPF-FIXTURE',name:'Example EPF member',as_of_date:'2026-11-18',current_value:13000}],transfers:[{}],summary:{reconciliation:{status:'matched'},employee_balance:10000,employer_balance:3000,pension_balance:5000},source_pages:['Evidence <script>never execute</script>']}}}));
+ await page.goto('/transactions');await page.getByRole('button',{name:'Import history',exact:true}).click();
+ await page.getByText('fixture-passbook.pdf',{exact:true}).click();
+ await expect(page.getByText('Statement reconciliation · EPF',{exact:true})).toBeVisible();
+ await expect(page.getByText('EPS pension',{exact:false}).first()).toContainText('excluded from EPF valuation');
+ await page.getByText('Preserved source text and rows',{exact:true}).click();
+ await expect(page.getByText('Evidence <script>never execute</script>',{exact:true})).toBeVisible();
+ expect(await page.locator('script').filter({hasText:'never execute'}).count()).toBe(0);
+});
+
+test('statement holdings show their source and avoid manual valuation or fabricated P&L',async({page})=>{
+ await fixture(page);
+ await page.route('**/api/v1/portfolio/portfolios/*/positions',route=>route.fulfill({json:[{id:'fixture-epf',symbol:'EPF-FIXTURE',quantity:1,avg_buy_price:10000,price:13000,price_source:'statement',currency:'INR',wallet:'spot'}]}));
+ await page.goto('/portfolio');
+ await expect(page.getByText('Statement',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Update val.',exact:true})).toHaveCount(0);
+ await expect(page.getByText('+30.0%',{exact:true})).toHaveCount(0);
+});
+
+test('retirement transaction quantities preserve the reported fractional units',async({page})=>{
+ await fixture(page);
+ await page.route('**/api/v1/portfolio/portfolios/*/transactions',route=>route.fulfill({json:[{id:'fractional-nps',symbol:'NPS-FIXTURE-E-T1',asset_name:'Example NPS scheme',transaction_type:'buy',quantity:12.3456,price:100,transaction_date:'2026-11-18',broker:'nps',kind:'trade'}]}));
+ await page.goto('/transactions');
+ await expect(page.locator('.transaction-ledger').getByText('12.3456',{exact:true})).toBeVisible();
+});

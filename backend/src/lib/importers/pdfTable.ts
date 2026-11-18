@@ -1,3 +1,4 @@
+import {dirname,join} from "node:path";
 import { ImportParseError } from "./errors";
 
 // pdfjs-dist ships ESM-only (no CJS build in 6.x — confirmed: package.json
@@ -16,6 +17,7 @@ type PDFPageProxy = {
 };
 type PDFDocumentProxy = {
   numPages: number;
+  destroy: () => Promise<void>;
   getPage: (n: number) => Promise<PDFPageProxy>;
 };
 
@@ -31,8 +33,10 @@ export async function openPdf(bytes: Buffer, password?: string): Promise<PDFDocu
       useWorkerFetch: false,
       isEvalSupported: false,
       disableFontFace: true,
+      standardFontDataUrl:join(dirname(require.resolve("pdfjs-dist/package.json")),"standard_fonts/")+"/",
     });
-    return (await loadingTask.promise) as PDFDocumentProxy;
+    const pdf=await loadingTask.promise;
+    return {numPages:pdf.numPages,getPage:(n:number)=>pdf.getPage(n),destroy:()=>loadingTask.destroy()};
   } catch (err: unknown) {
     const e = err as { name?: string; code?: number };
     if (e?.name === "PasswordException") {
@@ -144,4 +148,25 @@ export async function extractTablesWithGaps(
   }
   if (current.length > 0) tables.push({ rows: current, gapsBefore: gaps });
   return tables;
+}
+
+/** Render decrypted pages for vision input; password never enters the AI prompt. */
+export async function renderStatementPages(bytes:Buffer,password?:string,start=1,end?:number) {
+  const {createCanvas}=await import("@napi-rs/canvas");
+  const pdf=await openPdf(bytes,password);
+  try {
+    if(pdf.numPages>40)throw new ImportParseError("Statement parsing supports up to 40 pages per file; split larger statements first.");
+    const pages:{page:number;data:string;media_type:"image/png"}[]=[];
+    for(let n=start;n<=Math.min(end??pdf.numPages,pdf.numPages);n++) {
+      const page=await pdf.getPage(n) as unknown as {getViewport:(options:{scale:number})=>{width:number;height:number};render:(options:unknown)=>{promise:Promise<void>};cleanup:()=>void};
+      try {
+        const initial=page.getViewport({scale:1});
+        const viewport=page.getViewport({scale:Math.min(2.5,2400/Math.max(initial.width,initial.height))});
+        const canvas=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height));
+        await page.render({canvasContext:canvas.getContext("2d"),canvas,viewport}).promise;
+        pages.push({page:n,data:canvas.toBuffer("image/png").toString("base64"),media_type:"image/png"});
+      } finally {page.cleanup();}
+    }
+    return {total_pages:pdf.numPages,pages};
+  } finally {await pdf.destroy();}
 }

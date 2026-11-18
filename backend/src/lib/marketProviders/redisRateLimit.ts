@@ -193,3 +193,14 @@ export async function tryConsumeMonthlyBudget(providerName:string,limit:number):
   if(count===1)await redis.expire(key,Math.ceil((Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)-now.getTime())/1000)+60);
   return count<=limit;
 }
+
+/** Short-lived raw provider observations shared with quote workers. */
+export async function cacheCoinGeckoMarkets(rows:Record<string,unknown>[]):Promise<void> {
+ const pipeline=redis.pipeline();
+ for(const row of rows)if(typeof row.id==="string")pipeline.setex(`provider:coingecko:coin:${row.id}`,60,JSON.stringify(row));
+ await pipeline.exec();
+}
+export async function getCachedCoinGeckoMarket(id:string):Promise<Record<string,unknown>|null> {
+ const raw=await redis.get(`provider:coingecko:coin:${id}`);
+ return raw?JSON.parse(raw):null;
+}

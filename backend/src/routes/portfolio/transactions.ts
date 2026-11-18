@@ -156,7 +156,7 @@ transactionsRouter.get("/:id/transactions/broker-coverage", async (req, res) => 
   // read as "0 days ago"). See the Python repo docstring for the full story.
   const rows = await prisma.transaction.groupBy({
     by: ["broker"],
-    where: { portfolioId: portfolio.id, broker: { not: null }, kind: { in: ["trade", "broker_trade"] } },
+    where: { portfolioId: portfolio.id, broker: { not: null }, kind: { in: ["trade", "broker_trade", "statement_trade"] } },
     _max: { transactionDate: true },
   });
 

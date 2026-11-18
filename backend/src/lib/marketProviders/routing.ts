@@ -60,7 +60,7 @@ export function looksLikeSymbol(query: string): boolean {
  * task calls this in Python); ready for Phase 3 wiring, same as
  * assetCurrency.ts's updateAssetCurrency. */
 export function resolveQuoteProvider(symbol: string, assetClass: string | null): string {
-  if (assetClass === "crypto_futures") return "binance_price";
+  if (assetClass === "crypto_futures" || /-(USDM|COINM)$/.test(symbol)) return "binance_price";
   if (assetClass === "crypto" || assetClass === "stablecoin") {
     // Spot crypto/stablecoin — previously fell into the equity default
     // branch below and got routed to finnhub, which returns a zero price

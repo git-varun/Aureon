@@ -5,6 +5,7 @@ import { prisma } from "../prisma";
 import { skipQuoteIngestion, resolveQuoteProvider } from "../lib/marketProviders/routing";
 import { quotesQueue } from "../queue";
 import { wrapJobExecution, skipIfDisabled } from "../lib/jobs/wrapJobExecution";
+import {getQuotesByIds,SYMBOL_TO_COINGECKO_ID} from "../lib/marketProviders/coingecko";
 import { logger } from "../lib/logger";
 
 /** Port of IngestionRepository.list_symbols_for_quote_ingestion — (symbol,
@@ -36,6 +37,17 @@ export async function refreshAllQuotes(): Promise<Record<string,unknown>> {
   if (!(await quotesQueue.getWorkers()).length) throw new ProviderError("Price ingestion worker is offline. Start bun run worker before refreshing holdings.");
   const events = new QueueEvents(QUOTES_QUEUE_NAME,{connection:bullmqConnection});
   await events.waitUntilReady();
+  // Warm shared 60s observations once; queued workers retain their normal
+  // validation, persistence and indicator pipeline without one call per coin.
+  const cryptoIds=assets.filter(a=>resolveQuoteProvider(a.symbol,a.assetClass)==="coingecko").map(a=>{
+    const raw=a.symbol.endsWith("-USD")?a.symbol.slice(0,-4):a.symbol;
+    return SYMBOL_TO_COINGECKO_ID[raw.toUpperCase()] || (raw===raw.toLowerCase()?raw:null);
+  }).filter((id):id is string=>!!id);
+  const config=await prisma.providerConfig.findUnique({where:{providerName:"coingecko"}});
+  if(cryptoIds.length && (!config || (config.enabled && !["PLANNED","DISABLED"].includes(config.status)))) {
+    try {await getQuotesByIds([...new Set(cryptoIds)]);}
+    catch(error){logger.warn({event:"market.bulk_quote_failed",provider:"coingecko",err:error},"Bulk crypto refresh failed; workers will try eligible fallbacks");}
+  }
   const tasks = [];
   let enqueued = 0;
   try {

@@ -34307,6 +34307,7 @@ export namespace Prisma {
     rows_committed: number
     rows_skipped: number
     error_summary: number
+    review_payload: number
     started_at: number
     duration_ms: number
     id: number
@@ -34366,6 +34367,7 @@ export namespace Prisma {
     rows_committed?: true
     rows_skipped?: true
     error_summary?: true
+    review_payload?: true
     started_at?: true
     duration_ms?: true
     id?: true
@@ -34468,6 +34470,7 @@ export namespace Prisma {
     rows_committed: number
     rows_skipped: number
     error_summary: string | null
+    review_payload: JsonValue | null
     started_at: Date
     duration_ms: number
     id: string
@@ -34502,6 +34505,7 @@ export namespace Prisma {
     rows_committed?: boolean
     rows_skipped?: boolean
     error_summary?: boolean
+    review_payload?: boolean
     started_at?: boolean
     duration_ms?: boolean
     id?: boolean
@@ -34520,6 +34524,7 @@ export namespace Prisma {
     rows_committed?: boolean
     rows_skipped?: boolean
     error_summary?: boolean
+    review_payload?: boolean
     started_at?: boolean
     duration_ms?: boolean
     id?: boolean
@@ -34536,6 +34541,7 @@ export namespace Prisma {
     rows_committed?: boolean
     rows_skipped?: boolean
     error_summary?: boolean
+    review_payload?: boolean
     started_at?: boolean
     duration_ms?: boolean
     id?: boolean
@@ -34552,6 +34558,7 @@ export namespace Prisma {
     rows_committed?: boolean
     rows_skipped?: boolean
     error_summary?: boolean
+    review_payload?: boolean
     started_at?: boolean
     duration_ms?: boolean
     id?: boolean
@@ -34559,7 +34566,7 @@ export namespace Prisma {
     updated_at?: boolean
   }
 
-  export type import_runsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"portfolio_id" | "source" | "filename" | "status" | "rows_committed" | "rows_skipped" | "error_summary" | "started_at" | "duration_ms" | "id" | "created_at" | "updated_at", ExtArgs["result"]["import_runs"]>
+  export type import_runsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"portfolio_id" | "source" | "filename" | "status" | "rows_committed" | "rows_skipped" | "error_summary" | "review_payload" | "started_at" | "duration_ms" | "id" | "created_at" | "updated_at", ExtArgs["result"]["import_runs"]>
   export type import_runsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     portfolio?: boolean | PortfolioDefaultArgs<ExtArgs>
     transactions?: boolean | import_runs$transactionsArgs<ExtArgs>
@@ -34586,6 +34593,7 @@ export namespace Prisma {
       rows_committed: number
       rows_skipped: number
       error_summary: string | null
+      review_payload: Prisma.JsonValue | null
       started_at: Date
       duration_ms: number
       id: string
@@ -35023,6 +35031,7 @@ export namespace Prisma {
     readonly rows_committed: FieldRef<"import_runs", 'Int'>
     readonly rows_skipped: FieldRef<"import_runs", 'Int'>
     readonly error_summary: FieldRef<"import_runs", 'String'>
+    readonly review_payload: FieldRef<"import_runs", 'Json'>
     readonly started_at: FieldRef<"import_runs", 'DateTime'>
     readonly duration_ms: FieldRef<"import_runs", 'Int'>
     readonly id: FieldRef<"import_runs", 'String'>
@@ -57684,6 +57693,7 @@ export namespace Prisma {
     rows_committed: 'rows_committed',
     rows_skipped: 'rows_skipped',
     error_summary: 'error_summary',
+    review_payload: 'review_payload',
     started_at: 'started_at',
     duration_ms: 'duration_ms',
     id: 'id',
@@ -60187,6 +60197,7 @@ export namespace Prisma {
     rows_committed?: IntFilter<"import_runs"> | number
     rows_skipped?: IntFilter<"import_runs"> | number
     error_summary?: StringNullableFilter<"import_runs"> | string | null
+    review_payload?: JsonNullableFilter<"import_runs">
     started_at?: DateTimeFilter<"import_runs"> | Date | string
     duration_ms?: IntFilter<"import_runs"> | number
     id?: UuidFilter<"import_runs"> | string
@@ -60204,6 +60215,7 @@ export namespace Prisma {
     rows_committed?: SortOrder
     rows_skipped?: SortOrder
     error_summary?: SortOrderInput | SortOrder
+    review_payload?: SortOrderInput | SortOrder
     started_at?: SortOrder
     duration_ms?: SortOrder
     id?: SortOrder
@@ -60225,6 +60237,7 @@ export namespace Prisma {
     rows_committed?: IntFilter<"import_runs"> | number
     rows_skipped?: IntFilter<"import_runs"> | number
     error_summary?: StringNullableFilter<"import_runs"> | string | null
+    review_payload?: JsonNullableFilter<"import_runs">
     started_at?: DateTimeFilter<"import_runs"> | Date | string
     duration_ms?: IntFilter<"import_runs"> | number
     created_at?: DateTimeFilter<"import_runs"> | Date | string
@@ -60241,6 +60254,7 @@ export namespace Prisma {
     rows_committed?: SortOrder
     rows_skipped?: SortOrder
     error_summary?: SortOrderInput | SortOrder
+    review_payload?: SortOrderInput | SortOrder
     started_at?: SortOrder
     duration_ms?: SortOrder
     id?: SortOrder
@@ -60264,6 +60278,7 @@ export namespace Prisma {
     rows_committed?: IntWithAggregatesFilter<"import_runs"> | number
     rows_skipped?: IntWithAggregatesFilter<"import_runs"> | number
     error_summary?: StringNullableWithAggregatesFilter<"import_runs"> | string | null
+    review_payload?: JsonNullableWithAggregatesFilter<"import_runs">
     started_at?: DateTimeWithAggregatesFilter<"import_runs"> | Date | string
     duration_ms?: IntWithAggregatesFilter<"import_runs"> | number
     id?: UuidWithAggregatesFilter<"import_runs"> | string
@@ -63938,6 +63953,7 @@ export namespace Prisma {
     rows_committed: number
     rows_skipped: number
     error_summary?: string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at: Date | string
     duration_ms: number
     id: string
@@ -63955,6 +63971,7 @@ export namespace Prisma {
     rows_committed: number
     rows_skipped: number
     error_summary?: string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at: Date | string
     duration_ms: number
     id: string
@@ -63970,6 +63987,7 @@ export namespace Prisma {
     rows_committed?: IntFieldUpdateOperationsInput | number
     rows_skipped?: IntFieldUpdateOperationsInput | number
     error_summary?: NullableStringFieldUpdateOperationsInput | string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at?: DateTimeFieldUpdateOperationsInput | Date | string
     duration_ms?: IntFieldUpdateOperationsInput | number
     id?: StringFieldUpdateOperationsInput | string
@@ -63987,6 +64005,7 @@ export namespace Prisma {
     rows_committed?: IntFieldUpdateOperationsInput | number
     rows_skipped?: IntFieldUpdateOperationsInput | number
     error_summary?: NullableStringFieldUpdateOperationsInput | string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at?: DateTimeFieldUpdateOperationsInput | Date | string
     duration_ms?: IntFieldUpdateOperationsInput | number
     id?: StringFieldUpdateOperationsInput | string
@@ -64003,6 +64022,7 @@ export namespace Prisma {
     rows_committed: number
     rows_skipped: number
     error_summary?: string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at: Date | string
     duration_ms: number
     id: string
@@ -64017,6 +64037,7 @@ export namespace Prisma {
     rows_committed?: IntFieldUpdateOperationsInput | number
     rows_skipped?: IntFieldUpdateOperationsInput | number
     error_summary?: NullableStringFieldUpdateOperationsInput | string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at?: DateTimeFieldUpdateOperationsInput | Date | string
     duration_ms?: IntFieldUpdateOperationsInput | number
     id?: StringFieldUpdateOperationsInput | string
@@ -64032,6 +64053,7 @@ export namespace Prisma {
     rows_committed?: IntFieldUpdateOperationsInput | number
     rows_skipped?: IntFieldUpdateOperationsInput | number
     error_summary?: NullableStringFieldUpdateOperationsInput | string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at?: DateTimeFieldUpdateOperationsInput | Date | string
     duration_ms?: IntFieldUpdateOperationsInput | number
     id?: StringFieldUpdateOperationsInput | string
@@ -67436,6 +67458,7 @@ export namespace Prisma {
     rows_committed?: SortOrder
     rows_skipped?: SortOrder
     error_summary?: SortOrder
+    review_payload?: SortOrder
     started_at?: SortOrder
     duration_ms?: SortOrder
     id?: SortOrder
@@ -73470,6 +73493,7 @@ export namespace Prisma {
     rows_committed: number
     rows_skipped: number
     error_summary?: string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at: Date | string
     duration_ms: number
     id: string
@@ -73485,6 +73509,7 @@ export namespace Prisma {
     rows_committed: number
     rows_skipped: number
     error_summary?: string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at: Date | string
     duration_ms: number
     id: string
@@ -73741,6 +73766,7 @@ export namespace Prisma {
     rows_committed?: IntFilter<"import_runs"> | number
     rows_skipped?: IntFilter<"import_runs"> | number
     error_summary?: StringNullableFilter<"import_runs"> | string | null
+    review_payload?: JsonNullableFilter<"import_runs">
     started_at?: DateTimeFilter<"import_runs"> | Date | string
     duration_ms?: IntFilter<"import_runs"> | number
     id?: UuidFilter<"import_runs"> | string
@@ -74277,6 +74303,7 @@ export namespace Prisma {
     rows_committed: number
     rows_skipped: number
     error_summary?: string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at: Date | string
     duration_ms: number
     id: string
@@ -74293,6 +74320,7 @@ export namespace Prisma {
     rows_committed: number
     rows_skipped: number
     error_summary?: string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at: Date | string
     duration_ms: number
     id: string
@@ -74466,6 +74494,7 @@ export namespace Prisma {
     rows_committed?: IntFieldUpdateOperationsInput | number
     rows_skipped?: IntFieldUpdateOperationsInput | number
     error_summary?: NullableStringFieldUpdateOperationsInput | string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at?: DateTimeFieldUpdateOperationsInput | Date | string
     duration_ms?: IntFieldUpdateOperationsInput | number
     id?: StringFieldUpdateOperationsInput | string
@@ -74482,6 +74511,7 @@ export namespace Prisma {
     rows_committed?: IntFieldUpdateOperationsInput | number
     rows_skipped?: IntFieldUpdateOperationsInput | number
     error_summary?: NullableStringFieldUpdateOperationsInput | string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at?: DateTimeFieldUpdateOperationsInput | Date | string
     duration_ms?: IntFieldUpdateOperationsInput | number
     id?: StringFieldUpdateOperationsInput | string
@@ -76641,6 +76671,7 @@ export namespace Prisma {
     rows_committed: number
     rows_skipped: number
     error_summary?: string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at: Date | string
     duration_ms: number
     id: string
@@ -76762,6 +76793,7 @@ export namespace Prisma {
     rows_committed?: IntFieldUpdateOperationsInput | number
     rows_skipped?: IntFieldUpdateOperationsInput | number
     error_summary?: NullableStringFieldUpdateOperationsInput | string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at?: DateTimeFieldUpdateOperationsInput | Date | string
     duration_ms?: IntFieldUpdateOperationsInput | number
     id?: StringFieldUpdateOperationsInput | string
@@ -76777,6 +76809,7 @@ export namespace Prisma {
     rows_committed?: IntFieldUpdateOperationsInput | number
     rows_skipped?: IntFieldUpdateOperationsInput | number
     error_summary?: NullableStringFieldUpdateOperationsInput | string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at?: DateTimeFieldUpdateOperationsInput | Date | string
     duration_ms?: IntFieldUpdateOperationsInput | number
     id?: StringFieldUpdateOperationsInput | string
@@ -76792,6 +76825,7 @@ export namespace Prisma {
     rows_committed?: IntFieldUpdateOperationsInput | number
     rows_skipped?: IntFieldUpdateOperationsInput | number
     error_summary?: NullableStringFieldUpdateOperationsInput | string | null
+    review_payload?: NullableJsonNullValueInput | InputJsonValue
     started_at?: DateTimeFieldUpdateOperationsInput | Date | string
     duration_ms?: IntFieldUpdateOperationsInput | number
     id?: StringFieldUpdateOperationsInput | string

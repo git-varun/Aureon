@@ -130,24 +130,46 @@ export const apiService = {
         }));
     },
 
-    importNPS: (portfolioId, file) => {
+    previewCasOCR: (portfolioId, file, password = null, startPage = 1) => {
         const pid = portfolioId || getPortfolioId();
         const form = new FormData();
         form.append('file', file);
+        form.append('start_page', String(startPage));
+        if (password) form.append('password', password);
+        return handleRequest(API.post(`/portfolio/portfolios/${pid}/import/cdsl/ocr-preview`, form, {
+            headers: {'Content-Type': 'multipart/form-data'}, timeout: 300000,
+        }));
+    },
+
+    commitCasAIReview: (portfolioId, generationIds, filename, preview = false) => {
+        const pid=portfolioId || getPortfolioId();
+        return handleRequest(API.post(`/portfolio/portfolios/${pid}/import/cdsl/ai-commit`,{generation_ids:generationIds,filename,preview}));
+    },
+
+    importNPS: (portfolioId, file, password = null, preview = false) => {
+        const pid = portfolioId || getPortfolioId();
+        const form = new FormData();
+        form.append('file', file);
+        if (preview) form.append('preview', 'true');
+        if (password) form.append('password', password);
         return handleRequest(API.post(`/portfolio/portfolios/${pid}/import/nps`, form, {
             headers: {'Content-Type': 'multipart/form-data'},
         }));
     },
 
-    importEPF: (portfolioId, file, password = null) => {
+    importEPF: (portfolioId, file, password = null, preview = false) => {
         const pid = portfolioId || getPortfolioId();
         const form = new FormData();
         form.append('file', file);
+        if (preview) form.append('preview', 'true');
         if (password) form.append('password', password);
         return handleRequest(API.post(`/portfolio/portfolios/${pid}/import/epf`, form, {
             headers: {'Content-Type': 'multipart/form-data'},
         }));
     },
+
+    getRetirementReview: (portfolioId,runId) => handleRequest(API.get(`/portfolio/portfolios/${portfolioId || getPortfolioId()}/import/history/${runId}/review`)),
+    getStatementReview: (portfolioId, runId) => handleRequest(API.get(`/portfolio/portfolios/${portfolioId || getPortfolioId()}/import/ai-review/${runId}`)),
 
     getImportHistory: (portfolioId) => {
         const pid = portfolioId || getPortfolioId();

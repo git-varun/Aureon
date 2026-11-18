@@ -1,3 +1,4 @@
+import {useNavigate} from 'react-router-dom';
 import AssetIdentity from '../shared/AssetIdentity';
 import React, { useState, useMemo } from 'react';
 import { TierChip, Sk, EpfEstimateBadge, EpfRateMissingHint, CostBasisBadge } from '@/components/aureon/ui';
@@ -17,6 +18,7 @@ function SortHdr({ col, sortC, sortD, onToggle, children }) {
 }
 
 export function PfHoldingsTable({ holdings, loading, fmt, onLogTrade, onAddManual }) {
+  const navigate=useNavigate();
   const [q, setQ]         = useState('');
   const [cls, setCls]     = useState('all');
   const [sortC, setSortC] = useState('value');
@@ -99,7 +101,8 @@ export function PfHoldingsTable({ holdings, loading, fmt, onLogTrade, onAddManua
           {q || cls !== 'all' ? 'No holdings match your filter.' : 'No holdings yet. Import your portfolio to get started.'}
         </div>
       ) : filtered.map(h => {
-        const isManual = h.tier === 'passive';
+        const isManual = h.priceSource === 'manual';
+        const isStatement = h.priceSource === 'statement';
         const isEstimated = h.priceSource === 'epf_estimated';
         const isRateMissing = h.unavailableReason === 'epf_rate_missing';
         const isCostBasis = h.priceSource === 'cost_basis';
@@ -110,7 +113,7 @@ export function PfHoldingsTable({ holdings, loading, fmt, onLogTrade, onAddManua
         // cost_basis rows have price === avg_buy_price by construction, so P/L
         // would compute to a fabricated 0.0% — suppress it (both the % and its
         // green/red styling live inside the plp != null branch below).
-        const plp = h.cost > 0 && h.price != null && !isCostBasis ? plPctOf(h) : null;
+        const plp = h.cost > 0 && h.price != null && !isCostBasis && !isStatement && !isEstimated ? plPctOf(h) : null;
         const hCcy = h.currency || 'USD';
         const fmtVal = v => fmt ? fmt(v, hCcy, {dp:0}) : `$${Math.round(v).toLocaleString()}`;
         const fmtPrice = v => fmt ? fmt(v, hCcy, {dp:2}) : `$${v?.toFixed(2)}`;
@@ -121,6 +124,7 @@ export function PfHoldingsTable({ holdings, loading, fmt, onLogTrade, onAddManua
             <div>
               <div style={{ display:'flex', alignItems:'center', gap:7 }}>
                 <AssetIdentity name={h.name} symbol={h.ticker}/>
+                {isStatement && <span title="Dated statement value; not a live market quote" style={{fontSize:9,color:'var(--ink-40)'}}>Statement</span>}
                 {isManual && <span style={{ fontSize:9, padding:'1px 5px', borderRadius:3, background:'rgba(122,168,212,0.12)', color:'#7AA8D4', border:'1px solid rgba(122,168,212,0.22)', letterSpacing:'0.08em', textTransform:'uppercase', fontWeight:600 }}>Manual</span>}
                 {isEstimated && <EpfEstimateBadge basis={h.epfEstimateBasis}/>}
                 {isRateMissing && <EpfRateMissingHint/>}
@@ -144,10 +148,10 @@ export function PfHoldingsTable({ holdings, loading, fmt, onLogTrade, onAddManua
                 Liq. {h.liquidationPrice != null ? fmtPrice(h.liquidationPrice) : '—'}
               </span>
             ) : (
-              <span style={{ fontFamily:'var(--font-mono)', fontSize:12.5, color:'var(--ink-30)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{h.qty == null ? '—' : h.qty >= 1 ? h.qty.toLocaleString() : h.qty.toFixed(4)}</span>
+              <span style={{ fontFamily:'var(--font-mono)', fontSize:12.5, color:'var(--ink-30)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{h.qty == null ? '—' : h.qty.toLocaleString(undefined,{maximumFractionDigits:8})}</span>
             )}
             <span style={{ fontFamily:'var(--font-mono)', fontSize:12, color:(h.dayPct == null || h.dayPct===0)?'var(--ink-50)':h.dayPct>0?'var(--sage-500)':'var(--crimson-500)' }}>
-              {futures || h.dayPct == null || h.dayPct===0 ? '—' : `${h.dayPct>0?'▲':'▼'} ${(Math.abs(h.dayPct)*100).toFixed(2)}%`}
+              {isStatement || isEstimated || futures || h.dayPct == null || h.dayPct===0 ? '—' : `${h.dayPct>0?'▲':'▼'} ${(Math.abs(h.dayPct)*100).toFixed(2)}%`}
             </span>
             <span style={{ fontFamily:'var(--font-mono)', fontSize:13, color:'var(--ink-00)', fontWeight:500, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{h.price == null ? '—' : fmtVal(valueOf(h))}</span>
             {plp != null ? (
@@ -156,7 +160,7 @@ export function PfHoldingsTable({ holdings, loading, fmt, onLogTrade, onAddManua
               </span>
             ) : <span style={{ fontSize:11, color:'var(--ink-50)' }}>—</span>}
             <div style={{ display:'flex', gap:5, justifyContent:'flex-end' }}>
-              {isManual
+              {isStatement || isEstimated ? <button onClick={()=>navigate('/settings#import-data')} className="du3-cta ghost" style={{fontSize:10.5,padding:'0 7px',height:24}}>Import</button> : isManual
                 ? <button onClick={() => onAddManual && onAddManual(h)} className="du3-cta ghost" style={{ fontSize:10.5, padding:'0 7px', height:24, whiteSpace:'nowrap' }}>Update val.</button>
                 : <button onClick={() => onLogTrade && onLogTrade(h)} className="du3-cta ghost" style={{ fontSize:10.5, padding:'0 7px', height:24 }}>Record</button>
               }

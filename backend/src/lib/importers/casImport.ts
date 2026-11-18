@@ -357,15 +357,18 @@ const DP_PATTERN = /DP\s+Name\s*[:\-]\s*([A-Z][A-Z0-9 &()]+?)(?:\s{3,}|BO ID|$)/
 
 export async function parseCdslCas(content: Buffer, password?: string): Promise<{ holdings: CasHolding[]; summary: Record<string, number> }> {
   const pdf = await openPdf(content, password);
+  try {
 
   const mfFolios: FolioRow[] = [];
   const dematMf: HoldingRow[] = [];
   const folioMeta = new Map<string, FolioMeta>();
   let currentDp = "";
+  let readableCharacters = 0;
 
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
     const text = await extractText(page);
+    readableCharacters += text.replace(/Page \d+ of \d+/gi, "").trim().length;
     const tables = await extractTablesWithGaps(page, (row) => isFolioHeader(row) || isHoldingHeader(row));
 
     // The "MF Folios" key-value block (Account Details section) precedes the
@@ -447,6 +450,9 @@ export async function parseCdslCas(content: Buffer, password?: string): Promise<
     });
   }
 
+  if (!holdings.length && readableCharacters < 100) {
+    throw new ImportParseError("This CAS has image-based text. Use Claude CLI statement extraction to review it; no holdings were imported. For transaction import, use the broker CSV export.");
+  }
   return {
     holdings,
     summary: {
@@ -455,4 +461,5 @@ export async function parseCdslCas(content: Buffer, password?: string): Promise<
       merged_count: holdings.length,
     },
   };
+  } finally {await pdf.destroy();}
 }

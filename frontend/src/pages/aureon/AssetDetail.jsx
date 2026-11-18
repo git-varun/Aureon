@@ -791,7 +791,7 @@ export default function AssetDetail() {
           }
         : null;
 
-    const displayAsset = baseDisplayAsset && canonicalQuote.data?.price != null && !['manual','epf_estimated'].includes(h?.priceSource)
+    const displayAsset = baseDisplayAsset && canonicalQuote.data?.price != null && !['manual','epf_estimated','statement'].includes(h?.priceSource)
         ? {...baseDisplayAsset, price:canonicalQuote.data.price, dayPct:canonicalQuote.data.day_change_pct ?? null} : baseDisplayAsset;
 
     useChatContextLabel('signal', ticker, displayAsset?.name);
@@ -831,7 +831,7 @@ export default function AssetDetail() {
     // cost_basis positions have price === avg cost by construction — their P/L
     // is a fabricated 0.0%, not a real flat return. Suppress it (value/text and
     // the gain/loss colouring below).
-    const plHidden = !h || h.cost <= 0 || h.priceSource === 'cost_basis';
+    const plHidden = !h || h.cost <= 0 || ['cost_basis','statement','epf_estimated'].includes(h.priceSource);
     // netWorth is INR-normalized (useAureonData); v is in h's native currency,
     // so the weight ratio needs v converted to the same base before dividing.
     const wt     = h && netWorth > 0 ? valueOfBase(h, v4?.fxRates) / netWorth : 0;

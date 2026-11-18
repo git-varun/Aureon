@@ -5,6 +5,7 @@
     "": {
       "name": "backend",
       "dependencies": {
+        "@napi-rs/canvas": "1.0.6",
         "@prisma/client": "^6.19.3",
         "bullmq": "^6.0.9",
         "csv-parse": "^7.0.2",

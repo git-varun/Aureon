@@ -1,3 +1,5 @@
+import RetirementReviewHistory from '@/components/aureon/portfolio/RetirementReviewHistory';
+import StatementReviewHistory from '@/components/aureon/portfolio/StatementReviewHistory';
 import AssetIdentity from '@/components/aureon/shared/AssetIdentity';
 /* Aureon — Transactions ledger (prototype-aligned) */
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
@@ -29,13 +31,12 @@ const fldS = { width:'100%', padding:'9px 12px', borderRadius:7, background:'rgb
 const lblS = { fontSize:10.5, letterSpacing:'0.12em', textTransform:'uppercase', color:'var(--ink-30)', fontWeight:600, display:'block', marginBottom:5 };
 
 /* ── helpers ────────────────────────────────────────────────────────────── */
-const fmtNum = (n, dp=2) => n == null ? '—' : Number(n).toLocaleString('en-IN', { minimumFractionDigits:dp, maximumFractionDigits:dp });
 const displayType = raw => (raw || '').toUpperCase();
 const txnDate = txn => txn.transaction_date ? String(txn.transaction_date).slice(0,10) : '';
 const FUTURES_SYMBOL_SUFFIXES = ['-USDM', '-COINM'];
 const isSyncedTxn = txn => {
   const kind = (txn.kind || '').toLowerCase();
-  if (kind === 'broker_trade' || kind === 'broker_snapshot') return true;
+  if (kind === 'broker_trade' || kind === 'broker_snapshot' || kind === 'statement_trade' || kind === 'epf_transfer') return true;
   return FUTURES_SYMBOL_SUFFIXES.some(s => (txn.symbol || '').toUpperCase().endsWith(s));
 };
 /* method = how the row entered the ledger; broker = who it's with. Shown together as one "Origin" cell. */
@@ -183,7 +184,7 @@ function LedgerRow({ txn, onEdit, onDelete }) {
       <OriginCell txn={txn} method={method}/>
       <TypeBadge type={type}/>
       <span style={{ fontFamily:'var(--font-mono)', fontSize:12.5, color:'var(--ink-20)', textAlign:'right' }}>
-        {txn.quantity != null ? fmtNum(txn.quantity, txn.quantity >= 1 ? 0 : 4) : '—'}
+        {txn.quantity != null ? Number(txn.quantity).toLocaleString('en-IN',{maximumFractionDigits:8}) : '—'}
       </span>
       <span style={{ fontFamily:'var(--font-mono)', fontSize:12.5, color:'var(--ink-20)', textAlign:'right' }}>
         {txn.price != null ? fmtMoney(txn.price) : '—'}
@@ -743,7 +744,7 @@ const IMPORT_STATUS_TONE = {
 };
 
 const IMPORT_SOURCE_LABEL = {
-  csv: 'CSV', cdsl_cas: 'CDSL CAS', groww_holdings: 'Groww Holdings',
+  csv: 'CSV', cdsl_ai_history: 'CDSL · Claude review', cdsl_cas: 'CDSL CAS', groww_holdings: 'Groww Holdings',
   groww_mf_holdings: 'Groww MF Holdings', nps: 'NPS', epf: 'EPF',
 };
 
@@ -814,13 +815,13 @@ function ImportHistoryList({ portfolioId }) {
             <div style={{ display:'flex', alignItems:'center', gap:18, flexShrink:0 }}>
               <div style={{ textAlign:'right' }}>
                 <div style={{ fontFamily:'var(--font-mono)', fontSize:12.5, color:'var(--ink-10)' }}>{run.rows_committed} committed{run.rows_skipped ? ` · ${run.rows_skipped} skipped` : ''}</div>
-                {run.error_summary && (
+                {run.error_summary && run.source !== 'cdsl_ai_history' && (
                   <div style={{ fontSize:11, color:'var(--crimson-500)', maxWidth:320, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={run.error_summary}>{run.error_summary}</div>
                 )}
               </div>
             </div>
           </div>
-          {isOpen && <ImportRunTransactions portfolioId={portfolioId} runId={run.id}/>}
+          {isOpen && <>{run.has_review && ['nps','epf'].includes(run.source) && <RetirementReviewHistory portfolioId={portfolioId} runId={run.id}/>} {run.source === 'cdsl_ai_history' && <StatementReviewHistory portfolioId={portfolioId} runId={run.id}/>}<ImportRunTransactions portfolioId={portfolioId} runId={run.id}/></>}
           </div>
         );
       })}

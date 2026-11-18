@@ -5,7 +5,7 @@ import { marketFetch } from "./providerHttp";
 import {logger} from "../logger";
 import {ProviderError} from "../errors";
 import {
-    cacheCryptoContext,
+    cacheCryptoContext, cacheCoinGeckoMarkets, getCachedCoinGeckoMarket,
     getCachedCryptoContext,
     isProviderCoolingDown,
     setProviderCooldown,
@@ -40,7 +40,7 @@ export const SYMBOL_TO_COINGECKO_ID: Record<string, string> = {
   XRP: "ripple", ADA: "cardano", DOGE: "dogecoin", DOT: "polkadot",
   LTC: "litecoin", LINK: "chainlink", MATIC: "matic-network",
   POL: "polygon-ecosystem-token", AVAX: "avalanche-2", TRX: "tron",
-  ATOM: "cosmos", UNI: "uniswap", BCH: "bitcoin-cash",
+  CRV: "curve-dao-token", ATOM: "cosmos", UNI: "uniswap", BCH: "bitcoin-cash",
   ETC: "ethereum-classic", XLM: "stellar", FIL: "filecoin",
   NEAR: "near", APT: "aptos", ARB: "arbitrum", OP: "optimism",
   SUI: "sui", TON: "the-open-network", SHIB: "shiba-inu",
@@ -112,7 +112,8 @@ async function marketCoins(ids: string[]): Promise<MarketCoin[]> {
 export async function getQuote(symbol: string): Promise<NormalizedQuote> {
   const id = coinId(PROVIDER_NAME, symbol);
   try {
-    const data = await marketCoins([id]);
+    const cached=await getCachedCoinGeckoMarket(id);
+    const data = cached?[cached as MarketCoin]:await marketCoins([id]);
     if (!data.length) throw new ProviderError(`No price returned by CoinGecko for symbol ${symbol}`);
     const coin = data[0];
     if (!coin.current_price) throw new ProviderError(`No price returned by CoinGecko for symbol ${symbol}`);
@@ -174,6 +175,7 @@ export async function getQuotesByIds(coinIds: string[]): Promise<Record<string, 
     const batch = coinIds.slice(i, i + BULK_IDS_PER_CALL);
     try {
       const data = await marketCoins(batch);
+      await cacheCoinGeckoMarkets(data);
       for (const coin of data) {
         if (typeof coin.current_price !== "number" || !Number.isFinite(coin.current_price) || coin.current_price <= 0) continue;
         try {

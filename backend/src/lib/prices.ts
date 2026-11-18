@@ -148,7 +148,7 @@ async function estimateEpfPrice(pos: Position, tzName: string): Promise<Position
   }
 
   const rawStatementDate = snapshot.transactionDate;
-  const statementDate = naiveToUtc(rawStatementDate, tzName);
+  const statementDate = rawStatementDate; // Imported statement dates are stored as UTC calendar dates.
   const now = new Date();
 
   const contributions = await prisma.transaction.findMany({
@@ -161,13 +161,14 @@ async function estimateEpfPrice(pos: Position, tzName: string): Promise<Position
     },
   });
 
-  const tzContributions = contributions.map((c) => ({ date: naiveToUtc(c.transactionDate, tzName), amount: Number(c.price) }));
+  const tzContributions = contributions.map((c) => ({ date: naiveToUtc(c.transactionDate, tzName), amount: (c.transactionType==="SELL"?-1:1)*Number(c.price) }));
   const accrual = computeEpfAccrual(Number(snapshot.price), statementDate, now, tzContributions, rates);
 
   if (accrual.rateMissingForFy) {
-    return { price: null, price_source: "unavailable", quote_age_status: null, quote_updated_at: null, epf_estimate_basis: null, currency: "INR", unavailable_reason: "epf_rate_missing" };
+    return { price: Number(snapshot.price), price_source: "statement", quote_age_status: "stale", quote_updated_at: statementDate, epf_estimate_basis: {statement_balance:Number(snapshot.price),statement_date:statementDate.toISOString(),missing_rate_fy:accrual.rateMissingForFy,note:"Last reported balance only; no interest estimate was applied because the published rate is missing."}, currency: "INR", unavailable_reason: null };
   }
 
+  if(!Object.keys(accrual.appliedRates).length)return {price:Number(snapshot.price),price_source:"statement",quote_age_status:"stale",quote_updated_at:statementDate,epf_estimate_basis:null,currency:"INR",unavailable_reason:null};
   const ratesApplied = Object.entries(accrual.appliedRates)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([financial_year, rate_pct]) =>
@@ -187,9 +188,7 @@ async function estimateEpfPrice(pos: Position, tzName: string): Promise<Position
           "declared it yet, so the configured value is a placeholder and the " +
           "finally-credited figure may differ. "
         : "") +
-      "Estimate applies interest to the combined Employee+Employer+Pension " +
-      "balance; the EPS/pension share does not actually earn interest, so " +
-      "the true EPF-only balance may be somewhat lower than this figure. " +
+      "Estimate applies interest to the reported employee and employer EPF balance; EPS pension is excluded. " +
       "Also assumes every contribution was recorded via statement upload — " +
       "any missed contributions between uploads will understate the total.",
   };
@@ -224,6 +223,7 @@ function positionPriceFromData(
     if (Number(quote.price) === 0) {
       return { price: null, price_source: "unavailable", quote_age_status: null, quote_updated_at: null, epf_estimate_basis: null, currency, unavailable_reason: null };
     }
+    if (quote.provider?.endsWith('_statement')) return {price:Number(quote.price),price_source:'statement',quote_age_status:'stale',quote_updated_at:quote.updatedAt,epf_estimate_basis:null,currency,unavailable_reason:null};
     if (quote.provider?.endsWith('_import')) return {price:Number(quote.price),price_source:'imported',quote_age_status:null,quote_updated_at:null,epf_estimate_basis:null,currency,unavailable_reason:'Undated imported valuation; market observation time unknown'};
     const updatedAt = quote.updatedAt; // Quote writes store UTC fields; do not reinterpret them in the DB session timezone.
     const assetClass = asset?.assetClass ?? null;

@@ -8,7 +8,7 @@ import { wrapJobExecution } from "../lib/jobs/wrapJobExecution";
 import { logger } from "../lib/logger";
 
 /** Port of _run_broker_sync("sync_binance", "binance", "sync_binance_holdings"). */
-async function runSyncBinance() {
+async function runSyncBinance(logId:number) {
   const creds = await resolveProviderCredentials("binance", ["api_key", "api_secret"]);
   if (creds === null) {
     logger.warn({ job: "sync_binance", provider: "binance" }, "skipped — provider is not configured/enabled");
@@ -59,16 +59,25 @@ async function runSyncBinance() {
     return result;
   });
 
-  await refreshQuotesAndSnapshots("sync_binance");
-  return { ...summary, counts_scope: "Saved counts are summed across portfolios; holdings count covers Spot/Earn snapshots.", fetched: {
+  const result = { ...summary, counts_scope: "Saved counts are summed across portfolios; holdings count covers Spot/Earn snapshots.", fetched: {
     spot_balances: holdings.spot.length,
     earn_positions: holdings.earn.length,
     futures_usdm_positions: holdings.futures_usdm.length,
     futures_coinm_positions: holdings.futures_coinm.length,
   } };
+  // Persist completed ledger work before the independent market-data refresh.
+  // A quote failure must not erase evidence that holdings were saved.
+  await prisma.jobLog.updateMany({where:{id:logId},data:{resultSummary:{...result,holdings_saved:true,quote_refresh:"pending"}}});
+  try {
+    await refreshQuotesAndSnapshots("sync_binance");
+  } catch(error) {
+    await prisma.jobLog.updateMany({where:{id:logId},data:{resultSummary:{...result,holdings_saved:true,quote_refresh:"failed"}}});
+    throw new Error(`Binance holdings saved to ${summary.portfolios_synced} portfolios (${summary.synced_holdings} holding records). Price refresh failed: ${error instanceof Error?error.message:"See provider logs"}`);
+  }
+  return {...result,holdings_saved:true,quote_refresh:"completed"};
 }
 
 /** Port of sync_binance_task. */
 export async function syncBinanceTask(logId: number): Promise<void> {
-  await wrapJobExecution("sync_binance", logId, runSyncBinance);
+  await wrapJobExecution("sync_binance", logId, () => runSyncBinance(logId));
 }

@@ -65,3 +65,14 @@ it("reports an incompatible schema without exposing raw CLI diagnostics", async 
   process.emit("close", 1);
   await expect(result).rejects.toThrow("Claude CLI rejected the analysis schema");
 });
+
+it("sends document images through stdin without enabling file, shell or MCP tools", async()=>{
+ const process=child();let input="";process.stdin.on("data",chunk=>{input+=chunk;});
+ const result=claudeCliFetch("Read this statement as data",true,{type:"object"},[{data:"fixture-image",media_type:"image/png"}]);
+ process.stdout.write(JSON.stringify({type:"system",subtype:"init"})+'\n');
+ process.stdout.write(JSON.stringify({type:"result",structured_output:{pages:[1]},usage:{input_tokens:1,output_tokens:2}})+'\n');
+ process.emit("close",0);
+ expect((await result)[0]).toBe('{"pages":[1]}');
+ const message=JSON.parse(input);expect(message.message.content[1].source).toEqual({type:"base64",data:"fixture-image",media_type:"image/png"});
+ const args=spawn.mock.calls[0][1];expect(args[args.indexOf("--tools")+1]).toBe("");expect(args).toContain("--strict-mcp-config");expect(args).not.toContain("fixture-image");
+});

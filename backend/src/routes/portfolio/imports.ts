@@ -1,3 +1,6 @@
+import {previewStatementWithClaude,commitStatementReview,loadStatementReview} from "../../lib/importers/statementAi";
+import {previewRetirementHistory,persistRetirementHistory} from "../../lib/importers/retirementHistory";
+import {createHash} from "node:crypto";
 import { Router, type Request } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
@@ -333,158 +336,50 @@ importsRouter.post("/:id/import/groww/mf-holdings", upload.single("file"), async
   res.json(result);
 });
 
-// ── POST /:id/import/nps ─────────────────────────────────────────────────
-importsRouter.post("/:id/import/nps", upload.single("file"), async (req: Request<{ id: string }>, res) => {
-  requireUuidParam(req.params.id, "portfolio_id");
-  const portfolio = await findPortfolioOrThrow(req.params.id);
-  if (!req.file) throw new RequestValidationError("file is required");
-  const filename = req.file.originalname || "import.csv";
-
-  const result = await trackImportRun(portfolio.id, "nps", filename, async (runId) => {
-    const { holdings, transactions, summary } = await parseNpsStatement(req.file!.buffer, extOf(filename));
-
-    let committed = 0;
-    let skipped = 0;
-
-    await prisma.$transaction(async (tx) => {
-      const symbolsToRecalc = new Set<string>();
-      for (const h of holdings) {
-        await ensureAssetExists(tx, h.symbol, h.name, "nps", h.tier);
-        await upsertBrokerSnapshot(tx, portfolio.id, runId, "nps", h.symbol, h.quantity, h.current_nav, h.as_of_date ?? new Date());
-        symbolsToRecalc.add(h.symbol);
-      }
-
-      const refs = transactions.map((t) => t.broker_reference);
-      const existingRefs = await existingBrokerReferences(tx, portfolio.id, "nps", refs);
-      const seenThisCall = new Set<string>();
-
-      for (const t of transactions) {
-        if (existingRefs.has(t.broker_reference) || seenThisCall.has(t.broker_reference)) {
-          skipped += 1;
-          continue;
-        }
-        seenThisCall.add(t.broker_reference);
-        const assetId = await ensureAssetExists(tx, t.symbol);
-        await tx.transaction.create({
-          data: {
-            id: uuidv4(),
-            portfolioId: portfolio.id,
-            symbol: t.symbol,
-            assetId,
-            transactionType: t.type,
-            quantity: t.quantity,
-            price: t.price,
-            transactionDate: t.date,
-            fees: 0,
-            taxes: 0,
-            broker: "nps",
-            brokerReference: t.broker_reference,
-            kind: "trade",
-            notes: t.description,
-            wallet: "spot",
-            importRunId: runId,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          },
-        });
-        committed += 1;
-        symbolsToRecalc.add(t.symbol);
-      }
-
-      for (const sym of symbolsToRecalc) await recalculatePosition(tx, portfolio.id, sym);
-    });
-
-    await invalidatePortfolioCaches(portfolio.id);
-    return {
-      rowsCommitted: holdings.length + committed,
-      rowsSkipped: skipped,
-      result: { holdings_imported: holdings.length, transactions_committed: committed, transactions_skipped: skipped, errors: [], summary },
-    };
-  });
-
-  res.json(result);
+// Claude extraction saves source reviews/usage; it does not write the trade ledger.
+importsRouter.post("/:id/import/cdsl/ocr-preview",upload.single("file"),async(req:Request<{id:string}>,res)=>{
+  requireUuidParam(req.params.id,"portfolio_id");
+  await findPortfolioOrThrow(req.params.id);
+  if(!req.file)throw new RequestValidationError("file is required");
+  const password=typeof req.body?.password === "string" ? req.body.password : undefined;
+  const startPage=Number(req.body?.start_page||1);
+  res.json(await previewStatementWithClaude(req.file.buffer,password,req.params.id,startPage));
 });
 
-// ── POST /:id/import/epf ─────────────────────────────────────────────────
-importsRouter.post("/:id/import/epf", upload.single("file"), async (req: Request<{ id: string }>, res) => {
-  requireUuidParam(req.params.id, "portfolio_id");
-  const portfolio = await findPortfolioOrThrow(req.params.id);
-  if (!req.file) throw new RequestValidationError("file is required");
-  const password = typeof req.body?.password === "string" ? req.body.password : undefined;
-  const filename = req.file.originalname || "epf.pdf";
-
-  const result = await trackImportRun(portfolio.id, "epf", filename, async (runId) => {
-    const { holdings, transactions, summary } = await parseEpfStatement(req.file!.buffer, password);
-
-    let committed = 0;
-    let skipped = 0;
-
-    await prisma.$transaction(async (tx) => {
-      const symbolsToRecalc = new Set<string>();
-      for (const h of holdings) {
-        await ensureAssetExists(tx, h.symbol, h.name, "epf");
-        // EPF's broker_snapshot row IS the holding itself (quantity=1.0,
-        // price=current_value) — parseEpfStatement doesn't emit this row
-        // directly; it's synthesized here from holdings[0], matching
-        // Python's import_epf_statement.
-        await upsertBrokerSnapshot(tx, portfolio.id, runId, "epf", h.symbol, h.quantity, h.current_value, h.as_of_date ?? new Date());
-        symbolsToRecalc.add(h.symbol);
-      }
-
-      const refs = transactions.map((t) => t.broker_reference);
-      const existingRefs = await existingBrokerReferences(tx, portfolio.id, "epf", refs);
-      const seenThisCall = new Set<string>();
-
-      for (const t of transactions) {
-        if (existingRefs.has(t.broker_reference) || seenThisCall.has(t.broker_reference)) {
-          skipped += 1;
-          continue;
-        }
-        seenThisCall.add(t.broker_reference);
-        const assetId = await ensureAssetExists(tx, t.symbol);
-        await tx.transaction.create({
-          data: {
-            id: uuidv4(),
-            portfolioId: portfolio.id,
-            symbol: t.symbol,
-            assetId,
-            transactionType: t.type,
-            // Contributions are an audit trail, not per-unit purchases — see
-            // recalculatePosition's docstring: broker_trade rows never drive
-            // Position.quantity, so quantity here is a fixed 1.0 and `price`
-            // carries the actual rupee amount, matching Python exactly.
-            quantity: 1.0,
-            price: t.amount,
-            transactionDate: t.date,
-            fees: 0,
-            taxes: 0,
-            broker: "epf",
-            brokerReference: t.broker_reference,
-            kind: "broker_trade",
-            notes: t.description,
-            wallet: "spot",
-            importRunId: runId,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          },
-        });
-        committed += 1;
-        symbolsToRecalc.add(t.symbol);
-      }
-
-      for (const sym of symbolsToRecalc) await recalculatePosition(tx, portfolio.id, sym);
-    });
-
-    await invalidatePortfolioCaches(portfolio.id);
-    return {
-      rowsCommitted: holdings.length + committed,
-      rowsSkipped: skipped,
-      result: { holdings_imported: holdings.length, transactions_committed: committed, transactions_skipped: skipped, errors: [], summary },
-    };
-  });
-
-  res.json(result);
+importsRouter.post("/:id/import/cdsl/ai-commit",async(req:Request<{id:string}>,res)=>{
+  requireUuidParam(req.params.id,"portfolio_id");await findPortfolioOrThrow(req.params.id);
+  const ids=req.body?.generation_ids;
+  if(!Array.isArray(ids)||!ids.every(id=>typeof id === "string"))throw new RequestValidationError("generation_ids are required");
+  for(const id of ids)requireUuidParam(id,"generation_id");
+  res.json(await commitStatementReview(req.params.id,ids,String(req.body?.filename||"CAS AI statement").slice(0,255),req.body?.preview === true));
 });
+
+importsRouter.get("/:id/import/ai-review/:runId",async(req,res)=>{
+  requireUuidParam(req.params.id,"portfolio_id");requireUuidParam(req.params.runId,"run_id");
+  res.json(await loadStatementReview(req.params.id,req.params.runId));
+});
+
+// NPS/EPF support a read-only preview before any ImportRun or ledger write.
+for (const source of ["nps","epf"] as const) {
+  importsRouter.post(`/:id/import/${source}`, upload.single("file"), async (req:Request<{id:string}>,res)=>{
+    requireUuidParam(req.params.id,"portfolio_id");
+    const portfolio=await findPortfolioOrThrow(req.params.id);
+    if(!req.file)throw new RequestValidationError("file is required");
+    const filename=req.file.originalname || `${source}.pdf`;
+    const password=typeof req.body?.password === "string" ? req.body.password : undefined;
+    const statement=source === "nps" ? await parseNpsStatement(req.file.buffer,extOf(filename),password) : await parseEpfStatement(req.file.buffer,password);
+    if(req.body?.preview === "true") {
+      res.json(await previewRetirementHistory(prisma,portfolio.id,source,statement));
+      return;
+    }
+    const result=await trackImportRun(portfolio.id,source,filename,async runId=>{
+      const result=await prisma.$transaction(tx=>persistRetirementHistory(tx,portfolio.id,runId,source,{...statement,source_sha256:createHash("sha256").update(req.file!.buffer).digest("hex")}),{maxWait:10000,timeout:120000});
+      await invalidatePortfolioCaches(portfolio.id);
+      return {rowsCommitted:result.holdings_imported+result.transactions_committed,rowsSkipped:result.transactions_skipped+result.older_snapshots_skipped,result};
+    });
+    res.json(result);
+  });
+}
 
 // ── POST /:id/manual-assets ─────────────────────────────────────────────
 interface ManualAssetBody {
@@ -561,6 +456,7 @@ function serializeImportRun(run: {
   rows_committed: number;
   rows_skipped: number;
   error_summary: string | null;
+  review_payload?:unknown;
   started_at: Date;
   duration_ms: number;
   created_at: Date;
@@ -574,6 +470,7 @@ function serializeImportRun(run: {
     rows_committed: run.rows_committed,
     rows_skipped: run.rows_skipped,
     error_summary: run.error_summary,
+    has_review: !!run.review_payload,
     started_at: run.started_at,
     duration_ms: run.duration_ms,
     created_at: run.created_at,
@@ -608,6 +505,13 @@ function serializeTransaction(t: Transaction) {
     created_at: t.createdAt,
   };
 }
+
+importsRouter.get("/:id/import/history/:runId/review",async(req,res)=>{
+  requireUuidParam(req.params.id,"portfolio_id");requireUuidParam(req.params.runId,"run_id");
+  const run=await prisma.import_runs.findFirst({where:{id:req.params.runId,portfolio_id:req.params.id},select:{review_payload:true}});
+  if(!run?.review_payload)throw new NotFoundError("No structured review was saved for this import");
+  res.json(run.review_payload);
+});
 
 importsRouter.get("/:id/import/history/:runId/transactions", async (req, res) => {
   requireUuidParam(req.params.id, "portfolio_id");

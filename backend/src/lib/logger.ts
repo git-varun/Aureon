@@ -7,7 +7,7 @@ const sensitiveFields = [
   'password', 'secret', 'token', 'api_key', 'apiKey', 'api_secret', 'apiSecret',
   'access_token', 'accessToken', 'refresh_token', 'refreshToken', 'authorization', 'cookie',
   'encryptedKeys', 'encrypted_keys', 'DATABASE_URL', 'REDIS_URL', 'SECRET_KEY',
-  'prompt', 'prompt_text', 'question', 'answer', 'responseText', 'response_text',
+  'images', 'statement_rows', 'raw_text', 'prompt', 'prompt_text', 'question', 'answer', 'responseText', 'response_text',
   'evidence', 'payload', 'context_payload', 'retrieval_metadata', 'history', 'headers', 'body',
 ];
 export const logOptions: pino.LoggerOptions = {

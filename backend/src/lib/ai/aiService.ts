@@ -1,3 +1,4 @@
+import type {ClaudeImage} from "./providers/claudeCli";
 import { v4 as uuidv4 } from "uuid";
 import crypto from "crypto";
 import { prisma } from "../../prisma";
@@ -228,6 +229,7 @@ export async function executeCompletion(
   retrievalMetadata: Record<string, unknown> | null,
   jsonMode: boolean,
   schema?: Record<string, unknown>,
+  images?:ClaudeImage[],
 ): Promise<ExecuteCompletionResult> {
   const startTime = Date.now();
   logger.info({event:"ai.completion_started",feature:featureName,provider:process.env.AI_PROVIDER ?? "claude_cli"},"AI completion started");
@@ -244,10 +246,11 @@ export async function executeCompletion(
     logger.info({ operation: "ai_completion", mock: true }, "AUREON_TEST_MOCK_AI is active; returning mock completion");
     responseText = mockBriefing(featureName);
   } else if ((process.env.AI_PROVIDER ?? "claude_cli") === "claude_cli") {
-    [responseText, usage] = await queuedClaudeCompletion(prompt, jsonMode, schema);
+    [responseText, usage] = await queuedClaudeCompletion(prompt, jsonMode, schema,images);
     providerUsed = "claude_cli";
     modelUsed = usage.model || process.env.CLAUDE_MODEL || "claude-cli-default";
   } else {
+    if(images?.length)throw new ValidationError("Statement image extraction requires the selected Claude CLI provider.");
     // A provider is only in the chain if it is flagged enabled in
     // provider_configs AND has a key — same as ingestQuote's
     // isProviderAvailable gate for market providers. Disabling gemini/groq
@@ -341,6 +344,7 @@ export async function executeCompletion(
       id: generationId,
       user_id: userId,
       feature_name: featureName,
+      data_classification: featureName === "statement_ocr" ? "financial_statement" : null,
       provider: providerUsed,
       model: modelUsed,
       prompt_text: prompt,

@@ -1,3 +1,4 @@
+import RetirementStatementImport from './RetirementStatementImport';
 import React, { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ManualAssetModal } from './ManualAssetModal';
@@ -15,19 +16,14 @@ export function PfImportCenter({ initialTab = 'csv' } = {}) {
   const [casError, setCasErr]  = useState('');
   const [casResult, setCasRes] = useState(null);
   const [casPassword, setCasPw] = useState('');
-  const [npsFile, setNpsFile]  = useState(null);
-  const [npsState, setNpsSt]   = useState('idle'); // idle | processing | done | error
-  const [npsError, setNpsErr]  = useState('');
-  const [npsResult, setNpsRes] = useState(null);
-  const [epfFile, setEpfFile]  = useState(null);
-  const [epfState, setEpfSt]   = useState('idle'); // idle | processing | done | error | password
-  const [epfError, setEpfErr]  = useState('');
-  const [epfResult, setEpfRes] = useState(null);
-  const [epfPassword, setEpfPw] = useState('');
+  const [ocrPreview,setOcrPreview] = useState(null);
+  const [ocrError,setOcrError] = useState('');
+  const [ocrRunning,setOcrRunning] = useState(false);
+  const [ocrResult,setOcrResult] = useState(null);
+  const [ocrProgress,setOcrProgress] = useState('');
+  const [ocrChecks,setOcrChecks] = useState(null);
   const [showManual, setShowM] = useState(null);
-  const casInputRef            = useRef(null);
-  const npsInputRef            = useRef(null);
-  const epfInputRef            = useRef(null);
+  const casInputRef = useRef(null);
   const TABS = [['csv','CSV Import'],['cas','CAS Import'],['nps','NPS Import'],['epf','EPF Import'],['manual','Manual Asset']];
 
   const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -62,18 +58,10 @@ export function PfImportCenter({ initialTab = 'csv' } = {}) {
   // CSV had client-side size guidance (line above); CAS/NPS/EPF didn't — a
   // large CAS PDF used to upload fully before the backend rejected it.
   const casSelect = (f) => {
+    if(ocrRunning || casState==='processing')return;
     if (f.size > MAX_IMPORT_BYTES) { setCasErr(`File is ${formatFileSize(f.size)} — max is 10MB`); setCasSt('error'); return; }
-    setCasFile(f); setCasSt('idle');
+    setCasFile(f); setCasSt('idle');setCasErr('');setCasRes(null);setOcrPreview(null);setOcrError('');setOcrResult(null);
   };
-  const npsSelect = (f) => {
-    if (f.size > MAX_IMPORT_BYTES) { setNpsErr(`File is ${formatFileSize(f.size)} — max is 10MB`); setNpsSt('error'); return; }
-    setNpsFile(f); setNpsSt('idle');
-  };
-  const epfSelect = (f) => {
-    if (f.size > MAX_IMPORT_BYTES) { setEpfErr(`File is ${formatFileSize(f.size)} — max is 10MB`); setEpfSt('error'); return; }
-    setEpfFile(f); setEpfSt('idle');
-  };
-
   const handleCasImport = async () => {
     if (!casFile) return;
     setCasSt('processing');
@@ -94,46 +82,44 @@ export function PfImportCenter({ initialTab = 'csv' } = {}) {
     }
   };
 
-  const handleNpsImport = async () => {
-    if (!npsFile) return;
-    setNpsSt('processing');
-    setNpsErr('');
+  const handleOcrPreview = async () => {
+    if(!casFile || ocrRunning)return;
+    setOcrRunning(true);setOcrError('');setOcrPreview(null);setOcrResult(null);setOcrChecks(null);
+    let nextPage=1;
+    const combined={pages:[],generation_ids:[],total_pages:0};
     try {
-      const result = await apiService.importNPS(null, npsFile);
-      setNpsRes(result);
-      setNpsSt('done');
-    } catch (err) {
-      setNpsErr(err?.response?.data?.detail || err.message || 'NPS import failed');
-      setNpsSt('error');
-    }
+      do {
+        setOcrProgress(`Reading source pages ${nextPage} onward with Claude CLI…`);
+        const batch=await apiService.previewCasOCR(null,casFile,casPassword||null,nextPage);
+        combined.pages.push(...batch.pages);combined.generation_ids.push(batch.generation_id);combined.total_pages=batch.total_pages;
+        setOcrPreview({...combined,pages:[...combined.pages],generation_ids:[...combined.generation_ids]});
+        nextPage=batch.next_page;
+      } while(nextPage);
+      setOcrChecks(await apiService.commitCasAIReview(null,combined.generation_ids,casFile.name,true));
+      setOcrProgress('All source pages extracted. Review before adding history.');
+    } catch(e) {
+      const message=e.message || 'Statement extraction failed';
+      setOcrError(message.includes('PDF_PASSWORD')?'Enter the correct CAS PDF password and retry.':message);
+      setOcrProgress('Incomplete extraction. Retry resumes saved page batches.');
+    } finally { setOcrRunning(false); }
+  };
+  const handleAiHistoryImport=async()=>{
+    if(!ocrPreview || ocrRunning || ocrPreview.pages.length!==ocrPreview.total_pages)return;
+    setOcrRunning(true);setOcrError('');
+    try {
+      setOcrResult(await apiService.commitCasAIReview(null,ocrPreview.generation_ids,casFile.name));
+      await queryClient.invalidateQueries({queryKey:['portfolio']});
+    } catch(e) {setOcrError(e.message || 'Could not store reviewed history');}
+    finally {setOcrRunning(false);}
   };
 
-  const handleEpfImport = async () => {
-    if (!epfFile) return;
-    setEpfSt('processing');
-    setEpfErr('');
-    try {
-      const result = await apiService.importEPF(null, epfFile, epfPassword || null);
-      setEpfRes(result);
-      setEpfSt('done');
-    } catch (err) {
-      const msg = err?.response?.data?.detail || err.message || 'EPF import failed';
-      if (msg === 'PDF_PASSWORD_REQUIRED' || msg === 'PDF_PASSWORD_INCORRECT') {
-        setEpfErr(msg === 'PDF_PASSWORD_INCORRECT' ? 'Incorrect password — try again.' : 'This PDF is password-protected. Enter the password to continue.');
-        setEpfSt('password');
-      } else {
-        setEpfErr(msg);
-        setEpfSt('error');
-      }
-    }
-  };
 
   return (
     <>
       <div style={{ borderRadius:12, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.06)', overflow:'hidden' }}>
         <div style={{ display:'flex', alignItems:'center', padding:'0 20px', borderBottom:'1px solid rgba(255,255,255,0.05)' }}>
           {TABS.map(([k,l]) => (
-            <button key={k} onClick={() => setTab(k)} style={{ padding:'13px 16px', background:'none', border:'none', cursor:'pointer', fontSize:13, color:tab===k?'var(--ink-00)':'var(--ink-40)', fontWeight:tab===k?600:400, borderBottom:`2px solid ${tab===k?'var(--aurum-500)':'transparent'}`, marginBottom:-1 }}>{l}</button>
+            <button disabled={ocrRunning || casState==='processing'} key={k} onClick={() => setTab(k)} style={{ padding:'13px 16px', background:'none', border:'none', cursor:'pointer', fontSize:13, color:tab===k?'var(--ink-00)':'var(--ink-40)', fontWeight:tab===k?600:400, borderBottom:`2px solid ${tab===k?'var(--aurum-500)':'transparent'}`, marginBottom:-1 }}>{l}</button>
           ))}
         </div>
         <div style={{ padding:'22px' }}>
@@ -189,14 +175,14 @@ export function PfImportCenter({ initialTab = 'csv' } = {}) {
           {tab === 'cas' && (
             <div style={{ display:'flex', flexDirection:'column', gap:14 }}>
               <p style={{ margin:0, fontSize:13, color:'var(--ink-30)', lineHeight:1.6, maxWidth:540 }}>
-                Upload your Consolidated Account Statement PDF from CDSL or NSDL. Aureon extracts mutual fund and equity holdings automatically.
+                Upload a text-based CDSL CAS for supported holdings import. Image-based CAS files can be read with Claude CLI, then reviewed and added as audit history. Priced broker exports remain the source for quantities and cost-basis reconciliation.
               </p>
               <div
                 onDragOver={e => e.preventDefault()}
                 onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) casSelect(f); }}
                 onClick={() => casInputRef.current?.click()}
                 style={{ border:'2px dashed rgba(255,255,255,0.12)', borderRadius:10, padding:'28px 20px', textAlign:'center', cursor:'pointer', background:'rgba(255,255,255,0.01)', transition:'all 160ms' }}>
-                <input ref={casInputRef} type="file" accept=".pdf" style={{ display:'none' }} onChange={e => { const f = e.target.files[0]; if (f) casSelect(f); e.target.value = ''; }}/>
+                <input aria-label="Select CAS statement" disabled={ocrRunning} ref={casInputRef} type="file" accept=".pdf" style={{ display:'none' }} onChange={e => { const f = e.target.files[0]; if (f) casSelect(f); e.target.value = ''; }}/>
                 {casFile
                   ? <><div style={{ fontSize:13, color:'var(--ink-20)', fontWeight:500, marginBottom:4 }}>{casFile.name}</div><div style={{ fontSize:11.5, color:'var(--ink-50)' }}>{formatFileSize(casFile.size)} — click to replace</div></>
                   : <><div style={{ fontSize:13, color:'var(--ink-20)', marginBottom:4 }}>Drag &amp; drop PDF or click to browse</div><div style={{ fontSize:11.5, color:'var(--ink-50)' }}>CDSL / NSDL CAS statement (.pdf) — max 10MB</div></>
@@ -204,100 +190,48 @@ export function PfImportCenter({ initialTab = 'csv' } = {}) {
               </div>
               {casState === 'done' && <div style={{ fontSize:13, color:'var(--sage-500)', fontWeight:500 }}>✓ Imported — {casResult?.imported_holdings ?? 0} holdings processed</div>}
               {(casState === 'error' || casState === 'password') && <div style={{ fontSize:13, color:'rgba(255,80,80,0.9)' }}>{casError}</div>}
-              {casState === 'password' && (
+              {casFile && (
                 <input
                   type="password"
                   autoFocus
+                  aria-label="CAS PDF password" autoComplete="off" disabled={ocrRunning}
                   placeholder="CAS PDF password"
                   value={casPassword}
                   onChange={e => setCasPw(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter' && casPassword) handleCasImport(); }}
+                  onKeyDown={e => { if (e.key === 'Enter' && casPassword) handleOcrPreview(); }}
                   style={{ padding:'10px 12px', borderRadius:8, border:'1px solid rgba(255,255,255,0.12)', background:'rgba(255,255,255,0.02)', color:'var(--ink-10)', fontSize:13 }}
                 />
               )}
               <div style={{ display:'flex', gap:8 }}>
                 <button
-                  disabled={!casFile || casState === 'processing' || (casState === 'password' && !casPassword)}
+                  disabled={!casFile || ocrRunning || casState === 'processing' || (casState === 'password' && !casPassword)}
                   onClick={handleCasImport}
                   className="du3-cta"
                   style={{ flex:1, background:'rgba(201,168,106,0.14)', border:'1px solid rgba(201,168,106,0.35)', color:'var(--aurum-100)', opacity:(casFile && casState !== 'processing' && (casState !== 'password' || casPassword))?1:0.45 }}>
                   {casState === 'processing' ? 'Importing…' : casState === 'password' ? 'Unlock & import' : 'Import CAS statement'}
                 </button>
-                <button onClick={() => { setCasFile(null); setCasSt('idle'); setCasErr(''); setCasRes(null); setCasPw(''); }} disabled={!casFile} className="du3-cta ghost" style={{ opacity:casFile?1:0.4 }}>Clear</button>
+                <button onClick={() => { setCasFile(null); setCasSt('idle'); setCasErr(''); setCasRes(null); setCasPw(''); setOcrPreview(null); setOcrChecks(null); setOcrResult(null); setOcrError(''); setOcrProgress(''); }} disabled={!casFile || ocrRunning} className="du3-cta ghost" style={{ opacity:casFile?1:0.4 }}>Clear</button>
               </div>
             </div>
           )}
-          {tab === 'nps' && (
-            <div style={{ display:'flex', flexDirection:'column', gap:14 }}>
-              <p style={{ margin:0, fontSize:13, color:'var(--ink-30)', lineHeight:1.6, maxWidth:540 }}>
-                Upload your NPS (National Pension System) statement (CSV, Excel, or PDF). Aureon extracts scheme-wise holdings and contribution history automatically.
-              </p>
-              <div
-                onDragOver={e => e.preventDefault()}
-                onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) npsSelect(f); }}
-                onClick={() => npsInputRef.current?.click()}
-                style={{ border:'2px dashed rgba(255,255,255,0.12)', borderRadius:10, padding:'28px 20px', textAlign:'center', cursor:'pointer', background:'rgba(255,255,255,0.01)', transition:'all 160ms' }}>
-                <input ref={npsInputRef} type="file" accept=".csv,.xlsx,.xls,.pdf" style={{ display:'none' }} onChange={e => { const f = e.target.files[0]; if (f) npsSelect(f); e.target.value = ''; }}/>
-                {npsFile
-                  ? <><div style={{ fontSize:13, color:'var(--ink-20)', fontWeight:500, marginBottom:4 }}>{npsFile.name}</div><div style={{ fontSize:11.5, color:'var(--ink-50)' }}>{formatFileSize(npsFile.size)} — click to replace</div></>
-                  : <><div style={{ fontSize:13, color:'var(--ink-20)', marginBottom:4 }}>Drag &amp; drop or click to browse</div><div style={{ fontSize:11.5, color:'var(--ink-50)' }}>NPS statement (.csv, .xlsx, .xls, .pdf) — max 10MB</div></>
-                }
-              </div>
-              {npsState === 'done' && <div style={{ fontSize:13, color:'var(--sage-500)', fontWeight:500 }}>✓ Imported — {npsResult?.holdings_imported ?? 0} holdings processed</div>}
-              {npsState === 'error' && <div style={{ fontSize:13, color:'rgba(255,80,80,0.9)' }}>{npsError}</div>}
-              <div style={{ display:'flex', gap:8 }}>
-                <button
-                  disabled={!npsFile || npsState === 'processing'}
-                  onClick={handleNpsImport}
-                  className="du3-cta"
-                  style={{ flex:1, background:'rgba(201,168,106,0.14)', border:'1px solid rgba(201,168,106,0.35)', color:'var(--aurum-100)', opacity:(npsFile && npsState !== 'processing')?1:0.45 }}>
-                  {npsState === 'processing' ? 'Importing…' : 'Import NPS statement'}
-                </button>
-                <button onClick={() => { setNpsFile(null); setNpsSt('idle'); setNpsErr(''); setNpsRes(null); }} disabled={!npsFile} className="du3-cta ghost" style={{ opacity:npsFile?1:0.4 }}>Clear</button>
-              </div>
-            </div>
-          )}
-          {tab === 'epf' && (
-            <div style={{ display:'flex', flexDirection:'column', gap:14 }}>
-              <p style={{ margin:0, fontSize:13, color:'var(--ink-30)', lineHeight:1.6, maxWidth:540 }}>
-                Upload your EPF (Employees' Provident Fund) passbook statement PDF. Aureon extracts your balance and contribution history automatically.
-              </p>
-              <div
-                onDragOver={e => e.preventDefault()}
-                onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) epfSelect(f); }}
-                onClick={() => epfInputRef.current?.click()}
-                style={{ border:'2px dashed rgba(255,255,255,0.12)', borderRadius:10, padding:'28px 20px', textAlign:'center', cursor:'pointer', background:'rgba(255,255,255,0.01)', transition:'all 160ms' }}>
-                <input ref={epfInputRef} type="file" accept=".pdf" style={{ display:'none' }} onChange={e => { const f = e.target.files[0]; if (f) epfSelect(f); e.target.value = ''; }}/>
-                {epfFile
-                  ? <><div style={{ fontSize:13, color:'var(--ink-20)', fontWeight:500, marginBottom:4 }}>{epfFile.name}</div><div style={{ fontSize:11.5, color:'var(--ink-50)' }}>{formatFileSize(epfFile.size)} — click to replace</div></>
-                  : <><div style={{ fontSize:13, color:'var(--ink-20)', marginBottom:4 }}>Drag &amp; drop PDF or click to browse</div><div style={{ fontSize:11.5, color:'var(--ink-50)' }}>EPF passbook statement (.pdf) — max 10MB</div></>
-                }
-              </div>
-              {epfState === 'done' && <div style={{ fontSize:13, color:'var(--sage-500)', fontWeight:500 }}>✓ Imported — {epfResult?.holdings_imported ?? 0} holdings processed</div>}
-              {(epfState === 'error' || epfState === 'password') && <div style={{ fontSize:13, color:'rgba(255,80,80,0.9)' }}>{epfError}</div>}
-              {epfState === 'password' && (
-                <input
-                  type="password"
-                  autoFocus
-                  placeholder="EPF PDF password"
-                  value={epfPassword}
-                  onChange={e => setEpfPw(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter' && epfPassword) handleEpfImport(); }}
-                  style={{ padding:'10px 12px', borderRadius:8, border:'1px solid rgba(255,255,255,0.12)', background:'rgba(255,255,255,0.02)', color:'var(--ink-10)', fontSize:13 }}
-                />
-              )}
-              <div style={{ display:'flex', gap:8 }}>
-                <button
-                  disabled={!epfFile || epfState === 'processing' || (epfState === 'password' && !epfPassword)}
-                  onClick={handleEpfImport}
-                  className="du3-cta"
-                  style={{ flex:1, background:'rgba(201,168,106,0.14)', border:'1px solid rgba(201,168,106,0.35)', color:'var(--aurum-100)', opacity:(epfFile && epfState !== 'processing' && (epfState !== 'password' || epfPassword))?1:0.45 }}>
-                  {epfState === 'processing' ? 'Importing…' : epfState === 'password' ? 'Unlock & import' : 'Import EPF statement'}
-                </button>
-                <button onClick={() => { setEpfFile(null); setEpfSt('idle'); setEpfErr(''); setEpfRes(null); setEpfPw(''); }} disabled={!epfFile} className="du3-cta ghost" style={{ opacity:epfFile?1:0.4 }}>Clear</button>
-              </div>
-            </div>
-          )}
+          {tab === 'cas' && <section className="research-details">
+            <h3>Claude CLI · statement extraction</h3>
+            <p className="research-note">Rendered pages are sent through your existing Anthropic connection. The password stays local. All extracted rows are saved with page evidence; uncertain rows remain in review. Explicitly priced trades can be added as audit history without replacing broker holdings.</p>
+            <div className="research-toolbar"><button disabled={!casFile||ocrRunning||casState==='processing'} onClick={handleOcrPreview}>{ocrRunning?'Processing statement…':'Parse statement with Claude CLI'}</button><button disabled={!ocrPreview||ocrRunning||!!ocrError||ocrPreview.pages.length!==ocrPreview.total_pages||!ocrChecks||ocrChecks.reconciliation?.status==='mismatch'||!!ocrResult} onClick={handleAiHistoryImport}>Store reviewed history</button></div>
+            {ocrProgress&&<p role="status" className="research-note">{ocrProgress}</p>}
+            {ocrError&&<p role="alert">{ocrError}</p>}
+            {ocrChecks&&<p className="research-note">Reconciliation: {ocrChecks.reconciliation.status} · {ocrChecks.ready_trades} priced trade rows · {ocrChecks.rows_retained_for_review} rows retained for review{ocrChecks.reconciliation.expected!=null?` · Stated ${ocrChecks.reconciliation.expected}, extracted ${ocrChecks.reconciliation.observed}`:''}</p>}
+            {ocrResult&&<p role="status">{ocrResult.rows_imported} trade rows added · {ocrResult.duplicates} duplicates skipped · {ocrResult.rows_retained_for_review} rows retained in structured review.</p>}
+            {ocrPreview&&<div><p className="research-note">{ocrPreview.pages.length} of {ocrPreview.total_pages} source pages extracted · {ocrPreview.pages.reduce((n,page)=>n+page.rows.length,0)} rows preserved</p>
+              {ocrPreview.pages.map(page=><details key={page.page} className="research-details"><summary>Page {page.page} · {page.page_type} · {page.rows.length} rows</summary>
+                {page.warnings.map((warning,index)=><p key={index} className="research-note">{warning}</p>)}
+                {!!page.rows.length&&<div className="research-table-wrap"><table className="research-table"><thead><tr><th>Asset / ISIN</th><th>Date / type</th><th>Quantity / price</th><th>Review</th></tr></thead><tbody>{page.rows.map((row,index)=><tr key={index}><td>{row.asset_name||'Not supplied'}<br/><small>{row.isin||'ISIN missing'}</small></td><td>{row.date||'Date missing'}<br/>{row.action||row.record_type}</td><td>{row.quantity??'Not supplied'}<br/>{row.unit_price==null?'Price not supplied':`${row.currency||''} ${row.unit_price}`}</td><td>{row.import_issue||'Eligible priced trade'}</td></tr>)}</tbody></table></div>}
+                <details><summary>Source transcription and references</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:420,overflow:'auto',fontSize:12}}>{page.text}</pre><p className="research-note">Saved generation references: {ocrPreview.generation_ids.join(', ')}</p></details>
+              </details>)}
+            </div>}
+          </section>}
+          {tab === 'nps' && <RetirementStatementImport key="nps" source="nps"/>}
+          {tab === 'epf' && <RetirementStatementImport key="epf" source="epf"/>}
           {tab === 'manual' && (
             <div style={{ display:'flex', flexDirection:'column', gap:14 }}>
               <p style={{ margin:0, fontSize:13, color:'var(--ink-30)', lineHeight:1.6, maxWidth:540 }}>
