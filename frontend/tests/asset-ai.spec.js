@@ -435,3 +435,97 @@ test('unavailable FX never uses fixed historical or parity conversion rates', as
     });
     expect(result).toEqual({missing:'—',same:'$10.00',unsupported:true,observed:100});
 });
+
+async function explorerFixture(page, options={}) {
+    await fixture(page);
+    const requests=[];
+    let fail=!!options.fail;
+    await page.route('**/api/v1/market/universe**',route=>{
+        const params=Object.fromEntries(new URL(route.request().url()).searchParams);
+        requests.push(params);
+        if(fail)return route.fulfill({status:503,json:{detail:'Catalog temporarily unavailable'}});
+        const pageNumber=Number(params.page)||1;
+        const total=params.search==='NO_MATCH' ? 0 : 17;
+        const count=total ? pageNumber===1 ? 10 : 7 : 0;
+        const items=Array.from({length:count},(_,i)=>({sym:`EXP${(pageNumber-1)*10+i+1}.NS`,name:`Explorer Company ${(pageNumber-1)*10+i+1}`,price:i===1?null:100+i,price_as_of:i===1?null:'2026-11-17T15:30:00Z',quote_source:'fixture',currency:'INR',class:params.category==='funds'?'funds':'stocks',ex:'NSE',region:params.region,dayPct:i===1?null:0.01}));
+        return route.fulfill({json:{items,total,page:pageNumber,page_size:10,total_pages:total?2:1,filters:{exchanges:['NSE','BSE'],sectors:['Technology','Energy'],categories:['stocks','etf','funds','crypto']}}});
+    });
+    return {requests,recover:()=>{fail=false;}};
+}
+
+test('Explorer filters and sorting use the full catalog API and reset pagination',async({page})=>{
+    const {requests}=await explorerFixture(page);
+    await page.goto('/markets');
+    const explorer=page.locator('#asset-explorer');
+    await expect(explorer.locator('tbody tr')).toHaveCount(10);
+    await explorer.getByRole('button',{name:'Next →',exact:true}).click();
+    await expect(explorer.getByText('Page 2 of 2')).toBeVisible();
+    await expect(explorer.locator('tbody tr')).toHaveCount(7);
+    await explorer.getByRole('button',{name:'Price',exact:true}).click();
+    await expect(explorer.getByRole('columnheader',{name:'Price'})).toHaveAttribute('aria-sort','descending');
+    await expect.poll(()=>requests.at(-1)).toMatchObject({page:'1',page_size:'10',sort:'price',direction:'desc'});
+    await explorer.getByLabel('Filter by market').selectOption('NSE');
+    await expect.poll(()=>requests.at(-1)).toMatchObject({exchange:'NSE',page:'1'});
+    await explorer.getByLabel('Filter by sector').selectOption('Technology');
+    await expect.poll(()=>requests.at(-1)).toMatchObject({sector:'Technology'});
+    await explorer.getByRole('button',{name:'Mutual funds',exact:true}).click();
+    await expect.poll(()=>requests.at(-1)).toMatchObject({category:'funds',sector:'all',page:'1'});
+    await explorer.getByLabel('Filter by country or region').selectOption('US');
+    await expect.poll(()=>requests.at(-1)).toMatchObject({region:'US',exchange:'all',category:'all'});
+});
+
+test('Explorer search supports Escape and reselecting an active tab never gets stuck loading',async({page})=>{
+    const {requests}=await explorerFixture(page);
+    await page.goto('/markets');
+    const explorer=page.locator('#asset-explorer');
+    await expect(explorer.locator('tbody tr')).toHaveCount(10);
+    await explorer.getByRole('button',{name:'All assets',exact:true}).click();
+    await expect(explorer.getByRole('table')).toBeVisible();
+    const input=explorer.getByRole('textbox',{name:'Search asset catalog'});
+    await input.fill('RELIANCE');
+    await expect.poll(()=>requests.at(-1).search).toBe('RELIANCE');
+    await input.press('Escape');
+    await expect(input).toHaveValue('');
+    await expect.poll(()=>requests.at(-1).search||'').toBe('');
+    await expect(explorer.getByRole('table')).toBeVisible();
+});
+
+test('Explorer empty results reset every filter and missing quotes stay explicit',async({page})=>{
+    const {requests}=await explorerFixture(page);
+    await page.goto('/markets');
+    const explorer=page.locator('#asset-explorer');
+    await expect(explorer.getByText('No quote yet',{exact:true})).toBeVisible();
+    await expect(explorer.getByText('AI Rating',{exact:true})).toHaveCount(0);
+    await explorer.getByRole('textbox',{name:'Search asset catalog'}).fill('NO_MATCH');
+    await expect(explorer.getByRole('heading',{name:'No assets match these filters'})).toBeVisible();
+    await explorer.getByRole('button',{name:'Clear filters and explore all assets'}).click();
+    await expect.poll(()=>requests.at(-1)).toMatchObject({region:'ALL',category:'all',exchange:'all',sector:'all',page:'1'});
+    await expect(explorer.locator('tbody tr')).toHaveCount(10);
+});
+
+test('Explorer offers a working catalog retry',async({page})=>{
+    const state=await explorerFixture(page,{fail:true});
+    await page.goto('/markets');
+    const explorer=page.locator('#asset-explorer');
+    await expect(explorer.getByRole('alert')).toContainText('We couldn’t load the catalog');
+    state.recover();
+    await explorer.getByRole('button',{name:'Try again',exact:true}).click();
+    await expect(explorer.locator('tbody tr')).toHaveCount(10);
+});
+
+test('Explorer remains usable at phone width with no clipped controls',async({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    await explorerFixture(page);
+    await page.goto('/markets');
+    const explorer=page.locator('#asset-explorer');
+    await expect(explorer.locator('tbody tr')).toHaveCount(10);
+    await explorer.scrollIntoViewIfNeeded();
+    const geometry=await explorer.evaluate(el=>({width:el.getBoundingClientRect().width,scroll:el.scrollWidth,client:el.clientWidth}));
+    expect(geometry.scroll).toBeLessThanOrEqual(geometry.client+1);
+    expect(geometry.width).toBeLessThanOrEqual(390);
+    await expect(explorer.getByLabel('Filter by country or region')).toBeVisible();
+    await explorer.getByRole('combobox',{name:'Sort assets',exact:true}).selectOption('price:desc');
+    await expect(explorer.locator('tbody tr')).toHaveCount(10);
+    await explorer.getByRole('link',{name:'Open EXP1.NS in Terminal',exact:true}).click();
+    await expect(page).toHaveURL(/\/terminal\/EXP1\.NS$/);
+});

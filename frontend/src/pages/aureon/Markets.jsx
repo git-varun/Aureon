@@ -4,6 +4,7 @@ import {Sparkline} from '@/components/aureon/ui';
 import {ErrorState} from '../../components/aureon/ds';
 import {apiService} from '@/api/apiService';
 import {useFmtMoney} from '@/hooks/useFmtMoney';
+import AssetExplorer from '@/components/aureon/markets/AssetExplorer';
 
 /* ── Skeleton primitives ─────────────────────────────────────── */
 const SkeletonBar = ({w = '100%', h = 12, r = 4, style = {}}) => (
@@ -65,19 +66,6 @@ const MktEmpty = ({msg, onClear}) => (
     </div>
 );
 
-/* ── Chip style ──────────────────────────────────────────────── */
-const chipStyle = (on) => ({
-    padding: '5px 11px', fontSize: 11.5, borderRadius: 999, cursor: 'pointer',
-    whiteSpace: 'nowrap', fontFamily: 'var(--font-ui)',
-    background: on ? 'rgba(201,168,106,0.14)' : 'rgba(255,255,255,0.03)',
-    border: '1px solid ' + (on ? 'rgba(201,168,106,0.35)' : 'rgba(255,255,255,0.07)'),
-    color: on ? 'var(--aurum-100)' : 'var(--ink-30)',
-    fontWeight: on ? 500 : 400,
-    transition: 'border-color 100ms, color 100ms, background 100ms',
-});
-
-const CLASS_LABEL = {stocks: 'Stocks', crypto: 'Crypto', bonds: 'Bonds', etf: 'ETFs', funds: 'Mutual funds', insurance: 'Insurance', commodity: 'Commodities'};
-
 const REGIONS = [['IN', 'India'], ['US', 'United States'], ['EU', 'Europe'], ['AS', 'Asia'], ['ALL', 'All regions']];
 
 /* ── MarketClock ─────────────────────────────────────────────── */
@@ -134,22 +122,6 @@ const MarketClock = ({region}) => {
         </div>
     );
 };
-
-/* ── Sort header ─────────────────────────────────────────────── */
-const SortHead = ({k, children, align, sort, onToggle}) => (
-    <button onClick={() => onToggle(k)} style={{
-        display: 'flex', alignItems: 'center', gap: 4,
-        justifyContent: align === 'right' ? 'flex-end' : 'flex-start',
-        background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
-        fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', fontFamily: 'var(--font-ui)',
-        color: sort.key === k ? 'var(--aurum-100)' : 'var(--ink-30)', fontWeight: 600,
-    }}>
-        {children}
-        <span style={{fontSize: 9, opacity: sort.key === k ? 1 : 0.25}}>
-            {sort.key === k ? (sort.dir === 'asc' ? '▲' : '▼') : '▼'}
-        </span>
-    </button>
-);
 
 /* ── Per-section state helpers ───────────────────────────────── */
 const mkSection = (data) => ({loading: false, data, error: null});
@@ -212,6 +184,7 @@ export default function Markets() {
     useEffect(() => {
         let cancelled = false;
         const timer = setTimeout(() => {
+            setUniverse(previous => ({...previous,loading:true,error:null}));
             apiService.getMarketUniverse({search, region, category:assetClass, exchange, sector:sectorFilter, page, page_size:10, sort:sort.key, direction:sort.dir}).then(d => { if (!cancelled) setUniverse(mkSection(d)); }).catch(e => { if (!cancelled) setUniverse(mkError(e)); });
         }, 250);
         return () => { cancelled = true; clearTimeout(timer); };
@@ -236,11 +209,6 @@ export default function Markets() {
 
     const allSectors = sectors.data || [];
 
-    const filteredUniverse = useMemo(() =>
-        (universe.data?.items || []),
-        [universe.data]
-    );
-
     const systemThemes = useMemo(() => {
         const d = themes.data;
         if (!d) return [];
@@ -249,26 +217,28 @@ export default function Markets() {
 
     const myThemes = (themes.data?.mine || []).filter(t=>region==='ALL'||t.region===region);
 
-    /* Asset Explorer derived */
-    const assetClasses = useMemo(() =>
-        ['stocks','etf','funds','crypto','bonds','insurance'],
-        []
-    );
-    const sectors4filter = useMemo(() => {
-        return universe.data?.filters?.sectors || [];
-    }, [universe.data]);
-
-    const screened = filteredUniverse;
-
-    const toggleSort = (key) => setSort(s =>
-        s.key === key ? {key, dir: s.dir === 'asc' ? 'desc' : 'asc'} : {key, dir: key === 'sym' ? 'asc' : 'desc'}
-    );
+    const updateExplorer = (setter, value, current) => {
+        if(value === current) return;
+        setUniverse(previous => ({...previous, loading:true, error:null}));
+        setter(value);
+        setPage(1);
+    };
+    const toggleSort = (key, direction) => {
+        setUniverse(previous => ({...previous, loading:true, error:null}));
+        setPage(1);
+        setSort(current => direction ? {key,dir:direction} : current.key === key ? {key, dir:current.dir === 'asc' ? 'desc' : 'asc'} : {key, dir:key === 'sym' ? 'asc' : 'desc'});
+    };
+    const resetExplorer = () => {
+        setUniverse(previous => ({...previous, loading:true, error:null}));
+        setSearch(''); setAssetClass('all'); setSectorFilter('all'); setExchange('all'); setPage(1);
+        changeRegion('ALL'); setSort({key:'sym',dir:'asc'});
+    };
 
     const fmtPrice = (u) => u.price == null ? '—' : u.class==='index' ? `${Number(u.price).toLocaleString()} pts` : fmt(u.price,u.currency || (u.region==='IN'?'INR':'USD'));
 
     return (
         <>
-            <div style={{display:'flex',gap:12,alignItems:'center',marginBottom:18}}><button className="du3-cta primary" disabled={refreshing} onClick={async()=>{setRefreshing(true);setRefreshMessage(null);try{const r=await apiService.refreshMarket();setRefreshTask(r.task_id);setRefreshMessage('Queued · progress appears here and in Settings → Run History');}catch(e){setRefreshMessage(e.message);setRefreshing(false);}}}>{refreshing?'Refreshing market observations…':'Refresh market data'}</button><span role="status">{refreshMessage||'Refresh indices and tracked assets; missing values stay unavailable.'}</span></div>
+            <div style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap',marginBottom:18}}><a className="du3-cta primary" href="#asset-explorer" style={{textDecoration:'none'}}>Explore assets ↓</a><button className="du3-cta primary" disabled={refreshing} onClick={async()=>{setRefreshing(true);setRefreshMessage(null);try{const r=await apiService.refreshMarket();setRefreshTask(r.task_id);setRefreshMessage('Queued · progress appears here and in Settings → Run History');}catch(e){setRefreshMessage(e.message);setRefreshing(false);}}}>{refreshing?'Refreshing market observations…':'Refresh market data'}</button><span role="status">{refreshMessage||'Refresh indices and tracked assets; missing values stay unavailable.'}</span></div>
             <style>{`
                 @keyframes skelPulse { from { opacity:1 } to { opacity:0.35 } }
                 .mkt-idx:hover  { border-color: rgba(201,168,106,0.30) !important; }
@@ -296,6 +266,13 @@ export default function Markets() {
                 <div style={{flex: 1}}/>
                 <MarketClock region={region}/>
             </div>
+
+            <AssetExplorer state={universe} search={search} region={region} category={assetClass} exchange={exchange} sector={sectorFilter} page={page} sort={sort}
+                onSearch={value => updateExplorer(setSearch,value,search)} onRegion={changeRegion}
+                onCategory={value => {updateExplorer(setAssetClass,value,assetClass);setSectorFilter('all');}}
+                onExchange={value => updateExplorer(setExchange,value,exchange)} onSector={value => updateExplorer(setSectorFilter,value,sectorFilter)}
+                onPage={value => {setUniverse(previous => ({...previous,loading:true,error:null}));setPage(value);document.getElementById('asset-explorer')?.scrollIntoView({block:'start'});}}
+                onSort={toggleSort} onReset={resetExplorer} onRetry={fetchUniverse} formatPrice={fmtPrice}/>
 
             {/* ══════════════════════════════════════════
                 § 1 · Indices
@@ -688,141 +665,6 @@ export default function Markets() {
                 )}
             </MktSection>
 
-            {/* ══════════════════════════════════════════
-                § 5 · Asset Explorer
-            ══════════════════════════════════════════ */}
-            <MktSection eyebrow="Universe" title="Asset Explorer"
-                meta={!universe.loading && !universe.error ? `${screened.length} of ${universe.data?.total || 0} · 10 per page` : undefined}
-                action={
-                    <div style={{position: 'relative'}}>
-                        <span style={{position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--ink-40)', pointerEvents: 'none', display: 'inline-flex'}}>
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                                <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>
-                            </svg>
-                        </span>
-                        <input
-                            value={search}
-                            onChange={e => {setSearch(e.target.value); setPage(1);}}
-                            placeholder="Search by name or ticker…"
-                            style={{height: 32, padding: '0 28px 0 30px', boxSizing: 'border-box', borderRadius: 8, width: 220,
-                                background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)',
-                                color: 'var(--ink-00)', fontSize: 12, fontFamily: 'var(--font-ui)', outline: 'none'}}/>
-                        {search && (
-                            <button onClick={() => setSearch('')}
-                                style={{position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
-                                    background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-40)', padding: 2, display: 'inline-flex'}}>
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                                    <path d="M18 6L6 18M6 6l12 12"/>
-                                </svg>
-                            </button>
-                        )}
-                    </div>
-                }
-            >
-                <div style={{display:'flex',gap:12,alignItems:'center',marginBottom:12}}>
-                    <label>Market <select aria-label="Filter by market" value={exchange} onChange={e=>{setExchange(e.target.value);setPage(1);}}><option value="all">All markets</option>{(universe.data?.filters?.exchanges || []).map(x=><option key={x} value={x}>{x}</option>)}</select></label>
-                    <span>Listing country/region: {REGIONS.find(([code])=>code===region)?.[1] || region} · Quoted and tracked assets first</span>
-                </div>
-                {/* Filter chips */}
-                {!universe.loading && !universe.error && (
-                    <div style={{display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center'}}>
-                        <div style={{display: 'flex', gap: 3, padding: 3, borderRadius: 7, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)'}}>
-                            <button onClick={() => { setAssetClass('all'); setSectorFilter('all'); setPage(1); }} style={chipStyle(assetClass === 'all')}>All</button>
-                            {assetClasses.map(c => (
-                                <button key={c} onClick={() => { setAssetClass(c); setSectorFilter('all'); setPage(1); }} style={chipStyle(assetClass === c)}>
-                                    {CLASS_LABEL[c] || c}
-                                </button>
-                            ))}
-                        </div>
-                        {sectors4filter.length > 0 && (
-                            <>
-                                <div style={{width: 1, height: 18, background: 'rgba(255,255,255,0.07)', flexShrink: 0}}/>
-                                <button onClick={() => {setSectorFilter('all'); setPage(1);}} style={chipStyle(sectorFilter === 'all')}>All sectors</button>
-                                {sectors4filter.map(s => (
-                                    <button key={s} onClick={() => {setSectorFilter(s); setPage(1);}} style={chipStyle(sectorFilter === s)}>{s}</button>
-                                ))}
-                            </>
-                        )}
-                    </div>
-                )}
-
-                {/* Table */}
-                {universe.loading ? (
-                    <div className="layer-1" style={{padding: '14px 20px', display: 'flex', flexDirection: 'column', gap: 14}}>
-                        {[0, 1, 2, 3, 4, 5, 6].map(i => (
-                            <div key={i} style={{display: 'grid', gridTemplateColumns: '1.4fr 0.6fr 1fr 0.8fr 1fr 0.7fr', gap: 12, alignItems: 'center'}}>
-                                <div style={{display: 'flex', flexDirection: 'column', gap: 5}}><SkeletonBar w="55%" h={11}/><SkeletonBar w="78%" h={9}/></div>
-                                <SkeletonBar w="38%" h={10}/>
-                                <SkeletonBar w="60%" h={11}/>
-                                <SkeletonBar w="48%" h={11}/>
-                                <SkeletonBar w={80} h={18} style={{borderRadius: 3}}/>
-                                <SkeletonBar w="42%" h={10}/>
-                            </div>
-                        ))}
-                    </div>
-                ) : universe.error ? (
-                    <ErrorState title="Could not load asset universe" body={universe.error}
-                        actions={<button className="du3-cta ghost" style={{height: 28, padding: '0 14px', fontSize: 11.5}} onClick={fetchUniverse}>Retry</button>}/>
-                ) : (
-                    <div className="layer-1" style={{overflow: 'hidden'}}>
-                        {/* Header */}
-                        <div style={{display: 'grid', gridTemplateColumns: '1.4fr 0.5fr 0.9fr 0.7fr 0.7fr 0.75fr 0.75fr 0.6fr', gap: 10, padding: '10px 18px', borderBottom: '1px solid rgba(255,255,255,0.06)'}}>
-                            <SortHead k="sym" sort={sort} onToggle={toggleSort}>Symbol</SortHead>
-                            <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-30)', fontWeight: 600}}>Exch</div>
-                            <SortHead k="price" sort={sort} onToggle={toggleSort}>Price</SortHead>
-                            <div>Day Δ</div>
-                            <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-30)', fontWeight: 600}}>Signal</div>
-                            <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-30)', fontWeight: 600}}>AI Rating</div>
-                            <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-30)', fontWeight: 600}}>30d</div>
-                            <div>M-cap</div>
-                        </div>
-
-                        {screened.length === 0 ? (
-                            <div style={{padding: '14px'}}>
-                                <MktEmpty
-                                    msg={search ? `No assets match "${search}"${sectorFilter !== 'all' ? ` in ${sectorFilter}` : ''}` : 'No assets in this filter.'}
-                                    onClear={() => { setSearch(''); setAssetClass('all'); setSectorFilter('all'); setPage(1); }}
-                                />
-                            </div>
-                        ) : screened.map(u => (
-                            <button key={u.sym} className="mkt-row" onClick={() => navigate('/terminal/' + encodeURIComponent(u.sym), {state: {asset: u}})}
-                                style={{display: 'grid', gridTemplateColumns: '1.4fr 0.5fr 0.9fr 0.7fr 0.7fr 0.75fr 0.75fr 0.6fr', gap: 10,
-                                    padding: '11px 18px', width: '100%', background: 'transparent', border: 'none',
-                                    borderBottom: '1px solid rgba(255,255,255,0.04)', cursor: 'pointer',
-                                    color: 'inherit', textAlign: 'left', alignItems: 'center', transition: 'background 80ms'}}>
-                                <div>
-                                    <div style={{fontFamily: 'var(--font-mono)', fontSize: 12.5, fontWeight: 600, color: 'var(--ink-00)', letterSpacing: '0.04em'}}>{u.sym}</div>
-                                    <div style={{fontSize: 11.5, color: 'var(--ink-30)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 260}}>{u.name}</div>
-                                </div>
-                                <span style={{fontSize: 10.5, letterSpacing: '0.09em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600}}>{u.ex}</span>
-                                <div><span style={{fontFamily: 'var(--font-mono)', fontSize: 12.5, color: 'var(--ink-10)'}}>{fmtPrice(u)}</span><small style={{display:'block',color:'var(--ink-50)',fontSize:9}}>{u.price_as_of ? `${u.quote_source || 'Source'} · ${new Date(u.price_as_of).toLocaleDateString()}` : 'Catalog only'}</small></div>
-                                <span style={{fontFamily: 'var(--font-mono)', fontSize: 12, color: u.dayPct == null ? 'var(--ink-50)' : u.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)'}}>
-                                    {u.dayPct == null ? '—' : `${u.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(u.dayPct) * 100).toFixed(2)}%`}
-                                </span>
-                                {/* Signal — backend field u.signal, shows — when absent */}
-                                {u.signal
-                                    ? <span style={{fontSize: 9.5, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', padding: '2px 6px', borderRadius: 4,
-                                        background: u.signal === 'Buy' || u.signal === 'Strong Buy' ? 'rgba(111,174,136,0.10)' : u.signal === 'Sell' ? 'rgba(209,107,107,0.10)' : 'rgba(255,255,255,0.05)',
-                                        color: u.signal === 'Buy' || u.signal === 'Strong Buy' ? 'var(--sage-500)' : u.signal === 'Sell' ? 'var(--crimson-500)' : 'var(--ink-30)'}}>
-                                        {u.signal}</span>
-                                    : <span style={{fontSize: 11, color: 'var(--ink-50)'}}>—</span>
-                                }
-                                {/* AI Rating — backend field u.aiRating, shows — when absent */}
-                                {u.aiRating
-                                    ? <span style={{fontSize: 9.5, fontWeight: 600, letterSpacing: '0.06em', padding: '2px 7px', borderRadius: 999,
-                                        background: 'rgba(201,168,106,0.10)', border: '1px solid rgba(201,168,106,0.20)', color: 'var(--aurum-100)'}}>
-                                        {u.aiRating}</span>
-                                    : <span style={{fontSize: 11, color: 'var(--ink-50)'}}>—</span>
-                                }
-                                <Sparkline data={u.spark || []} w={72} h={20}/>
-                                <span style={{fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-40)', textAlign: 'right'}}>{u.mcap || '—'}</span>
-                            </button>
-                        ))}
-                    </div>
-                )}
-            </MktSection>
-
-            <div style={{display:'flex',gap:12,alignItems:'center',marginTop:12}}><button className="du3-cta ghost" disabled={page<=1 || universe.loading} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page} of {universe.data?.total_pages || 1}</span><button className="du3-cta ghost" disabled={page>=(universe.data?.total_pages || 1) || universe.loading} onClick={()=>setPage(p=>p+1)}>Next</button></div>
             <div style={{height: 32}}/>
         </>
     );
