@@ -22,10 +22,12 @@ export async function tryConsumeProviderBudget(
   providerName: string,
   limit: number,
   windowSeconds: number,
+  cost = 1,
 ): Promise<boolean> {
+  if (!Number.isSafeInteger(cost) || cost <= 0 || cost > limit) return false;
   const key = getProviderBudgetKey(providerName, windowSeconds);
-  const count = await redis.incr(key);
-  if (count === 1) {
+  const count = cost === 1 ? await redis.incr(key) : await redis.incrby(key,cost);
+  if (count === cost) {
     await redis.expire(key, windowSeconds);
   }
   return count <= limit;
@@ -181,4 +183,13 @@ export async function getCachedCryptoContext(section = 'all', lastKnown = false)
         if(data){const result=JSON.parse(data);if(result&&typeof result==='object'&&!Array.isArray(result))return result;}
     } catch { /* A cache outage must not prevent a provider request. */ }
     return null;
+}
+
+/** CoinGecko Demo has a calendar-month allowance in addition to its minute limit. */
+export async function tryConsumeMonthlyBudget(providerName:string,limit:number):Promise<boolean> {
+  const now=new Date();
+  const key=`provider_monthly_budget:${providerName}:${now.toISOString().slice(0,7)}`;
+  const count=await redis.incr(key);
+  if(count===1)await redis.expire(key,Math.ceil((Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1)-now.getTime())/1000)+60);
+  return count<=limit;
 }

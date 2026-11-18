@@ -1,3 +1,5 @@
+import { RequestCache } from "./requestCache";
+import { marketFetch } from "./providerHttp";
 import { ProviderError } from "../errors";
 
 const MFAPI_BASE = "https://api.mfapi.in/mf";
@@ -15,8 +17,10 @@ export interface MfapiHistoryPoint {
 }
 
 function parseDdMmYyyy(s: string): Date {
+  if (!/^\d{2}-\d{2}-\d{4}$/.test(s)) return new Date(NaN);
   const [dd, mm, yyyy] = s.split("-").map(Number);
-  return new Date(Date.UTC(yyyy, mm - 1, dd));
+  const date = new Date(Date.UTC(yyyy, mm - 1, dd));
+  return date.getUTCFullYear() === yyyy && date.getUTCMonth() === mm - 1 && date.getUTCDate() === dd ? date : new Date(NaN);
 }
 
 const CATALOG_TTL_MS = 24 * 60 * 60 * 1000;
@@ -42,7 +46,7 @@ export async function getSchemeList(): Promise<MfapiSchemeListEntry[]> {
     for (let page = 0; page < MAX_PAGES; page++) {
       // Conservative serial pacing; MFapi publishes no numeric rate allowance.
       if (page > 0) await new Promise(resolve => setTimeout(resolve, 250));
-      const res = await fetch(`${MFAPI_BASE}?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`, { signal: AbortSignal.timeout(30_000) });
+      const res = await marketFetch("mfapi", `${MFAPI_BASE}?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`, { signal: AbortSignal.timeout(30_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const raw: unknown = await res.json();
       if (!Array.isArray(raw)) throw new Error("Invalid scheme catalog response");
@@ -68,18 +72,25 @@ export async function getSchemeList(): Promise<MfapiSchemeListEntry[]> {
 
 /** Full daily NAV history for one scheme code, oldest-to-newest (mfapi.in
  * returns newest-first). */
+const historyRequests = new RequestCache<MfapiHistoryPoint[]>(15 * 60_000);
+export const clearSchemeHistoryCache = () => historyRequests.clear();
+
 export async function getSchemeHistory(schemeCode: number): Promise<MfapiHistoryPoint[]> {
+  if (!Number.isSafeInteger(schemeCode) || schemeCode <= 0) throw new ProviderError("Invalid mutual fund scheme code");
+  return historyRequests.get(String(schemeCode), async () => {
   try {
-    const res = await fetch(`${MFAPI_BASE}/${schemeCode}`, { signal: AbortSignal.timeout(30_000) });
+    const res = await marketFetch("mfapi", `${MFAPI_BASE}/${schemeCode}`, { signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const body = (await res.json()) as { data: Array<{ date: string; nav: string }> };
+    if (!Array.isArray(body.data)) throw new ProviderError("MFAPI returned no history list");
     return body.data
       .map((d) => ({ date: parseDdMmYyyy(d.date), nav: Number(d.nav) }))
       .filter((p) => Number.isFinite(p.nav) && p.nav > 0 && !Number.isNaN(p.date.getTime()))
-      .reverse();
+      .sort((a,b) => a.date.getTime() - b.date.getTime());
   } catch (e) {
     throw new ProviderError(`mfapi.in history fetch failed for scheme ${schemeCode}: ${(e as Error).message}`);
   }
+  });
 }
 
 /** Server-side name search — used only to resolve slug-only (no-ISIN) held
@@ -87,10 +98,14 @@ export async function getSchemeHistory(schemeCode: number): Promise<MfapiHistory
  * (see mfSchemeMatch.ts). */
 export async function searchSchemesByName(name: string): Promise<Array<{ schemeCode: number; schemeName: string }>> {
   try {
-    const res = await fetch(`${MFAPI_BASE}/search?q=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(15_000) });
+    const res = await marketFetch("mfapi", `${MFAPI_BASE}/search?q=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as Array<{ schemeCode: number; schemeName: string }>;
   } catch (e) {
     throw new ProviderError(`mfapi.in search failed for "${name}": ${(e as Error).message}`);
   }
+}
+
+export async function healthCheck(): Promise<boolean> {
+  try { return (await getSchemeHistory(119551)).length > 0; } catch { return false; }
 }

@@ -4,10 +4,10 @@ import { buildAssetSnapshot } from "../lib/evaluation/snapshot";
 import { cacheAssetSnapshot } from "../lib/evaluation/cache";
 import { generateFeatures } from "./generateFeatures";
 
-/** Port of process_asset_snapshot. Fetches technical indicators for the
+/** Port of process_asset_snapshot. Reads locally computed technical indicators for the
  * asset's symbol (if it has a LatestQuote yet), builds/persists the
- * AssetSnapshot + a PriceHistory point, caches the result, then chains into
- * generateFeatures — passing the already-fetched indicators through so it
+ * AssetSnapshot, caches the result, then chains into
+ * generateFeatures — passing the already-computed indicators through so it
  * doesn't make its own redundant getTechnicalIndicators call for the same
  * symbol moments later. */
 export async function processAssetSnapshot(assetId: string): Promise<void> {

@@ -37,7 +37,7 @@ export async function seedDefaultProviders(): Promise<void> {
           data: {
             providerName: p.providerName,
             providerType: p.providerType,
-            enabled: !keyRequired,
+            enabled: !keyRequired && p.status !== "PLANNED",
             keyNames: p.keyNames,
             encryptedKeys: "{}",
             config: p.config ?? "{}",
@@ -55,6 +55,8 @@ export async function seedDefaultProviders(): Promise<void> {
           data: { status: p.status, capabilities: p.capabilities, priority: p.priority ?? exists.priority },
         });
       }
+      // Capabilities describe implemented code, not user credentials or plan entitlements.
+      if (exists && exists.capabilities !== p.capabilities) await prisma.providerConfig.update({where:{providerName:p.providerName},data:{capabilities:p.capabilities}});
     } catch (e) {
       // Matches Python's per-block `except IntegrityError: db.rollback()` in
       // seed_defaults — a unique-constraint collision on one row (e.g. a

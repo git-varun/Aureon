@@ -1,3 +1,5 @@
+import { observationTime, positivePrice, nonnegativeVolume } from "./normalization";
+import { marketFetch } from "./providerHttp";
 import {isProviderCoolingDown,setProviderCooldown} from "./redisRateLimit";
 import { ProviderError } from "../errors";
 import type { NormalizedQuote } from "./types";
@@ -31,12 +33,14 @@ const HEADERS: Record<string, string> = {
 };
 
 interface EquityResponse {
-  metaData?: { closePrice?: number; lastPrice?: number };
+  metaData?: { closePrice?: number; lastPrice?: number; lastUpdateTime?: string };
+  lastUpdateTime?: string;
   tradeInfo?: { totalTradedVolume?: number };
 }
 
-async function fetchSessionCookies(): Promise<string> {
-  const res = await fetch(PAGE_URL, { headers: HEADERS, signal: AbortSignal.timeout(15_000) });
+async function fetchSessionCookies(signal: AbortSignal): Promise<string> {
+  const res = await marketFetch("nse_direct", PAGE_URL, { headers: HEADERS, signal });
+  if (!res.ok) throw new ProviderError(`NSE session HTTP ${res.status}`);
   const setCookies = res.headers.getSetCookie?.() ?? [];
   return setCookies.map((c) => c.split(";")[0]).join("; ");
 }
@@ -45,13 +49,15 @@ async function fetchSessionCookies(): Promise<string> {
  * (getSymbolData) — returns equityResponse[0], which has metaData/tradeInfo
  * keys the provider reads directly. */
 async function stockQuote(symbol: string): Promise<EquityResponse> {
-  const cookie = await fetchSessionCookies();
+  // One deadline across cookie warmup and the actual quote.
+  const signal = AbortSignal.timeout(3000);
+  const cookie = await fetchSessionCookies(signal);
   const url = new URL(NEXTAPI_URL);
   url.searchParams.set("functionName", "getSymbolData");
   url.searchParams.set("marketType", "N");
   url.searchParams.set("series", "EQ");
   url.searchParams.set("symbol", symbol);
-  const res = await fetch(url, { headers: { ...HEADERS, Cookie: cookie }, signal: AbortSignal.timeout(15_000) });
+  const res = await marketFetch("nse_direct", url, { headers: { ...HEADERS, Cookie: cookie }, signal });
   if (!res.ok) throw new Error(`NSE NextApi HTTP ${res.status}`);
   const data = (await res.json()) as { equityResponse?: EquityResponse[] };
   const equity = data.equityResponse?.[0];
@@ -68,6 +74,21 @@ function bareSymbol(symbol: string): string {
 
 const PROVIDER_NAME = "nse_direct";
 
+function quoteTime(raw:unknown):Date {
+  if (typeof raw !== "string") throw new ProviderError("NSE quote has no observation timestamp");
+  const match = /^(\d{2})-([A-Za-z]{3})-(\d{4}) (\d{2}):(\d{2}):(\d{2})$/.exec(raw);
+  if (!match) {
+    if (!/(Z|[+-]\d{2}:?\d{2})$/.test(raw)) throw new ProviderError("NSE quote timestamp has no timezone");
+    return observationTime(raw,"iso");
+  }
+  const months=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+  const month=months.indexOf(match[2].toLowerCase());
+  if(month<0) throw new ProviderError("NSE quote has an invalid month");
+  const iso=`${match[3]}-${String(month+1).padStart(2,"0")}-${match[1]}T${match[4]}:${match[5]}:${match[6]}+05:30`;
+  return observationTime(iso,"iso");
+}
+
+
 export async function getQuote(symbol: string): Promise<NormalizedQuote> {
   const bare = bareSymbol(symbol);
   if(await isProviderCoolingDown("nse_direct"))throw new ProviderError("nse_direct is cooling down after a transport failure; use the configured fallback");
@@ -81,10 +102,12 @@ export async function getQuote(symbol: string): Promise<NormalizedQuote> {
     return {
       symbol,
       provider: PROVIDER_NAME,
-      timestamp: new Date(),
-      price,
-      volume: volume || null,
-      currency: null,
+      timestamp: quoteTime(meta.lastUpdateTime ?? data.lastUpdateTime),
+      retrievedAt: new Date(),
+      priceKind: "quote",
+      price: positivePrice(price),
+      volume: nonnegativeVolume(volume),
+      currency: "INR",
     };
   } catch (e) {
     if(/timed?\s*out|timeout|abort|fetch|HTTP (403|429|5)/i.test(e instanceof Error?e.message:String(e)))await setProviderCooldown("nse_direct",300);
@@ -95,8 +118,8 @@ export async function getQuote(symbol: string): Promise<NormalizedQuote> {
 
 export async function healthCheck(): Promise<boolean> {
   try {
-    const data = await stockQuote("RELIANCE");
-    return Boolean(data.metaData);
+    const data = await getQuote("RELIANCE.NS");
+    return Number.isFinite(data.price) && data.price > 0;
   } catch {
     return false;
   }
@@ -116,8 +139,8 @@ const HISTORY_HEADERS: Record<string, string> = {
     "Mozilla/5.0 (Windows NT 11.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.6998.166 Safari/537.36",
 };
 
-async function fetchHistorySessionCookies(): Promise<string> {
-  const res = await fetch("https://www.nseindia.com/report-detail/eq_security", { headers: HISTORY_HEADERS, signal: AbortSignal.timeout(15_000) });
+async function fetchHistorySessionCookies(signal: AbortSignal): Promise<string> {
+  const res = await marketFetch("nse_direct", "https://www.nseindia.com/report-detail/eq_security", { headers: HISTORY_HEADERS, signal });
   const setCookies = res.headers.getSetCookie?.() ?? [];
   return setCookies.map((c) => c.split(";")[0]).join("; ");
 }
@@ -166,14 +189,14 @@ interface RawHistoryRow {
   CH_TOT_TRADED_QTY?: number;
 }
 
-async function fetchHistoryChunk(bare: string, from: Date, to: Date, cookie: string): Promise<RawHistoryRow[]> {
+async function fetchHistoryChunk(bare: string, from: Date, to: Date, cookie: string, signal: AbortSignal): Promise<RawHistoryRow[]> {
   const url = new URL("https://www.nseindia.com/api/historicalOR/generateSecurityWiseHistoricalData");
   url.searchParams.set("symbol", bare);
   url.searchParams.set("from", formatNseDate(from));
   url.searchParams.set("to", formatNseDate(to));
   url.searchParams.set("type", "priceVolumeDeliverable");
   url.searchParams.set("series", "ALL");
-  const res = await fetch(url, { headers: { ...HISTORY_HEADERS, Cookie: cookie }, signal: AbortSignal.timeout(15_000) });
+  const res = await marketFetch("nse_direct", url, { headers: { ...HISTORY_HEADERS, Cookie: cookie }, signal });
   if (!res.ok) throw new Error(`NSE historical HTTP ${res.status}`);
   const data = (await res.json()) as { data?: RawHistoryRow[] };
   return data.data ?? [];
@@ -190,9 +213,8 @@ export interface PriceHistoryRow {
 /** Port of NseDirectAdapter.get_price_history. CH_TIMESTAMP is UTC 18:30 on
  * the day *before* the real IST trading session (confirmed live: a session
  * reported as mTIMESTAMP "07-Aug-2026" carries CH_TIMESTAMP
- * "2026-08-06T18:30:00.000Z") — the same +1-day correction Python's provider
- * applies (see provider.py's inline note), needed here too since this reads
- * the raw JSON field directly rather than through jugaad-data's pandas layer. */
+ * "2026-08-06T18:30:00.000Z") — convert to the IST calendar date, without advancing already-midnight UTC
+ * dates into the next trading session. */
 export async function getPriceHistory(symbol: string, period: string = "3mo", interval: string = "1d"): Promise<PriceHistoryRow[]> {
   if (interval !== "1d") {
     throw new ProviderError(`nse_direct only supports daily price history, got interval=${interval}`);
@@ -203,18 +225,19 @@ export async function getPriceHistory(symbol: string, period: string = "3mo", in
   try {
     const toDate = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()));
     const fromDate = addDaysUtc(toDate, -days);
-    const cookie = await fetchHistorySessionCookies();
+    const signal = AbortSignal.timeout(8000);
+    const cookie = await fetchHistorySessionCookies(signal);
     const chunks = breakDates(fromDate, toDate);
 
     const rows: PriceHistoryRow[] = [];
     for (const [chunkFrom, chunkTo] of chunks) {
-      const raw = await fetchHistoryChunk(bare, chunkFrom, chunkTo, cookie);
+      const raw = await fetchHistoryChunk(bare, chunkFrom, chunkTo, cookie, signal);
       for (const row of raw) {
         const closePrice = row.CH_CLOSING_PRICE;
         if (closePrice == null) continue;
         const rawTs = row.CH_TIMESTAMP;
         if (!rawTs) continue;
-        const tradingDate = addDaysUtc(new Date(rawTs), 1);
+        const tradingDate = new Date(new Date(rawTs).getTime() + 330 * 60_000);
         const ts = new Date(Date.UTC(tradingDate.getUTCFullYear(), tradingDate.getUTCMonth(), tradingDate.getUTCDate()));
         rows.push({
           timestamp: ts,

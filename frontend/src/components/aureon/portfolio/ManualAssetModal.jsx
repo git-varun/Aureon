@@ -29,6 +29,7 @@ export function ManualAssetModal({ onClose, existing, defaultCls }) {
       // shows/collects the value in `currency`, not INR.
       const valueInr = convert(parseFloat(form.value), currency, 'INR', fxRates);
       const costInr = form.cost ? convert(parseFloat(form.cost), currency, 'INR', fxRates) : null;
+      if (!Number.isFinite(valueInr) || (costInr !== null && !Number.isFinite(costInr))) throw new Error("An observed exchange rate is required before saving this currency.");
       if (existing) {
         await apiService.updateManualValuation(existing.symbol, valueInr, form.notes || null);
       } else {

@@ -1,3 +1,6 @@
+import { isNonUsExchangeSymbol } from "./routing";
+import * as twelvedata from "./twelvedata";
+import { logger } from "../logger";
 import { resolveAssetIdentity } from "../market/assetIdentity";
 import { prisma } from "../../prisma";
 import { ProviderError } from "../errors";
@@ -41,20 +44,25 @@ export async function refreshAssetFundamentals(symbol: string, assetId: string, 
   const metadata = fieldObservations(existing?.fieldMetadata);
   const values: Record<string, number> = {};
   const sources = new Set<string>();
+  const failures: string[] = [];
   let name: string | null = null;
   let sector: string | null = null;
   let industry: string | null = null;
   async function collect(source: string, fetcher: () => Promise<Record<string, unknown>>) {
     try {
       const config = await prisma.providerConfig.findUnique({where: {providerName: source}});
-      if (config && !config.enabled) return;
+      if (config && (!config.enabled || ["PLANNED","DISABLED"].includes(config.status))) return;
       const raw = await fetcher();
       let supplied = false;
       for (const [key, column] of Object.entries(FUNDAMENTAL_FIELDS)) {
         const value = raw[key];
         if (fundamentalApplicable(key, assetClass) && typeof value === "number" && Number.isFinite(value) && values[column] === undefined) {
           values[column] = value;
-          metadata[column] = { source, retrieved_at: now.toISOString(), observed_at: null };
+          const dates = raw.field_observed_at as Record<string, unknown> | undefined;
+          const date = dates?.[key];
+          const observed = typeof date === "string" && Number.isFinite(new Date(date).getTime()) ? new Date(date).toISOString() : null;
+          const retrieved = typeof raw.retrieved_at === "string" && Number.isFinite(new Date(raw.retrieved_at).getTime()) ? new Date(raw.retrieved_at).toISOString() : now.toISOString();
+          metadata[column] = { source, retrieved_at: retrieved, observed_at: observed };
           supplied = true;
         }
       }
@@ -64,6 +72,8 @@ export async function refreshAssetFundamentals(symbol: string, assetId: string, 
       if (typeof raw.industry === "string" && !industry) industry = raw.industry;
     } catch (err) {
       if (!(err instanceof ProviderError)) throw err;
+      failures.push(source);
+      logger.warn({event:"fundamentals.provider_failed", provider:source, symbol},"Fundamentals provider could not enrich this asset");
     }
   }
   if (CRYPTO_ASSET_CLASSES.has(assetClass)) {
@@ -71,21 +81,25 @@ export async function refreshAssetFundamentals(symbol: string, assetId: string, 
   } else {
     await collect("yahoo", () => yahoo.getFundamentals(symbol));
     const incomplete = () => Object.entries(FUNDAMENTAL_FIELDS).some(([key, col]) => fundamentalApplicable(key, assetClass) && values[col] === undefined);
-    if (incomplete()) await collect("finnhub", () => finnhub.getFundamentals(symbol));
-    if (Object.keys(values).length === 0) await collect("alphavantage", () => alphavantage.getFundamentals(symbol));
+    if (!isNonUsExchangeSymbol(symbol)) {
+      if (incomplete()) await collect("finnhub", () => finnhub.getFundamentals(symbol));
+      if (incomplete()) await collect("twelvedata", () => twelvedata.getFundamentals(symbol));
+      if (incomplete()) await collect("alphavantage", () => alphavantage.getFundamentals(symbol));
+    }
   }
-  const error = Object.keys(values).length === 0 ? "No supported fundamentals returned by available providers" : null;
+  const empty = Object.keys(values).length === 0;
+  const error = empty ? "No supported fundamentals returned by available providers" : failures.length ? `Partial fundamentals refresh failed for: ${failures.join(", ")}` : null;
   await prisma.assetFundamentals.upsert({
     where: { assetId },
     create: { assetId, ...values, source: [...sources].join("+") || null, fieldMetadata: metadata as unknown as Prisma.InputJsonValue, lastRefreshAt: now, lastRefreshError: error, createdAt: now, updatedAt: now },
-    update: { ...values, ...(sources.size ? { source: [...sources].join("+") } : {}), fieldMetadata: metadata as unknown as Prisma.InputJsonValue, lastRefreshAt: now, lastRefreshError: error, ...(error ? {} : { updatedAt: now }) },
+    update: { ...values, ...(sources.size ? { source: [...sources].join("+") } : {}), fieldMetadata: metadata as unknown as Prisma.InputJsonValue, lastRefreshAt: now, lastRefreshError: error, ...(empty ? {} : { updatedAt: now }) },
   });
   if (name || sector || industry) {
     const asset = await prisma.asset.findUniqueOrThrow({ where: { id: assetId } });
     const prior = asset.metadata && typeof asset.metadata === "object" && !Array.isArray(asset.metadata) ? asset.metadata : {};
     await prisma.asset.update({ where: { id: assetId }, data: { ...(name && [asset.symbol, asset.symbol.replace(/\.(NS|BO)$/, "")].includes(asset.name) ? {name} : {}), metadata: { ...prior, ...(sector ? { sector } : {}), ...(industry ? { industry } : {}) } } });
   }
-  if (error) throw new ProviderError(`${symbol}: ${error}`);
+  if (empty) throw new ProviderError(`${symbol}: ${error}`);
 }
 
 /** Port of AssetsService.get_fundamentals. Reads asset_snapshot + asset_scores
@@ -158,7 +172,7 @@ export async function getFundamentals(symbolRaw: string, refresh = false): Promi
       const obs = fieldObservations(fund?.fieldMetadata)[column];
       const present = fund?.[column] != null;
       const date = obs?.retrieved_at ?? fund?.updatedAt.toISOString() ?? null;
-      const stale = !obs || !date || Date.now() - new Date(date).getTime() > 86400000 || !!fund?.lastRefreshError;
+      const stale = !obs || !date || Date.now() - new Date(date).getTime() > 86400000 || (!!fund?.lastRefreshError && obs?.retrieved_at !== fund.lastRefreshAt?.toISOString());
       return [key, { state: !fundamentalApplicable(key, asset.assetClass) ? "not_applicable" : !present ? (fund?.lastRefreshError ? "error" : "missing") : stale ? "stale" : "available", source: obs?.source ?? fund?.source ?? null, retrieved_at: date, observed_at: obs?.observed_at ?? null }];
     })),
   };

@@ -108,14 +108,16 @@ export async function ensureTrackedAsset(symbol: string, name: string, assetClas
 }
 
 /** Port of IngestionRepository.upsert_quote. */
-export async function upsertQuote(tx: Tx, quote: NormalizedQuote, assetId: string): Promise<boolean> {
+export async function upsertQuote(tx: Tx, quote: NormalizedQuote, assetId: string, repairLegacyTimestamp = false): Promise<boolean> {
   if (!Number.isFinite(quote.price) || quote.price <= 0 || !Number.isFinite(quote.timestamp.getTime())) throw new Error("Invalid market quote");
   const written = await tx.$executeRaw`
     INSERT INTO market.latest_quotes (symbol,asset_id,price,volume,provider,created_at,updated_at)
     VALUES (${quote.symbol},${assetId}::uuid,${quote.price},${quote.volume},${quote.provider},${quote.timestamp.toISOString()}::timestamp,${quote.timestamp.toISOString()}::timestamp)
     ON CONFLICT (symbol) DO UPDATE SET asset_id=EXCLUDED.asset_id,price=EXCLUDED.price,
       volume=EXCLUDED.volume,provider=EXCLUDED.provider,updated_at=EXCLUDED.updated_at
-    WHERE RIGHT(market.latest_quotes.provider,7) = '_import' OR market.latest_quotes.updated_at < EXCLUDED.updated_at
+    WHERE RIGHT(market.latest_quotes.provider,7) = '_import'
+       OR (${repairLegacyTimestamp} AND market.latest_quotes.provider = EXCLUDED.provider)
+       OR market.latest_quotes.updated_at < EXCLUDED.updated_at
        OR (market.latest_quotes.updated_at = EXCLUDED.updated_at AND
          (market.latest_quotes.price IS DISTINCT FROM EXCLUDED.price OR market.latest_quotes.volume IS DISTINCT FROM EXCLUDED.volume OR market.latest_quotes.provider IS DISTINCT FROM EXCLUDED.provider))`;
   return written > 0;
@@ -141,10 +143,10 @@ export async function recordFailure(tx: Tx, providerName: string, symbol: string
 /** Port of IngestionRepository.record_price_history — deterministic id
  * (symbol + date), upserted so the same day can be corrected without creating
  * another deterministic daily row. */
-export async function recordPriceHistory(tx: Tx, assetId: string, symbol: string, price: number, timestamp: Date): Promise<void> {
+export async function recordPriceHistory(tx: Tx, assetId: string, symbol: string, price: number, timestamp: Date, volume?: number | null): Promise<void> {
   const dateStr = timestamp.toISOString().slice(0, 10);
   const id = uuidv5(`${symbol}-${dateStr}`, UUID_NAMESPACE_DNS);
-  await tx.priceHistory.upsert({where:{id}, create:{id,assetId,symbol,price,timestamp}, update:{price,timestamp}});
+  await tx.priceHistory.upsert({where:{id}, create:{id,assetId,symbol,price,timestamp,volume}, update:{price,timestamp,...(volume !== undefined ? {volume} : {})}});
 }
 
 /** Port of QuoteIngestionService.save_quote — the shared write path used by
@@ -155,9 +157,15 @@ export async function saveQuote(providerName: string, quote: NormalizedQuote): P
     const provider = await getOrCreateProvider(tx, providerName);
     await trackUsage(tx, provider.id, "get_quote");
     const asset = await getOrCreateAsset(tx, quote.symbol);
-    const accepted = await upsertQuote(tx, quote, asset.id);
-    if (accepted && quote.currency !== null) {
-      const payload = { ...((asset.metadata as Record<string, unknown>) ?? {}), currency: quote.currency };
+    // A one-time same-provider correction is needed for adapters that previously stored fetch time.
+    // Once provenance exists, older observations cannot replace the canonical quote.
+    const legacyTimestamp = ["finnhub","twelvedata","alphavantage","coingecko","binance_price","nse_direct"].includes(quote.provider)
+      && !((asset.metadata as Record<string,unknown> | null)?.market_observation);
+    const accepted = await upsertQuote(tx, quote, asset.id, legacyTimestamp);
+    if (accepted) {
+      if (!quote.provider.endsWith("_import") && !quote.symbol.startsWith("MANUAL-")) await recordPriceHistory(tx,asset.id,quote.symbol,quote.price,quote.timestamp,quote.volume);
+      const payload = { ...((asset.metadata as Record<string, unknown>) ?? {}), ...(quote.currency ? {currency:quote.currency} : {}),
+        market_observation: {provider:quote.provider, observed_at:quote.timestamp.toISOString(), retrieved_at:(quote.retrievedAt ?? new Date()).toISOString(), price_kind:quote.priceKind ?? "quote",timestamp_basis:quote.timestampBasis ?? "provider_observation"} };
       await tx.asset.update({ where: { id: asset.id }, data: { metadata: payload } });
     }
     return { assetId: asset.id, providerId: provider.id, accepted };

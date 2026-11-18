@@ -1,0 +1,767 @@
+{
+  "started_at": "2026-11-18T09:39:17.908Z",
+  "probes": [
+    {
+      "provider": "yahoo",
+      "capability": "quote",
+      "symbol": "AAPL",
+      "status": "returned",
+      "data": {
+        "price": 351.91,
+        "price_type": "number",
+        "valid_normalized_price": true,
+        "volume_type": "number",
+        "currency": "USD",
+        "as_of": "2026-11-17T21:00:01.000Z"
+      },
+      "duration_ms": 317,
+      "http": [
+        {
+          "host": "query1.finance.yahoo.com",
+          "path": "/v8/finance/chart/AAPL",
+          "status": 200,
+          "duration_ms": 315
+        }
+      ]
+    },
+    {
+      "provider": "finnhub",
+      "capability": "quote",
+      "symbol": "AAPL",
+      "status": "returned",
+      "data": {
+        "price": 351.91,
+        "price_type": "number",
+        "valid_normalized_price": true,
+        "volume_type": "object",
+        "currency": null,
+        "as_of": "2026-11-18T09:39:18.971Z"
+      },
+      "duration_ms": 638,
+      "http": [
+        {
+          "host": "finnhub.io",
+          "path": "/api/v1/quote",
+          "status": 200,
+          "duration_ms": 633
+        }
+      ]
+    },
+    {
+      "provider": "twelvedata",
+      "capability": "quote",
+      "symbol": "AAPL",
+      "status": "returned",
+      "data": {
+        "price": "351.91000",
+        "price_type": "string",
+        "valid_normalized_price": false,
+        "volume_type": "string",
+        "currency": null,
+        "as_of": "2026-11-18T09:39:19.490Z"
+      },
+      "duration_ms": 519,
+      "http": [
+        {
+          "host": "api.twelvedata.com",
+          "path": "/quote",
+          "status": 200,
+          "duration_ms": 516
+        }
+      ]
+    },
+    {
+      "provider": "alphavantage",
+      "capability": "quote",
+      "symbol": "AAPL",
+      "status": "returned",
+      "data": {
+        "price": 351.91,
+        "price_type": "number",
+        "valid_normalized_price": true,
+        "volume_type": "number",
+        "currency": null,
+        "as_of": "2026-11-18T09:39:20.253Z"
+      },
+      "duration_ms": 762,
+      "http": [
+        {
+          "host": "www.alphavantage.co",
+          "path": "/query",
+          "status": 200,
+          "duration_ms": 759
+        }
+      ]
+    },
+    {
+      "provider": "massive",
+      "capability": "quote",
+      "symbol": "AAPL",
+      "status": "returned",
+      "data": {
+        "price": 351.91,
+        "price_type": "number",
+        "valid_normalized_price": true,
+        "volume_type": "number",
+        "currency": "USD",
+        "as_of": "2026-11-17T09:00:00.000Z"
+      },
+      "duration_ms": 1262,
+      "http": [
+        {
+          "host": "api.massive.com",
+          "path": "/v2/last/trade/AAPL",
+          "status": 403,
+          "duration_ms": 952
+        },
+        {
+          "host": "api.massive.com",
+          "path": "/v2/aggs/ticker/AAPL/prev",
+          "status": 200,
+          "duration_ms": 308
+        }
+      ]
+    },
+    {
+      "provider": "nse_direct",
+      "capability": "quote",
+      "symbol": "RELIANCE.NS",
+      "status": "error",
+      "error": {
+        "type": "Error",
+        "category": "timeout",
+        "http_status": null
+      },
+      "duration_ms": 15428,
+      "http": [
+        {
+          "host": "www.nseindia.com",
+          "path": "/get-quotes/equity",
+          "status": 200,
+          "duration_ms": 424
+        },
+        {
+          "host": "www.nseindia.com",
+          "path": "/api/NextApi/apiClient/GetQuoteApi",
+          "status": "network_error",
+          "duration_ms": 15002
+        }
+      ]
+    },
+    {
+      "provider": "binance_price",
+      "capability": "quote",
+      "symbol": "BTCUSDT-USDM",
+      "status": "returned",
+      "data": {
+        "price": 64664.6,
+        "price_type": "number",
+        "valid_normalized_price": true,
+        "volume_type": "object",
+        "currency": null,
+        "as_of": "2026-11-18T09:39:37.227Z"
+      },
+      "duration_ms": 284,
+      "http": [
+        {
+          "host": "fapi.binance.com",
+          "path": "/fapi/v1/ticker/price",
+          "status": 200,
+          "duration_ms": 284
+        }
+      ]
+    },
+    {
+      "provider": "yahoo",
+      "capability": "quote",
+      "symbol": "ASML.AS",
+      "status": "returned",
+      "data": {
+        "price": 1277.6,
+        "price_type": "number",
+        "valid_normalized_price": true,
+        "volume_type": "number",
+        "currency": "EUR",
+        "as_of": "2026-11-18T09:24:36.000Z"
+      },
+      "duration_ms": 97,
+      "http": [
+        {
+          "host": "query1.finance.yahoo.com",
+          "path": "/v8/finance/chart/ASML.AS",
+          "status": 200,
+          "duration_ms": 96
+        }
+      ]
+    },
+    {
+      "provider": "yahoo",
+      "capability": "fundamentals",
+      "symbol": "AAPL",
+      "status": "returned",
+      "data": {
+        "field_count": 18,
+        "market_cap": 5114019971072,
+        "pe": 39.188198,
+        "roe": 1.42257,
+        "dividend_yield": 0.31
+      },
+      "duration_ms": 430,
+      "http": [
+        {
+          "host": "finance.yahoo.com",
+          "path": "/quote/AAPL",
+          "status": 301,
+          "duration_ms": 213
+        },
+        {
+          "host": "query1.finance.yahoo.com",
+          "path": "/v1/test/getcrumb",
+          "status": 200,
+          "duration_ms": 105
+        },
+        {
+          "host": "query1.finance.yahoo.com",
+          "path": "/v10/finance/quoteSummary/AAPL",
+          "status": 200,
+          "duration_ms": 99
+        }
+      ]
+    },
+    {
+      "provider": "finnhub",
+      "capability": "fundamentals",
+      "symbol": "AAPL",
+      "status": "returned",
+      "data": {
+        "field_count": 16,
+        "market_cap": 5114020.023456405,
+        "pe": 38.6913,
+        "roe": 1.2761,
+        "dividend_yield": 0.50534
+      },
+      "duration_ms": 490,
+      "http": [
+        {
+          "host": "finnhub.io",
+          "path": "/api/v1/stock/profile2",
+          "status": 200,
+          "duration_ms": 223
+        },
+        {
+          "host": "finnhub.io",
+          "path": "/api/v1/stock/metric",
+          "status": 200,
+          "duration_ms": 224
+        }
+      ]
+    },
+    {
+      "provider": "twelvedata",
+      "capability": "fundamentals",
+      "symbol": "AAPL",
+      "status": "returned",
+      "data": {
+        "field_count": 4,
+        "market_cap": 5114020167620,
+        "pe": 39.28508
+      },
+      "duration_ms": 429,
+      "http": [
+        {
+          "host": "api.twelvedata.com",
+          "path": "/statistics",
+          "status": 200,
+          "duration_ms": 427
+        }
+      ]
+    },
+    {
+      "provider": "yahoo",
+      "capability": "news",
+      "symbol": "AAPL",
+      "status": "returned",
+      "data": {
+        "count": 4,
+        "newest": "2026-11-18T09:13:38.000Z"
+      },
+      "duration_ms": 341,
+      "http": [
+        {
+          "host": "query1.finance.yahoo.com",
+          "path": "/v1/finance/search",
+          "status": 200,
+          "duration_ms": 340
+        }
+      ]
+    },
+    {
+      "provider": "yahoo",
+      "capability": "news",
+      "symbol": "RELIANCE.NS",
+      "status": "returned",
+      "data": {
+        "count": 0,
+        "newest": null
+      },
+      "duration_ms": 495,
+      "http": [
+        {
+          "host": "query1.finance.yahoo.com",
+          "path": "/v7/finance/quote",
+          "status": 200,
+          "duration_ms": 95
+        },
+        {
+          "host": "query1.finance.yahoo.com",
+          "path": "/v1/finance/search",
+          "status": 200,
+          "duration_ms": 393
+        }
+      ]
+    },
+    {
+      "provider": "finnhub",
+      "capability": "news",
+      "symbol": "AAPL",
+      "status": "returned",
+      "data": {
+        "count": 20,
+        "newest": "2026-11-18T03:04:29.000Z"
+      },
+      "duration_ms": 490,
+      "http": [
+        {
+          "host": "finnhub.io",
+          "path": "/api/v1/company-news",
+          "status": 200,
+          "duration_ms": 227
+        },
+        {
+          "host": "finnhub.io",
+          "path": "/api/v1/stock/profile2",
+          "status": 200,
+          "duration_ms": 228
+        }
+      ]
+    },
+    {
+      "provider": "yahoo",
+      "capability": "daily_history",
+      "symbol": "AAPL",
+      "status": "returned",
+      "data": {
+        "rows": 63,
+        "first": "2026-08-20T13:30:00.000Z",
+        "last": "2026-11-17T14:30:00.000Z"
+      },
+      "duration_ms": 125,
+      "http": [
+        {
+          "host": "query1.finance.yahoo.com",
+          "path": "/v8/finance/chart/AAPL",
+          "status": 200,
+          "duration_ms": 124
+        }
+      ]
+    },
+    {
+      "provider": "local",
+      "capability": "technical_indicators",
+      "symbol": "AAPL",
+      "status": "returned",
+      "data": {
+        "sample_size": 66,
+        "as_of": "2026-11-18T06:11:33.994000+00:00",
+        "rsi_available": true,
+        "macd_available": true
+      },
+      "duration_ms": 5,
+      "http": []
+    },
+    {
+      "provider": "coingecko",
+      "capability": "context",
+      "symbol": "GLOBAL",
+      "status": "returned",
+      "data": {
+        "coverage": {
+          "global": {
+            "stale": false,
+            "available": true,
+            "fetched_at": "2026-11-18T09:35:07.107Z"
+          },
+          "trending": {
+            "stale": false,
+            "available": true,
+            "fetched_at": "2026-11-18T09:35:07.132Z"
+          }
+        },
+        "trending": 15
+      },
+      "duration_ms": 3,
+      "http": []
+    },
+    {
+      "provider": "coingecko",
+      "capability": "fundamentals",
+      "symbol": "BTC-USD",
+      "status": "returned",
+      "data": {
+        "field_count": 6,
+        "market_cap": 1300191022300
+      },
+      "duration_ms": 346,
+      "http": [
+        {
+          "host": "api.coingecko.com",
+          "path": "/api/v3/coins/markets",
+          "status": 200,
+          "duration_ms": 344
+        }
+      ]
+    },
+    {
+      "provider": "amfi",
+      "capability": "nav_feed",
+      "symbol": "ALL",
+      "status": "returned",
+      "data": {
+        "isin_records": 17981,
+        "latest": "2026-11-17T00:00:00.000Z"
+      },
+      "duration_ms": 677,
+      "http": [
+        {
+          "host": "www.amfiindia.com",
+          "path": "/spages/NAVAll.txt",
+          "status": 200,
+          "duration_ms": 370
+        }
+      ]
+    },
+    {
+      "provider": "mfapi",
+      "capability": "daily_history",
+      "symbol": "119551",
+      "status": "returned",
+      "data": {
+        "rows": 3351,
+        "first": "2013-01-02T00:00:00.000Z",
+        "last": "2026-11-17T00:00:00.000Z"
+      },
+      "duration_ms": 338,
+      "http": [
+        {
+          "host": "api.mfapi.in",
+          "path": "/mf/119551",
+          "status": 200,
+          "duration_ms": 334
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "providers": [
+      {
+        "providerName": "rss",
+        "status": "PLANNED",
+        "enabled": true,
+        "capabilities": "[]"
+      },
+      {
+        "providerName": "newsapi",
+        "status": "PLANNED",
+        "enabled": false,
+        "capabilities": "[]"
+      },
+      {
+        "providerName": "binance_price",
+        "status": "ACTIVE",
+        "enabled": true,
+        "capabilities": "[\"PRICE\",\"OHLC\"]"
+      },
+      {
+        "providerName": "nse_direct",
+        "status": "ACTIVE",
+        "enabled": true,
+        "capabilities": "[\"PRICE\"]"
+      },
+      {
+        "providerName": "yahoo",
+        "status": "ACTIVE",
+        "enabled": true,
+        "capabilities": "[\"PRICE\",\"NEWS\",\"SEARCH\"]"
+      },
+      {
+        "providerName": "coingecko",
+        "status": "ACTIVE",
+        "enabled": true,
+        "capabilities": "[\"PRICE\",\"OHLC\",\"FUNDAMENTALS\"]"
+      },
+      {
+        "providerName": "coinmarketcap",
+        "status": "PLANNED",
+        "enabled": false,
+        "capabilities": "[]"
+      },
+      {
+        "providerName": "mfapi",
+        "status": "ACTIVE",
+        "enabled": true,
+        "capabilities": "[\"PRICE\"]"
+      },
+      {
+        "providerName": "finnhub",
+        "status": "ACTIVE",
+        "enabled": true,
+        "capabilities": "[\"PRICE\",\"NEWS\",\"FUNDAMENTALS\"]"
+      },
+      {
+        "providerName": "twelvedata",
+        "status": "ACTIVE",
+        "enabled": true,
+        "capabilities": "[\"PRICE\",\"OHLC\",\"FUNDAMENTALS\"]"
+      },
+      {
+        "providerName": "alphavantage",
+        "status": "ACTIVE",
+        "enabled": true,
+        "capabilities": "[\"PRICE\",\"OHLC\",\"FUNDAMENTALS\"]"
+      },
+      {
+        "providerName": "polygon",
+        "status": "ACTIVE",
+        "enabled": true,
+        "capabilities": "[\"PRICE\",\"OHLC\",\"CORPORATE_ACTIONS\"]"
+      }
+    ],
+    "quote_coverage": [
+      {
+        "asset_class": "crypto",
+        "tracked": 6,
+        "quoted": 6,
+        "quoted_within_3_days": 6
+      },
+      {
+        "asset_class": "equity",
+        "tracked": 21,
+        "quoted": 21,
+        "quoted_within_3_days": 21
+      },
+      {
+        "asset_class": "etf",
+        "tracked": 3,
+        "quoted": 3,
+        "quoted_within_3_days": 3
+      },
+      {
+        "asset_class": "index",
+        "tracked": 8,
+        "quoted": 8,
+        "quoted_within_3_days": 8
+      },
+      {
+        "asset_class": "mutual_fund",
+        "tracked": 1,
+        "quoted": 1,
+        "quoted_within_3_days": 1
+      }
+    ],
+    "fundamentals": [
+      {
+        "source": "coingecko",
+        "assets": 1,
+        "refresh_errors": 0,
+        "with_pe": 0
+      },
+      {
+        "source": "yahoo+finnhub",
+        "assets": 1,
+        "refresh_errors": 0,
+        "with_pe": 1
+      },
+      {
+        "source": null,
+        "assets": 7,
+        "refresh_errors": 7,
+        "with_pe": 0
+      },
+      {
+        "source": "yahoo",
+        "assets": 63,
+        "refresh_errors": 0,
+        "with_pe": 58
+      }
+    ],
+    "news": [
+      {
+        "source": "finnhub",
+        "articles": 175,
+        "latest": "2026-11-18T03:04:29.000Z"
+      },
+      {
+        "source": "yahoo",
+        "articles": 90,
+        "latest": "2026-11-18T03:30:02.000Z"
+      }
+    ],
+    "history": [
+      {
+        "asset_class": "crypto",
+        "tracked": 6,
+        "with_15_days": 6,
+        "with_200_days": 0
+      },
+      {
+        "asset_class": "equity",
+        "tracked": 21,
+        "with_15_days": 21,
+        "with_200_days": 2
+      },
+      {
+        "asset_class": "etf",
+        "tracked": 3,
+        "with_15_days": 3,
+        "with_200_days": 0
+      },
+      {
+        "asset_class": "index",
+        "tracked": 8,
+        "with_15_days": 8,
+        "with_200_days": 3
+      },
+      {
+        "asset_class": "mutual_fund",
+        "tracked": 1,
+        "with_15_days": 1,
+        "with_200_days": 1
+      }
+    ],
+    "health": [
+      {
+        "name": "amfi",
+        "healthStatus": "healthy",
+        "lastSuccessAt": "2026-11-17T21:01:01.509Z"
+      },
+      {
+        "name": "coingecko",
+        "healthStatus": "healthy",
+        "lastSuccessAt": "2026-11-18T06:11:06.906Z"
+      },
+      {
+        "name": "yahoo",
+        "healthStatus": "healthy",
+        "lastSuccessAt": "2026-11-18T09:04:29.923Z"
+      },
+      {
+        "name": "finnhub",
+        "healthStatus": "healthy",
+        "lastSuccessAt": "2026-11-18T06:11:32.852Z"
+      }
+    ],
+    "recent_step_timings": [
+      {
+        "event": "news.provider_completed",
+        "provider": "finnhub",
+        "time": 1794988821049
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "yahoo",
+        "time": 1794988821830
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "finnhub",
+        "time": 1794988822954
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "yahoo",
+        "time": 1794988823366
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "finnhub",
+        "time": 1794988824325
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "yahoo",
+        "time": 1794988824799
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "finnhub",
+        "time": 1794988825318
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "yahoo",
+        "time": 1794988825837
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "finnhub",
+        "time": 1794988826307
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "yahoo",
+        "time": 1794988826724
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "finnhub",
+        "time": 1794988827493
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "yahoo",
+        "time": 1794988827914
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "finnhub",
+        "time": 1794988828789
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "yahoo",
+        "time": 1794988829223
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "finnhub",
+        "time": 1794988829697
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "yahoo",
+        "time": 1794988830196
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "finnhub",
+        "time": 1794988831042
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "yahoo",
+        "time": 1794988831442
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "finnhub",
+        "time": 1794988831903
+      },
+      {
+        "event": "news.provider_completed",
+        "provider": "yahoo",
+        "time": 1794988832279
+      }
+    ]
+  },
+  "completed_at": "2026-11-18T09:39:41.499Z"
+}

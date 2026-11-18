@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { clearSchemeListCache, getSchemeList, getSchemeHistory, searchSchemesByName } from "./mfapi";
+import { clearSchemeListCache, clearSchemeHistoryCache, getSchemeList, getSchemeHistory, searchSchemesByName } from "./mfapi";
 import { ProviderError } from "../errors";
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
@@ -13,6 +13,7 @@ function jsonResponse(body: unknown, ok = true, status = 200): Response {
 describe("mfapi.ts", () => {
   afterEach(() => {
     clearSchemeListCache();
+    clearSchemeHistoryCache();
     vi.unstubAllGlobals();
   });
 

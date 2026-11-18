@@ -1,9 +1,12 @@
+import * as budgets from "./redisRateLimit";
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {prisma} from '../../prisma';
 import {setProviderKey,providerToDict} from '../settings/providers';
 import {getQuote,healthCheck} from './polygon';
 let originalKeys:string;
 beforeEach(async()=>{
+ vi.spyOn(budgets,"isProviderCoolingDown").mockResolvedValue(false);
+ vi.spyOn(budgets,"setProviderCooldown").mockResolvedValue();
  const config=await prisma.providerConfig.findUniqueOrThrow({where:{providerName:'polygon'}});
  originalKeys=config.encryptedKeys;
  await prisma.providerConfig.update({where:{providerName:'polygon'},data:{encryptedKeys:'{}'}});
@@ -11,7 +14,7 @@ beforeEach(async()=>{
 });
 afterEach(async()=>{
  await prisma.providerConfig.update({where:{providerName:'polygon'},data:{encryptedKeys:originalKeys}});
- vi.unstubAllGlobals();vi.unstubAllEnvs();
+ vi.restoreAllMocks();vi.unstubAllGlobals();vi.unstubAllEnvs();
 });
 const response=(body:unknown,status=200)=>({ok:status===200,status,json:async()=>body});
 describe('Massive connector with legacy credential compatibility',()=>{
@@ -45,6 +48,13 @@ describe('Massive connector with legacy credential compatibility',()=>{
   expect(mock.mock.calls[1][0]).toBe('https://api.massive.com/v2/aggs/ticker/BRK.B/prev?adjusted=false');
   expect(q).toMatchObject({symbol:'BRK-B',price:120,volume:2000});
   expect(q.timestamp.toISOString()).toBe('2023-11-14T22:13:20.000Z');
+ });
+ it('skips known-unentitled last-trade calls while preserving previous-close provenance',async()=>{
+  vi.mocked(budgets.isProviderCoolingDown).mockResolvedValue(true);
+  const mock=vi.fn().mockResolvedValue(response({results:[{c:120,v:2000,t:1700000000000}]}));vi.stubGlobal('fetch',mock);
+  expect(await getQuote('AAPL')).toMatchObject({price:120,priceKind:'previous_close'});
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(mock.mock.calls[0][0]).toContain('/prev?');
  });
  it('does not call denied credentials healthy or expose the key in a failure',async()=>{
   vi.stubGlobal('fetch',vi.fn().mockResolvedValue(response({},401)));

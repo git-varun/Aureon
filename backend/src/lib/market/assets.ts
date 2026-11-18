@@ -10,15 +10,6 @@ import {searchMarket} from "./market";
 import {toPythonIsoString} from "../tz";
 import {calculateCloseIndicators} from "./technicalCalculations";
 
-// Port of AssetsService's module-level constants. Crypto-futures symbols
-// (e.g. "ETHUSD_PERP-COINM") are structurally unresolvable by the
-// Yahoo-based signal pipeline — Yahoo has no such ticker, so RSI/signal
-// will never be computed for them. That's permanent, not "not available
-// yet", so it shouldn't surface as a 404 the frontend keeps retrying
-// against. Suffixes match binancePrice.ts's BASE_URL_BY_SUFFIX keys
-// ("USDM"/"COINM", from app/core/binance.py's WALLET_SUFFIXES).
-const UNRESOLVABLE_SIGNAL_SUFFIXES = ["-USDM", "-COINM"];
-
 // NPS-/EPF-/MANUAL- prefixed symbols (portfolio importer / create_manual_asset)
 // have no continuous price history feed — same permanent-unresolvable case.
 const UNRESOLVABLE_SIGNAL_PREFIXES = ["NPS-", "EPF-", "MANUAL-"];
@@ -29,7 +20,6 @@ function isPlainObjectRecord(value: unknown): value is Record<string, unknown> {
 
 function isUnresolvableForSignal(symbol: string): boolean {
   return (
-    UNRESOLVABLE_SIGNAL_SUFFIXES.some((s) => symbol.endsWith(s)) ||
     UNRESOLVABLE_SIGNAL_PREFIXES.some((p) => symbol.startsWith(p))
   );
 }

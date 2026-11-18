@@ -1,3 +1,7 @@
+import { RequestCache } from "./requestCache";
+import { dailyBar, historyDays, type DailyHistoryRow } from "./history";
+import { finiteNumber, positivePrice, nonnegativeVolume, observationTime } from "./normalization";
+import { marketFetch } from "./providerHttp";
 import { ConfigurationError, ProviderError } from "../errors";
 import { getDecryptedKey } from "../settings/providers";
 import { tryConsumeProviderBudget } from "./redisRateLimit";
@@ -27,8 +31,13 @@ function rejectIndia(symbol: string): void {
   }
 }
 
-async function checkBudget(): Promise<void> {
-  if (!(await tryConsumeProviderBudget(PROVIDER_NAME, BUDGET_LIMIT, BUDGET_WINDOW_SECONDS))) {
+async function checkBudget(cost = 1): Promise<void> {
+  const minute = Number(process.env.TWELVE_DATA_CREDITS_PER_MINUTE || BUDGET_LIMIT);
+  const day = Number(process.env.TWELVE_DATA_CREDITS_PER_DAY || 800);
+  if (!Number.isSafeInteger(minute) || minute < 1 || !Number.isSafeInteger(day) || day < 1) throw new ConfigurationError("Invalid Twelve Data credit limits");
+  if (cost > minute || cost > day) throw new ProviderError("Twelve Data endpoint exceeds the configured plan credit allowance");
+  if (!(await tryConsumeProviderBudget(PROVIDER_NAME, day, 86400, cost))) throw new ProviderError("twelvedata: daily call budget exhausted");
+  if (!(await tryConsumeProviderBudget(PROVIDER_NAME, minute, BUDGET_WINDOW_SECONDS, cost))) {
     throw new ProviderError(
       `${PROVIDER_NAME}: local call budget (${BUDGET_LIMIT}/${BUDGET_WINDOW_SECONDS}s) exhausted for this window, skipping rather than draw a real 429`,
     );
@@ -50,19 +59,22 @@ export async function getQuote(symbol: string): Promise<NormalizedQuote> {
     const url = new URL(`${BASE_URL}/quote`);
     url.searchParams.set("symbol", symbol);
     url.searchParams.set("apikey", apiKey);
-    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    const res = await marketFetch("twelvedata", url, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as Record<string, unknown>;
     raiseIfErrorPayload(data, symbol);
-    const price = data.close as number | undefined;
+    const price = positivePrice(data.close);
     if (!price) throw new ProviderError(`No price returned from Twelve Data for symbol ${symbol}`);
     return {
       symbol,
       provider: PROVIDER_NAME,
-      timestamp: new Date(),
+      timestamp: observationTime(data.last_quote_at ?? data.timestamp, "seconds"),
+      retrievedAt: new Date(),
+      timestampBasis: data.last_quote_at ? "provider_observation" : "interval_open",
+      priceKind: "quote",
       price,
-      volume: (data.volume as number) ?? null,
-      currency: null,
+      volume: nonnegativeVolume(data.volume),
+      currency: typeof data.currency === "string" ? data.currency : null,
     };
   } catch (e) {
     if (e instanceof ProviderError) throw e;
@@ -70,16 +82,21 @@ export async function getQuote(symbol: string): Promise<NormalizedQuote> {
   }
 }
 
-export async function getFundamentals(symbol: string): Promise<Record<string, unknown>> {
+const fundamentalsCache = new RequestCache<Record<string,unknown>>(86400_000);
+export async function getFundamentals(symbol:string):Promise<Record<string,unknown>> {
+  return fundamentalsCache.get(symbol,() => fetchFundamentals(symbol));
+}
+async function fetchFundamentals(symbol: string): Promise<Record<string, unknown>> {
   rejectIndia(symbol);
   const apiKey = await resolvedKey();
   if (!apiKey) throw new ConfigurationError("Twelve Data API key is not configured");
-  await checkBudget();
+  // Official /statistics endpoint costs 50 credits, not one.
+  await checkBudget(50);
   try {
     const url = new URL(`${BASE_URL}/statistics`);
     url.searchParams.set("symbol", symbol);
     url.searchParams.set("apikey", apiKey);
-    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    const res = await marketFetch("twelvedata", url, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as Record<string, unknown>;
     raiseIfErrorPayload(data, symbol);
@@ -87,10 +104,11 @@ export async function getFundamentals(symbol: string): Promise<Record<string, un
     const val = (statistics.valuations_metrics as Record<string, unknown>) ?? {};
     const meta = (data.meta as Record<string, unknown>) ?? {};
     return {
-      trailing_pe: val.trailing_pe ?? null,
-      forward_pe: val.forward_pe ?? null,
-      price_to_book: val.price_to_book_mrq ?? null,
-      market_cap: val.market_capitalization ?? null,
+      retrieved_at: new Date().toISOString(),
+      trailing_pe: finiteNumber(val.trailing_pe),
+      forward_pe: finiteNumber(val.forward_pe),
+      price_to_book: finiteNumber(val.price_to_book_mrq),
+      market_cap: finiteNumber(val.market_capitalization),
       sector: meta.sector ?? null,
     };
   } catch (e) {
@@ -100,15 +118,23 @@ export async function getFundamentals(symbol: string): Promise<Record<string, un
 }
 
 export async function healthCheck(): Promise<boolean> {
-  const apiKey = await resolvedKey();
-  if (!apiKey) return false;
-  try {
-    const url = new URL(`${BASE_URL}/quote`);
-    url.searchParams.set("symbol", "AAPL");
-    url.searchParams.set("apikey", apiKey);
-    const res = await fetch(url, { signal: AbortSignal.timeout(5_000) });
-    return res.status === 200;
-  } catch {
-    return false;
-  }
+  try { await getQuote("AAPL"); return true; } catch { return false; }
+}
+
+export async function getPriceHistory(symbol:string,period="1y",interval="1d"):Promise<DailyHistoryRow[]> {
+  rejectIndia(symbol);
+  if (interval !== "1d") throw new ProviderError("Twelve Data history supports daily bars only");
+  const key = await resolvedKey();
+  if (!key) throw new ConfigurationError("Twelve Data API key is not configured");
+  const days = historyDays(period);
+  await checkBudget();
+  const url = new URL(`${BASE_URL}/time_series`);
+  for (const [name,value] of Object.entries({symbol,interval:"1day",outputsize:String(days+1),timezone:"UTC",apikey:key})) url.searchParams.set(name,value);
+  const response = await marketFetch(PROVIDER_NAME,url,{signal:AbortSignal.timeout(5000)});
+  if (!response.ok) throw new ProviderError(`Twelve Data history HTTP ${response.status}`);
+  const body = await response.json() as Record<string,unknown>;
+  raiseIfErrorPayload(body,symbol);
+  if (!Array.isArray(body.values)) throw new ProviderError("Twelve Data returned no daily bars");
+  return body.values.map((row:Record<string,unknown>) => dailyBar(new Date(`${row.datetime}T00:00:00Z`).getTime(),row.close,row.volume,row.open,row.high,row.low))
+    .filter((row):row is DailyHistoryRow => row !== null).sort((a,b) => a.timestamp.getTime()-b.timestamp.getTime());
 }

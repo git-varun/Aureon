@@ -1,0 +1,130 @@
+{
+  "verified_at": "2026-11-18T11:49:00.836Z",
+  "results": [
+    {
+      "name": "twelvedata_quote",
+      "status": "ok",
+      "duration_ms": 432,
+      "data": {
+        "price_type": "number",
+        "price": 351.91,
+        "currency": "USD",
+        "observed_at": "2026-11-17T20:59:00.000Z",
+        "retrieved_at": "2026-11-18T11:48:53.135Z",
+        "kind": "quote",
+        "timestamp_basis": "provider_observation"
+      }
+    },
+    {
+      "name": "finnhub_quote",
+      "status": "ok",
+      "duration_ms": 734,
+      "data": {
+        "price_type": "number",
+        "price": 351.91,
+        "currency": "USD",
+        "observed_at": "2026-11-17T21:00:00.000Z",
+        "retrieved_at": "2026-11-18T11:48:53.869Z",
+        "kind": "quote"
+      }
+    },
+    {
+      "name": "finnhub_market_cap",
+      "status": "ok",
+      "duration_ms": 514,
+      "data": {
+        "market_cap": 5114020023456.405
+      }
+    },
+    {
+      "name": "yahoo_market_cap",
+      "status": "ok",
+      "duration_ms": 535,
+      "data": {
+        "market_cap": 5114019971072
+      }
+    },
+    {
+      "name": "massive_first",
+      "status": "ok",
+      "duration_ms": 1287,
+      "data": {
+        "price_type": "number",
+        "price": 351.91,
+        "currency": "USD",
+        "observed_at": "2026-11-17T09:00:00.000Z",
+        "retrieved_at": "2026-11-18T11:48:56.205Z",
+        "kind": "previous_close"
+      }
+    },
+    {
+      "name": "massive_second",
+      "status": "ok",
+      "duration_ms": 400,
+      "data": {
+        "price_type": "number",
+        "price": 351.91,
+        "currency": "USD",
+        "observed_at": "2026-11-17T09:00:00.000Z",
+        "retrieved_at": "2026-11-18T11:48:56.605Z",
+        "kind": "previous_close"
+      }
+    },
+    {
+      "name": "nse_deadline",
+      "status": "unavailable",
+      "duration_ms": 3005,
+      "error_type": "ProviderError"
+    },
+    {
+      "name": "nse_circuit",
+      "status": "unavailable",
+      "duration_ms": 1,
+      "error_type": "ProviderError"
+    },
+    {
+      "name": "aapl_year_history",
+      "status": "ok",
+      "duration_ms": 141,
+      "data": {
+        "rows": 251,
+        "first": "2025-11-18T14:30:00.000Z",
+        "last": "2026-11-17T14:30:00.000Z"
+      }
+    },
+    {
+      "name": "binance_year_history",
+      "status": "ok",
+      "duration_ms": 618,
+      "data": {
+        "rows": 364,
+        "first": "2025-11-19T00:00:00.000Z",
+        "last": "2026-11-17T00:00:00.000Z",
+        "with_ohlc": 364
+      }
+    },
+    {
+      "name": "fx_source",
+      "status": "ok",
+      "duration_ms": 82,
+      "data": {
+        "source": "live",
+        "observed_at": "2026-11-18T00:02:31.000Z",
+        "usd_per_inr": 0.010694
+      }
+    },
+    {
+      "name": "crypto_observation",
+      "status": "ok",
+      "duration_ms": 384,
+      "data": {
+        "price_type": "number",
+        "price": 64135,
+        "currency": "USD",
+        "observed_at": "2026-11-18T11:47:50.000Z",
+        "retrieved_at": "2026-11-18T11:49:00.836Z",
+        "kind": "quote"
+      }
+    }
+  ]
+}

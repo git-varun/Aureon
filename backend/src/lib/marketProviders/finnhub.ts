@@ -1,3 +1,5 @@
+import { finiteNumber, positivePrice, nonnegativeVolume, observationTime } from "./normalization";
+import { marketFetch } from "./providerHttp";
 import { ConfigurationError, ProviderError } from "../errors";
 import { logger } from "../logger";
 import { getDecryptedKey } from "../settings/providers";
@@ -30,17 +32,19 @@ export async function getQuote(symbol: string): Promise<NormalizedQuote> {
     const url = new URL("https://finnhub.io/api/v1/quote");
     url.searchParams.set("symbol", symbol);
     url.searchParams.set("token", apiKey);
-    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    const res = await marketFetch("finnhub", url, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = (await res.json()) as { c?: number; v?: number };
+    const data = (await res.json()) as { c?: number; v?: number; t?: number };
     if (!data.c) throw new ProviderError(`No price returned from Finnhub for symbol ${symbol}`);
     return {
       symbol,
       provider: PROVIDER_NAME,
-      timestamp: new Date(),
-      price: data.c,
-      volume: data.v ?? null,
-      currency: null,
+      timestamp: observationTime(data.t, "seconds"),
+      retrievedAt: new Date(),
+      priceKind: "quote",
+      price: positivePrice(data.c),
+      volume: nonnegativeVolume(data.v),
+      currency: "USD",
     };
   } catch (e) {
     if (e instanceof ProviderError) throw e;
@@ -59,7 +63,7 @@ export async function getFundamentals(symbol: string): Promise<Record<string, un
     const profileUrl = new URL("https://finnhub.io/api/v1/stock/profile2");
     profileUrl.searchParams.set("symbol", symbol);
     profileUrl.searchParams.set("token", apiKey);
-    const profileRes = await fetch(profileUrl, { signal: AbortSignal.timeout(10_000) });
+    const profileRes = await marketFetch("finnhub", profileUrl, { signal: AbortSignal.timeout(10_000) });
     if (!profileRes.ok) throw new Error(`HTTP ${profileRes.status}`);
     const profile = (await profileRes.json()) as { marketCapitalization?: number; finnhubIndustry?: string };
 
@@ -67,7 +71,7 @@ export async function getFundamentals(symbol: string): Promise<Record<string, un
     metricUrl.searchParams.set("symbol", symbol);
     metricUrl.searchParams.set("metric", "all");
     metricUrl.searchParams.set("token", apiKey);
-    const metricRes = await fetch(metricUrl, { signal: AbortSignal.timeout(10_000) });
+    const metricRes = await marketFetch("finnhub", metricUrl, { signal: AbortSignal.timeout(10_000) });
     if (!metricRes.ok) throw new Error(`HTTP ${metricRes.status}`);
     const metricData = (await metricRes.json()) as { metric?: Record<string, number | undefined> };
     const m = metricData.metric ?? {};
@@ -79,7 +83,8 @@ export async function getFundamentals(symbol: string): Promise<Record<string, un
     const pct = (v: number | undefined): number | null => (v == null ? null : v / 100);
 
     return {
-      market_cap: profile.marketCapitalization ?? null,
+      // Finnhub profile2 reports market capitalization in millions.
+      market_cap: finiteNumber(profile.marketCapitalization) === null ? null : Number(profile.marketCapitalization) * 1_000_000,
       sector: profile.finnhubIndustry ?? null,
       industry: profile.finnhubIndustry ?? null,
       trailing_pe: m.peTTM ?? m.peExclExtraTTM ?? null,
@@ -175,7 +180,7 @@ async function resolveCompanyName(symbol: string, apiKey: string): Promise<strin
     const url = new URL("https://finnhub.io/api/v1/stock/profile2");
     url.searchParams.set("symbol", symbol);
     url.searchParams.set("token", apiKey);
-    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    const res = await marketFetch("finnhub", url, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return null;
     const data = (await res.json()) as { name?: string };
     return data.name && data.name.trim() ? data.name.trim() : null;
@@ -214,7 +219,7 @@ export async function getNews(symbol: string): Promise<NormalizedNews[]> {
     url.searchParams.set("from", fromDate);
     url.searchParams.set("to", toDate);
     url.searchParams.set("token", apiKey);
-    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    const res = await marketFetch("finnhub", url, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as FinnhubNewsItem[];
 
@@ -227,7 +232,9 @@ export async function getNews(symbol: string): Promise<NormalizedNews[]> {
       );
       return [];
     }
-    return filterFinnhubCompanyNews(data, aliases);
+    const articles = filterFinnhubCompanyNews(data, aliases);
+    logger.info({event:"news.relevance_filtered",provider:PROVIDER_NAME,symbol,raw_count:data.length,retained_count:articles.length,rejected_count:data.length-articles.length,match_policy:"company_alias"},"News relevance filter completed");
+    return articles;
   } catch (e) {
     if (e instanceof ProviderError) throw e;
     throw new ProviderError(`Finnhub get_news failed for ${symbol}: ${(e as Error).message}`);
@@ -235,15 +242,5 @@ export async function getNews(symbol: string): Promise<NormalizedNews[]> {
 }
 
 export async function healthCheck(): Promise<boolean> {
-  const apiKey = await resolvedKey();
-  if (!apiKey || apiKey === "your_finnhub_api_key" || apiKey.toLowerCase() === "none") return false;
-  try {
-    const url = new URL("https://finnhub.io/api/v1/quote");
-    url.searchParams.set("symbol", "AAPL");
-    url.searchParams.set("token", apiKey);
-    const res = await fetch(url, { signal: AbortSignal.timeout(5_000) });
-    return res.status === 200;
-  } catch {
-    return false;
-  }
+  try { await getQuote("AAPL"); return true; } catch { return false; }
 }

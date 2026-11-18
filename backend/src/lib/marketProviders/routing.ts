@@ -22,18 +22,15 @@ export function skipQuoteIngestion(symbol: string, assetClass: string | null): b
 // nse_direct falls back to yahoo (needed for fundamentals/sector either way,
 // covers .NS too) rather than finnhub/polygon, which have no Indian-equity
 // coverage at all.
-// finnhub is primary for global (non-.NS/.BO) equities, with twelvedata/
-// alphavantage/yahoo as fallbacks in that order — live-tested free-tier
-// budgets (finnhub 60/min, twelvedata 8/min, alphavantage 25/day) drove the
-// ordering, not alphabetical/arbitrary placement. yahoo stays last as the
-// best-effort final fallback, subject to availability and provider terms.
+// US equities start with Finnhub, then use Yahoo before spending the tighter
+// Twelve Data and Alpha Vantage budgets.
 // coingecko falls back to yahoo (yfinance genuinely serves BTC-USD-style
 // tickers) rather than finnhub/twelvedata/alphavantage, which are equity-only
 // and were confirmed live to return a zero/garbage price for crypto symbols.
 export const QUOTE_FALLBACK_CANDIDATES: Record<string, string[]> = {
   yahoo: ["finnhub", "polygon"],
   nse_direct: ["yahoo"],
-  finnhub: ["twelvedata", "alphavantage", "yahoo"],
+  finnhub: ["yahoo", "twelvedata", "alphavantage"],
   coingecko: ["yahoo"],
 };
 

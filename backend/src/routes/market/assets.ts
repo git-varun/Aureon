@@ -62,6 +62,8 @@ assetsRouter.get("/assets/:symbol/quote", async (req, res) => {
     }
   }
   if(session?.last_updated && quote && new Date(session.last_updated).toISOString().slice(0,10) !== quote.updatedAt.toISOString().slice(0,10)) session = null;
+  const latestAsset = await prisma.asset.findUnique({where:{id:identity.id}});
+  const provenance = (latestAsset?.metadata as Record<string,unknown> | null)?.market_observation as Record<string,unknown> | undefined;
   res.json({
     symbol,
     asset_id: identity.id,
@@ -78,7 +80,9 @@ assetsRouter.get("/assets/:symbol/quote", async (req, res) => {
     source: quote?.provider ?? null,
     currency: session?.currency ?? inferCurrency(identity.assetClass,symbol,identity.metadata),
     last_updated: quote?.provider?.endsWith('_import') ? null : quote?.updatedAt ? toPythonIsoString(quote.updatedAt) : null,
-    timestamp_basis: quote?.provider?.endsWith('_import') ? 'Undated import; observation time unknown' : 'Provider observation',
+    timestamp_basis: quote?.provider?.endsWith('_import') ? 'Undated import; observation time unknown' : provenance?.timestamp_basis ?? 'provider_observation',
+    retrieved_at: provenance?.retrieved_at ?? null,
+    price_kind: provenance?.price_kind ?? null,
     session_as_of: session?.last_updated ?? null,
   });
 });

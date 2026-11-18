@@ -1,3 +1,9 @@
+import { RequestCache } from "./requestCache";
+import { getPriceHistory as futuresHistory } from "./binancePrice";
+import { getPriceHistory as twelveHistory } from "./twelvedata";
+import { getPriceHistory as massiveHistory } from "./polygon";
+import type { DailyHistoryRow } from "./history";
+import { isNonUsExchangeSymbol } from "./routing";
 import {bulkInsertPriceHistory} from "../jobs/ingestionRepo";
 import {v5 as uuidv5} from "uuid";
 import {resolveAssetIdentity} from "../market/assetIdentity";
@@ -15,6 +21,8 @@ export interface ChartPoint {
   low?: number | null;
   volume: number | null;
 }
+
+const alternateCharts = new RequestCache<DailyHistoryRow[]>(60_000);
 
 /** Prefer genuine provider OHLC, falling back to stored close samples when
  * the source is disabled or unavailable. Never synthesize candle wicks. */
@@ -36,6 +44,24 @@ export async function getChart(symbol: string, days: number): Promise<ChartPoint
         return live.bars;
       }
     } catch { /* Provider failure must not hide the stored chart. */ }
+  }
+  if (asset && days > 1) {
+    const candidates = asset.assetClass === "crypto_futures" ? [{name:"binance_price",read:futuresHistory}]
+      : ["equity","etf"].includes(asset.assetClass) && !isNonUsExchangeSymbol(sym) ? [{name:"twelvedata",read:twelveHistory},{name:"polygon",read:massiveHistory}] : [];
+    for (const candidate of candidates) {
+      const provider = await prisma.providerConfig.findUnique({where:{providerName:candidate.name}});
+      if (provider && (!provider.enabled || ["PLANNED","DISABLED"].includes(provider.status))) continue;
+      try {
+        const period = days <= 30 ? "1mo" : days <= 90 ? "3mo" : days <= 180 ? "6mo" : days <= 365 ? "1y" : days <= 730 ? "2y" : "5y";
+        const history = await alternateCharts.get(`${candidate.name}:${sym}:${period}`,() => candidate.read(sym,period,"1d"));
+        const bars:ChartPoint[] = history.filter(row => row.timestamp.getTime() >= Date.now()-days*86400_000)
+          .map(row => ({time:Math.floor(row.timestamp.getTime()/1000),close:row.close,volume:row.volume,open:row.open ?? null,high:row.high ?? null,low:row.low ?? null}));
+        if (bars.length) {
+          if (assetId) await bulkInsertPriceHistory(bars.map(bar=>({id:uuidv5(`${sym}-${new Date(bar.time*1000).toISOString().slice(0,10)}`,uuidv5.DNS),assetId,symbol:sym,price:bar.close,volume:bar.volume,timestamp:new Date(bar.time*1000)})));
+          return bars;
+        }
+      } catch { /* Continue to the next enabled source, then stored closes. */ }
+    }
   }
   if (!assetId) return [];
 

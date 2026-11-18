@@ -3,6 +3,9 @@ export interface NormalizedQuote {
   symbol: string;
   provider: string;
   timestamp: Date;
+  retrievedAt?: Date;
+  timestampBasis?: "interval_open" | "trading_date" | "provider_observation";
+  priceKind?: "quote" | "trade" | "previous_close" | "nav";
   price: number;
   volume: number | null;
   // Real per-symbol currency when the provider can resolve one (e.g.

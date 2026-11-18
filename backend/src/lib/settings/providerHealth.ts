@@ -15,6 +15,7 @@ import { healthCheck as binancePriceHealthCheck } from "../marketProviders/binan
 import { healthCheck as nseDirectHealthCheck } from "../marketProviders/nseDirect";
 import { healthCheck as yahooHealthCheck } from "../marketProviders/yahoo";
 import { healthCheck as coingeckoHealthCheck } from "../marketProviders/coingecko";
+import { healthCheck as mfapiHealthCheck } from "../marketProviders/mfapi";
 import { healthCheck as amfiHealthCheck } from "../marketProviders/amfi";
 
 async function zerodhaHealthCheck(): Promise<boolean> {
@@ -64,7 +65,10 @@ export const PROVIDER_HEALTH_CHECKS: Record<string, () => Promise<boolean>> = {
   nse_direct: nseDirectHealthCheck,
   yahoo: yahooHealthCheck,
   coingecko: coingeckoHealthCheck,
-  mfapi: amfiHealthCheck,
+  mfapi: async () => {
+    const results = await Promise.all([amfiHealthCheck(), mfapiHealthCheck()]);
+    return results.every(Boolean);
+  },
 };
 
 /** process.env fallback var names, mirroring each market adapter's

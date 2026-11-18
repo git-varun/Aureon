@@ -82,7 +82,7 @@ function QuotePanel({ quote, quoteStatus, quoteRetry, fmtPrice }) {
         : null;
     const action = updatedAt != null && (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-mono)', fontSize: 9.5, color: 'var(--ink-40)' }}>
-            <span style={{ width: 4, height: 4, borderRadius: 999, background: 'var(--ink-40)', flexShrink: 0 }} />{updatedAt}
+            <span style={{ width: 4, height: 4, borderRadius: 999, background: 'var(--ink-40)', flexShrink: 0 }} />{quote?.price_kind === 'previous_close' ? 'Previous close · ' : ''}{updatedAt}
         </span>
     );
     return (

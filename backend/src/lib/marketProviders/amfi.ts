@@ -1,3 +1,5 @@
+import { RequestCache } from "./requestCache";
+import { marketFetch } from "./providerHttp";
 import { prisma } from "../../prisma";
 import { ProviderError } from "../errors";
 
@@ -35,11 +37,15 @@ export function parseNavAllRecords(text: string): Map<string, AmfiNavRecord> {
   return records;
 }
 
+const navRequests = new RequestCache<Map<string, AmfiNavRecord>>(15 * 60_000, 1);
+export const clearNavCache = () => navRequests.clear();
+
 export async function getAllNavRecords(): Promise<Map<string, AmfiNavRecord>> {
   const config = await prisma.providerConfig.findUnique({ where: { providerName: "mfapi" } });
   if (config && !config.enabled) throw new ProviderError("AMFI NAV feed is disabled in Connections");
+  return navRequests.get("NAVAll", async () => {
   try {
-    const res = await fetch(NAV_ALL_URL, { signal: AbortSignal.timeout(30_000) });
+    const res = await marketFetch("amfi", NAV_ALL_URL, { signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const records = parseNavAllRecords(await res.text());
     if (!records.size) throw new Error("No valid NAV records returned");
@@ -47,6 +53,7 @@ export async function getAllNavRecords(): Promise<Map<string, AmfiNavRecord>> {
   } catch (e) {
     throw new ProviderError(`AMFI NAVAll.txt fetch failed: ${(e as Error).message}`);
   }
+  });
 }
 
 /** Compatibility facade for existing number-map consumers. */
@@ -55,10 +62,5 @@ export async function getAllNavs(): Promise<Map<string, number>> {
 }
 
 export async function healthCheck(): Promise<boolean> {
-  try {
-    const res = await fetch(NAV_ALL_URL, { signal: AbortSignal.timeout(10_000) });
-    return res.status < 400;
-  } catch {
-    return false;
-  }
+  try { return (await getAllNavRecords()).size > 0; } catch { return false; }
 }

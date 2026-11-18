@@ -1,3 +1,7 @@
+import { dailyBar, historyDays, type DailyHistoryRow } from "./history";
+import { RequestCache } from "./requestCache";
+import { positivePrice, nonnegativeVolume, observationTime } from "./normalization";
+import { marketFetch } from "./providerHttp";
 import {logger} from "../logger";
 import {ProviderError} from "../errors";
 import {
@@ -5,7 +9,8 @@ import {
     getCachedCryptoContext,
     isProviderCoolingDown,
     setProviderCooldown,
-    tryConsumeProviderBudget
+    tryConsumeProviderBudget,
+    tryConsumeMonthlyBudget
 } from "./redisRateLimit";
 import type {NormalizedQuote} from "./types";
 
@@ -63,10 +68,12 @@ function coinId(providerName: string, symbol: string): string {
 const PROVIDER_NAME = "coingecko";
 
 async function checkBudget(): Promise<void> {
+  const demoKey = process.env.COINGECKO_DEMO_API_KEY?.trim();
   if (await isProviderCoolingDown(PROVIDER_NAME)) {
     throw new ProviderError(`${PROVIDER_NAME}: cooling down after a real 429, skipping rather than draw another`);
   }
-  if (!(await tryConsumeProviderBudget(PROVIDER_NAME, BUDGET_LIMIT, BUDGET_WINDOW_SECONDS))) {
+  if (demoKey && !(await tryConsumeMonthlyBudget("coingecko_demo",10000))) throw new ProviderError("CoinGecko Demo monthly allowance exhausted");
+  if (!(await tryConsumeProviderBudget(demoKey ? "coingecko_demo" : PROVIDER_NAME, demoKey ? 100 : BUDGET_LIMIT, BUDGET_WINDOW_SECONDS))) {
     throw new ProviderError(
       `${PROVIDER_NAME}: local call budget (${BUDGET_LIMIT}/${BUDGET_WINDOW_SECONDS}s) exhausted for this window, skipping rather than draw a real 429`,
     );
@@ -77,7 +84,8 @@ async function checkBudget(): Promise<void> {
 async function get(path: string, params: Record<string, string | number>): Promise<Response> {
   const url = new URL(`${BASE_URL}${path}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
-  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  const demoKey = process.env.COINGECKO_DEMO_API_KEY?.trim();
+  const res = await marketFetch("coingecko", url, { headers: demoKey ? {"x-cg-demo-api-key":demoKey} : undefined, signal: AbortSignal.timeout(8000) });
   if (res.status === 429) {
     const retryAfter = res.headers.get("Retry-After");
     const seconds = retryAfter && !Number.isNaN(Number(retryAfter)) ? Number(retryAfter) : DEFAULT_RETRY_AFTER_SECONDS;
@@ -88,22 +96,35 @@ async function get(path: string, params: Record<string, string | number>): Promi
   return res;
 }
 
+
+type MarketCoin = Record<string, unknown> & { id: string; current_price?: number; total_volume?: number; last_updated?: string };
+const marketRequests = new RequestCache<MarketCoin[]>(60_000);
+async function marketCoins(ids: string[]): Promise<MarketCoin[]> {
+  const key = [...new Set(ids)].sort().join(",");
+  return marketRequests.get(key, async () => {
+    await checkBudget();
+    const response = await get("/coins/markets", {vs_currency:"usd", ids:key, per_page:ids.length, page:1});
+    const rows: unknown = await response.json();
+    if (!Array.isArray(rows)) throw new ProviderError("CoinGecko returned no market list");
+    return rows as MarketCoin[];
+  });
+}
 export async function getQuote(symbol: string): Promise<NormalizedQuote> {
   const id = coinId(PROVIDER_NAME, symbol);
-  await checkBudget();
   try {
-    const res = await get("/coins/markets", { vs_currency: "usd", ids: id });
-    const data = (await res.json()) as Array<{ current_price?: number; total_volume?: number }>;
+    const data = await marketCoins([id]);
     if (!data.length) throw new ProviderError(`No price returned by CoinGecko for symbol ${symbol}`);
     const coin = data[0];
     if (!coin.current_price) throw new ProviderError(`No price returned by CoinGecko for symbol ${symbol}`);
     return {
       symbol,
       provider: PROVIDER_NAME,
-      timestamp: new Date(),
-      price: coin.current_price,
-      volume: coin.total_volume ?? null,
-      currency: null,
+      timestamp: observationTime(coin.last_updated, "iso"),
+      retrievedAt: new Date(),
+      priceKind: "quote",
+      price: positivePrice(coin.current_price),
+      volume: nonnegativeVolume(coin.total_volume),
+      currency: "USD",
     };
   } catch (e) {
     if (e instanceof ProviderError) throw e;
@@ -113,13 +134,12 @@ export async function getQuote(symbol: string): Promise<NormalizedQuote> {
 
 export async function getFundamentals(symbol: string): Promise<Record<string, unknown>> {
   const id = coinId(PROVIDER_NAME, symbol);
-  await checkBudget();
   try {
-    const res = await get("/coins/markets", { vs_currency: "usd", ids: id });
-    const data = (await res.json()) as Array<Record<string, unknown>>;
+    const data = await marketCoins([id]);
     if (!data.length) throw new ProviderError(`No fundamentals returned by CoinGecko for symbol ${symbol}`);
     const coin = data[0];
     return {
+      field_observed_at: Object.fromEntries(["market_cap","circulating_supply","total_supply","max_supply"].map(field => [field,coin.last_updated ?? null])),
       market_cap: coin.market_cap ?? null,
       circulating_supply: coin.circulating_supply ?? null,
       total_supply: coin.total_supply ?? null,
@@ -147,23 +167,18 @@ const BULK_IDS_PER_CALL = 200;
  * Returns {coin_id: {price, volume}} only for ids CoinGecko actually priced
  * this call — a missing id means "no quote this cycle", not a hard error for
  * the whole batch. */
-export async function getQuotesByIds(coinIds: string[]): Promise<Record<string, { price: number; volume: number | null }>> {
+export async function getQuotesByIds(coinIds: string[]): Promise<Record<string, { price: number; volume: number | null; timestamp: Date }>> {
   if (coinIds.length === 0) return {};
-  const results: Record<string, { price: number; volume: number | null }> = {};
+  const results: Record<string, { price: number; volume: number | null; timestamp: Date }> = {};
   for (let i = 0; i < coinIds.length; i += BULK_IDS_PER_CALL) {
     const batch = coinIds.slice(i, i + BULK_IDS_PER_CALL);
-    await checkBudget();
     try {
-      const res = await get("/coins/markets", {
-        vs_currency: "usd",
-        ids: batch.join(","),
-        per_page: batch.length,
-        page: 1,
-      });
-      const data = (await res.json()) as Array<{ id: string; current_price?: number; total_volume?: number }>;
+      const data = await marketCoins(batch);
       for (const coin of data) {
-        if (coin.current_price == null) continue;
-        results[coin.id] = { price: coin.current_price, volume: coin.total_volume ?? null };
+        if (typeof coin.current_price !== "number" || !Number.isFinite(coin.current_price) || coin.current_price <= 0) continue;
+        try {
+          results[coin.id] = {price:coin.current_price, volume:nonnegativeVolume(coin.total_volume), timestamp:observationTime(coin.last_updated,"iso")};
+        } catch { /* An undated coin must not prevent other valid observations. */ }
       }
     } catch (e) {
       if (e instanceof ProviderError) throw e;
@@ -207,11 +222,11 @@ export async function getTopMarketCapCoins(limit = 100): Promise<TopMarketCapCoi
 
 export async function healthCheck(): Promise<boolean> {
   try {
-    const res = await fetch(`${BASE_URL}/ping`, { signal: AbortSignal.timeout(5_000) });
-    return res.status === 200;
-  } catch {
-    return false;
-  }
+    await checkBudget();
+    const response = await get("/ping",{});
+    const data = await response.json() as {gecko_says?:string};
+    return typeof data.gecko_says === "string" && data.gecko_says.length > 0;
+  } catch { return false; }
 }
 
 /** Point-in-time price via /coins/{id}/history — unlike getPriceHistory
@@ -347,3 +362,23 @@ export const coingeckoProvider = {
   getHistoricalPrice,
     getCryptoContext,
 };
+
+/** Genuine daily observations, not synthetic OHLC. Non-curated IDs are supported. */
+export async function getPriceHistory(symbol:string,period="1y",interval="1d"):Promise<DailyHistoryRow[]> {
+  if (interval !== "1d") throw new ProviderError("CoinGecko history supports daily observations only");
+  const days = historyDays(period);
+  await checkBudget();
+  const response = await get(`/coins/${encodeURIComponent(coinId(PROVIDER_NAME,symbol))}/market_chart`,{vs_currency:"usd",days,interval:"daily"});
+  const data = await response.json() as {prices?:unknown[][];total_volumes?:unknown[][]};
+  if (!Array.isArray(data.prices)) throw new ProviderError("CoinGecko returned no historical prices");
+  const volumes = new Map((data.total_volumes ?? []).map(row => [Number(row[0]),row[1]]));
+  const today = new Date().setUTCHours(0,0,0,0);
+  const rows = new Map<number,DailyHistoryRow>();
+  for (const raw of data.prices) {
+    // Do not treat today's rolling current-price point as a completed daily close.
+    if (Number(raw[0]) >= today) continue;
+    const row = dailyBar(raw[0],raw[1],volumes.get(Number(raw[0])));
+    if (row) rows.set(row.timestamp.getTime(),row);
+  }
+  return [...rows.values()].sort((a,b) => a.timestamp.getTime()-b.timestamp.getTime());
+}

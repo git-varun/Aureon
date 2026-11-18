@@ -158,7 +158,7 @@ function QuoteSection({ticker, price}) {
     const freshChip = (
         <span style={{display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--ink-40)'}}>
             <span style={{width: 5, height: 5, borderRadius: 999, background: 'var(--ink-40)', flexShrink: 0}}/>
-            {q?.last_updated ? `${q.source || 'Stored quote'} · ${new Date(q.last_updated).toLocaleString()}` : 'Not yet available'}
+            {q?.last_updated ? `${q.source || 'Stored quote'}${q.price_kind === 'previous_close' ? ' · Previous close' : ''} · ${new Date(q.last_updated).toLocaleString()}` : 'Not yet available'}
         </span>
     );
 

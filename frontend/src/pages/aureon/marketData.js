@@ -1,6 +1,7 @@
 /* Aureon — formatter utilities shared across Markets, Terminal, Watchlist, etc. */
 
-export const FX_PER_INR = { INR: 1, USD: 1 / 83.2, EUR: 1 / 90.6, GBP: 1 / 105.4, AED: 1 / 22.65, JPY: 1.78 };
+// Without an observed FX table only same-currency amounts can be displayed.
+export const FX_PER_INR = { INR: 1 };
 
 export const CURRENCY_META = {
     INR: { code: 'INR', symbol: '₹',   name: 'Indian Rupee',   locale: 'en-IN', dp: 2 },
@@ -19,8 +20,9 @@ export const getActiveCurrency = () => {
 };
 
 const _rate = (from, to, rates) => {
-    const r = rates || FX_PER_INR;
-    return r[to] / r[from];
+    if (from === to) return 1;
+    const r = rates || (typeof window !== "undefined" ? window.__aureonFxRates : null) || FX_PER_INR;
+    return Number.isFinite(r[to]) && r[to] > 0 && Number.isFinite(r[from]) && r[from] > 0 ? r[to] / r[from] : NaN;
 };
 
 /* Converts an amount from one currency to another using the same rate table
@@ -32,6 +34,7 @@ export const convert = (n, from, to, rates) => n * _rate(from, to, rates);
 export const fmtMoneyWith = (n, sourceCcy = 'INR', toCcy = 'INR', rates = null, opts = {}) => {
     if (n == null || !isFinite(n)) return '—';
     const converted = n * _rate(sourceCcy, toCcy, rates);
+    if (!Number.isFinite(converted)) return '—';
     const m = CURRENCY_META[toCcy] || CURRENCY_META.INR;
     const sign = converted < 0 ? '−' : '';
     const a = Math.abs(converted);

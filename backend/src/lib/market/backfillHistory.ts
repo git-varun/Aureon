@@ -1,6 +1,10 @@
+import { getPriceHistory as getCoinGeckoHistory } from "../marketProviders/coingecko";
+import { getPriceHistory as getBinanceHistory } from "../marketProviders/binancePrice";
+import { getPriceHistory as getTwelveHistory } from "../marketProviders/twelvedata";
+import { getPriceHistory as getMassiveHistory } from "../marketProviders/polygon";
 import { prisma } from "../../prisma";
 import { v5 as uuidv5 } from "uuid";
-import { QUOTE_FALLBACK_CANDIDATES, yahooCanServeCryptoSymbol } from "../marketProviders/routing";
+import { QUOTE_FALLBACK_CANDIDATES, yahooCanServeCryptoSymbol, isNonUsExchangeSymbol } from "../marketProviders/routing";
 import { getPriceHistory as getYahooPriceHistory } from "../marketProviders/yahoo";
 import { getPriceHistory as getNsePriceHistory } from "../marketProviders/nseDirect";
 import { bulkInsertPriceHistory, type PriceHistoryRow } from "../jobs/ingestionRepo";
@@ -14,54 +18,43 @@ interface HistoryRow {
   volume: number | null;
 }
 
-// Candidate-name -> Node price-history function. Only yahoo/nse_direct have
-// a real getPriceHistory port today (coingecko/finnhub/twelvedata/
-// alphavantage do not — a pre-existing Node provider-coverage gap, not
-// something this port expands scope to close). A candidate absent from this
-// map is simply skipped, same observable effect as Python's provider
-// throwing ProviderError on every attempt: the chain moves to the next
-// candidate, and backfillHistory returns 0 rows if none work.
+// Only implemented history readers belong in this registry.
 const HISTORY_PROVIDERS: Partial<Record<string, (symbol: string, period: string, interval: string) => Promise<HistoryRow[]>>> = {
-  yahoo: getYahooPriceHistory,
-  nse_direct: getNsePriceHistory,
+  yahoo: getYahooPriceHistory, nse_direct: getNsePriceHistory,
+  coingecko: getCoinGeckoHistory, binance_price: getBinanceHistory,
+  twelvedata: getTwelveHistory, polygon: getMassiveHistory,
 };
 
-/** Port of IndexUniverseSeedService.backfill_history. Called after a symbol
- * is newly quoted/tracked (resolveAndTrackSymbol, seed_equity_universes,
- * seed_crypto_top100 in Python) to backfill 3 months of daily history in one
- * shot, so the symbol has chart data immediately instead of waiting for the
- * regular ingestion pipeline to accumulate it day by day. Tries each
- * fallback candidate for providerName in order, same
- * QUOTE_FALLBACK_CANDIDATES ordering ingestQuote uses, with the same
- * coingecko-can't-serve-non-curated-symbol exclusion. Returns the number of
- * rows inserted (0 if every candidate failed or returned nothing). */
-export async function backfillHistory(assetId: string, symbol: string, providerName: string): Promise<number> {
-  let candidateNames = [providerName, ...(QUOTE_FALLBACK_CANDIDATES[providerName] ?? [])];
-  if (providerName === "coingecko" && !yahooCanServeCryptoSymbol(symbol)) {
-    candidateNames = candidateNames.filter((c) => c !== "yahoo");
-  }
-
-  for (const candidate of candidateNames) {
-    const config = await prisma.providerConfig.findUnique({where:{providerName:candidate}});
-    if (config && !config.enabled) continue;
-    const fn = HISTORY_PROVIDERS[candidate];
-    if (!fn) continue;
+export async function fetchDailyHistory(symbol:string,providerName:string):Promise<HistoryRow[]> {
+  let candidates = [providerName,...(QUOTE_FALLBACK_CANDIDATES[providerName] ?? [])];
+  // Prefer the lower-latency history route; use quota-limited crypto history only when needed.
+  if (providerName === "nse_direct") candidates = ["yahoo","nse_direct"];
+  if (providerName === "coingecko") candidates = yahooCanServeCryptoSymbol(symbol) ? ["yahoo","coingecko"] : ["coingecko"];
+  if (providerName === "finnhub") candidates = ["yahoo","twelvedata","polygon"];
+  if (isNonUsExchangeSymbol(symbol)) candidates = candidates.filter(name => !["finnhub","twelvedata","polygon","alphavantage"].includes(name));
+  for (const name of [...new Set(candidates)]) {
+    const config = await prisma.providerConfig.findUnique({where:{providerName:name}});
+    if (config && (!config.enabled || ["PLANNED","DISABLED"].includes(config.status))) continue;
+    const fetcher = HISTORY_PROVIDERS[name];
+    if (!fetcher) continue;
     try {
-      const histRows = await fn(symbol, "3mo", "1d");
-      if (histRows.length === 0) continue;
-      const rows: PriceHistoryRow[] = histRows.map((r) => ({
-        id: uuidv5(`${symbol}-${r.timestamp.toISOString().slice(0, 10)}`, UUID_NAMESPACE_DNS),
-        assetId,
-        symbol,
-        price: r.close,
-        volume: r.volume,
-        timestamp: r.timestamp,
-      }));
-      await bulkInsertPriceHistory(rows);
-      return rows.length;
-    } catch (e) {
-      logger.warn({ operation: "backfillHistory", symbol, provider: candidate, err: e }, "history failed");
-    }
+      const rows = await fetcher(symbol,"1y","1d");
+      const daily = new Map<string,HistoryRow>();
+      for (const row of rows) {
+        if (!Number.isFinite(row.close) || row.close <= 0 || !Number.isFinite(row.timestamp.getTime()) || row.timestamp.getTime() > Date.now()) continue;
+        const key = row.timestamp.toISOString().slice(0,10);
+        if (!daily.has(key) || row.timestamp > daily.get(key)!.timestamp) daily.set(key,row);
+      }
+      if (daily.size) return [...daily.values()].sort((a,b) => a.timestamp.getTime()-b.timestamp.getTime());
+    } catch (error) { logger.warn({event:"market.history_failed",symbol,provider:name,err:error},"History provider failed; trying eligible fallback"); }
   }
-  return 0;
+  return [];
+}
+
+/** Persist one year of valid daily observations with deterministic per-session IDs. */
+export async function backfillHistory(assetId: string, symbol: string, providerName: string): Promise<number> {
+  const histRows = await fetchDailyHistory(symbol,providerName);
+  const rows:PriceHistoryRow[] = histRows.map(row => ({id:uuidv5(`${symbol}-${row.timestamp.toISOString().slice(0,10)}`,UUID_NAMESPACE_DNS),assetId,symbol,price:row.close,volume:row.volume,timestamp:row.timestamp}));
+  await bulkInsertPriceHistory(rows);
+  return rows.length;
 }

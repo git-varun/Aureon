@@ -417,3 +417,21 @@ test('crypto context loads automatically and failed refresh retains the visible 
     await expect(section.getByRole('alert')).toContainText('Showing the previous observation');
     await expect(section.getByText('60.0%',{exact:true})).toBeVisible();
 });
+
+test('previous-close observations are labelled in asset quote provenance', async ({page}) => {
+    await fixture(page);
+    await page.route('**/api/v1/assets/AAPL/quote', route => route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({symbol:'AAPL',price:100,last_price:100,currency:'USD',source:'Massive',price_kind:'previous_close',last_updated:'2026-11-17T14:30:00Z'})}));
+    await page.goto('/assets/AAPL');
+    await expect(page.getByText('Massive · Previous close', {exact:false})).toBeVisible();
+});
+
+test('unavailable FX never uses fixed historical or parity conversion rates', async ({page}) => {
+    await fixture(page);
+    await page.goto('/assets/AAPL');
+    const result = await page.evaluate(async () => {
+        const {fmtMoneyWith,convert} = await import('/src/pages/aureon/marketData.js');
+        return {missing:fmtMoneyWith(10,'USD','INR',{INR:1}),same:fmtMoneyWith(10,'USD','USD',{INR:1}),
+            unsupported:Number.isNaN(convert(10,'XYZ','INR',{INR:1})),observed:convert(1,'USD','INR',{INR:1,USD:0.01})};
+    });
+    expect(result).toEqual({missing:'—',same:'$10.00',unsupported:true,observed:100});
+});

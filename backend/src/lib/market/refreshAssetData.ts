@@ -20,7 +20,7 @@ export async function refreshAssetData(symbolRaw: string) {
     const records=await getAllNavRecords();
     const record=records.get(symbol.replace(/_MF$/,""));
     if(!record)throw new Error("No AMFI record for this exact ISIN; do not substitute a similarly named fund or share class");
-    await saveQuote("amfi",{symbol,price:record.nav,currency:"INR",volume:null,timestamp:record.date,provider:"amfi"});
+    await saveQuote("amfi",{symbol,price:record.nav,currency:"INR",volume:null,timestamp:record.date,priceKind:"nav",retrievedAt:new Date(),provider:"amfi"});
     const history=await getSchemeHistory(record.schemeCode);
     await bulkInsertPriceHistory(history.filter(p=>p.date.getTime()>=Date.now()-1825*86400000).map(p=>({id:uuidv5(`${symbol}-${p.date.toISOString().slice(0,10)}`,uuidv5.DNS),assetId:asset.id,symbol,price:p.nav,volume:null,timestamp:p.date})));
     await prisma.asset.update({where:{id:asset.id},data:{isTracked:true}});
@@ -37,10 +37,11 @@ export async function refreshAssetData(symbolRaw: string) {
     fundamentals: async () => {
       if (!["equity", "crypto", "stablecoin"].includes(asset.assetClass)) return "not_applicable";
       await refreshAssetFundamentals(symbol, asset.id, asset.assetClass);
-      return "updated";
+      const result = await prisma.assetFundamentals.findUnique({where:{assetId:asset.id},select:{lastRefreshError:true}});
+      return result?.lastRefreshError ? "partial" : "updated";
     },
     history: async () => {
-      if (!supported || asset.assetClass === "crypto_futures") return "not_applicable";
+      if (!supported) return "not_applicable";
       return await backfillHistory(asset.id, symbol, provider) > 0 ? "updated" : "unavailable";
     },
     news: async () => supported ? (await fetchAndStore(symbol) > 0 ? "updated" : "no_new_articles") : "not_applicable",

@@ -44,7 +44,7 @@ async function refreshTrackedCryptoBulk(symbols: string[]): Promise<void> {
   if (symbolToId.size === 0) return;
 
   const ids = [...new Set(symbolToId.values())].sort();
-  let quotesById: Record<string, { price: number; volume: number | null }>;
+  let quotesById: Record<string, { price: number; volume: number | null; timestamp: Date }>;
   try {
     quotesById = await getQuotesByIds(ids);
   } catch (e) {
@@ -55,7 +55,6 @@ async function refreshTrackedCryptoBulk(symbols: string[]): Promise<void> {
     return;
   }
 
-  const now = new Date();
   let quoted = 0;
   let failed = 0;
   for (const [symbol, id] of symbolToId) {
@@ -65,9 +64,9 @@ async function refreshTrackedCryptoBulk(symbols: string[]): Promise<void> {
       await recordFailureStandalone("coingecko", symbol, `no quote returned by CoinGecko bulk refresh for id ${id}`);
       continue;
     }
-    const quote: NormalizedQuote = { symbol, provider: "coingecko", timestamp: now, price: data.price, volume: data.volume, currency: null };
+    const quote: NormalizedQuote = { symbol, provider: "coingecko", timestamp: data.timestamp, retrievedAt:new Date(), priceKind:"quote", price: data.price, volume: data.volume, currency: "USD" };
     const assetId = await saveQuote("coingecko", quote);
-    await prisma.$transaction((tx) => recordPriceHistory(tx, assetId, symbol, data.price, now));
+    await prisma.$transaction((tx) => recordPriceHistory(tx, assetId, symbol, data.price, data.timestamp));
     await watchlistAlertsQueue.add("evaluateWatchlistAlerts", { symbol });
     quoted += 1;
   }

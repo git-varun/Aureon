@@ -1,6 +1,6 @@
 import { prisma } from "../prisma";
 import { resolvePositionsPriceMap } from "./prices";
-import { getFxRates } from "./fx";
+import { getFxRates, convertWithFx } from "./fx";
 import { clampTrendDates, getPortfolioStateAtDate, indexPriceHistoryByAsset } from "./ai/intelligence";
 
 export interface SnapshotResult {
@@ -27,7 +27,7 @@ export async function generatePortfolioSnapshot(portfolioId: string): Promise<Sn
   const prices = await resolvePositionsPriceMap(positions);
 
   const fxRates = await getFxRates();
-  const convertToInr = (amount:number,currency:string) => amount * (fxRates[currency] ?? 1);
+  const convertToInr = (amount:number,currency:string) => convertWithFx(amount,currency,fxRates);
   let marketValue = 0;
   let totalInvested = 0;
 

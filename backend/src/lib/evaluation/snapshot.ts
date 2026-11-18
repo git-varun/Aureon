@@ -1,4 +1,3 @@
-import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
 import { Prisma } from "../../generated/prisma";
 import type { TechnicalIndicators } from "../marketProviders/yahoo";
@@ -24,17 +23,13 @@ export interface AssetSnapshotResult {
  * branch), it just upserts a snapshot with a null price. Matching the real
  * code, not the stale docstring.
  *
- * PriceHistory.id here is a random uuid4, not the uuid5(symbol+date) dedup
- * convention used by ingestQuote/seedPriceHistory/refreshMutualFundNavs —
- * matches Python's asset_snapshot.py exactly (a real, pre-existing
- * inconsistency in the Python source, not something to "fix" while porting:
- * every process_asset_snapshot run adds a fresh row, same day or not). */
+ * Price history is written by ingestion using the provider observation time.
+ * Re-evaluating a snapshot must not fabricate another price observation.
+ */
 export async function buildAssetSnapshot(assetId: string, indicators: Partial<TechnicalIndicators>): Promise<AssetSnapshotResult> {
   const quote = await prisma.latestQuote.findFirst({ where: { assetId } });
   const fundamentals = await prisma.assetFundamentals.findUnique({where: {assetId}});
   const price = quote?.price != null ? Number(quote.price) : null;
-  const volume = quote?.volume != null ? Number(quote.volume) : null;
-  const symbol = quote?.symbol ?? null;
 
   const rsiVal = indicators.rsi ?? null;
   const momentumVal = rsiVal !== null ? rsiVal / 100.0 : null;
@@ -69,12 +64,6 @@ export async function buildAssetSnapshot(assetId: string, indicators: Partial<Te
       updatedAt: now,
     },
   });
-
-  if (price !== null && symbol !== null) {
-    await prisma.priceHistory.create({
-      data: { id: uuidv4(), assetId, symbol, price, volume, timestamp: now },
-    });
-  }
 
   return {
     asset_id: updated.assetId,

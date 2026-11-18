@@ -72,11 +72,11 @@ export const V4Provider = ({ children }) => {
     });
 
     /* Live FX rates from the backend (GET /market/fx-rates) — the same rate
-       source the snapshot's toInr conversion uses, so client-rendered values
-       don't diverge from server-computed ones. Base: INR. Falls back to static
-       constants only if our own backend is unreachable. */
+       source the snapshot's toInr conversion uses. Unavailable conversions
+       stay unavailable rather than using fixed historical constants. */
     const fxQuery = useQuery({queryKey:['fx-rates'],queryFn:apiService.getFxRates,staleTime:60000,refetchInterval:300000});
     const fxRates = fxQuery.data?.rates ?? null;
+    useEffect(() => { window.__aureonFxRates = fxRates; }, [fxRates]);
 
     useEffect(() => {
         window.__aureonCurrency = currency;
@@ -143,7 +143,7 @@ export const V4Provider = ({ children }) => {
         }).finally(() => setRunning(rs => rs.filter(r => r.runId !== runId)));
     }, [queryClient, activePortfolioId]);
 
-    const value = {currency, setCurrency, fxRates: effectiveRates, fxSource:fxQuery.data?.source ?? 'fallback', running: activeRuns, jobHistory: allJobHistory, runJob};
+    const value = {currency, setCurrency, fxRates: effectiveRates, fxSource:fxQuery.data?.source ?? 'unavailable', running: activeRuns, jobHistory: allJobHistory, runJob};
 
     return (
         <V4Context.Provider value={value}>

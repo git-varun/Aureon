@@ -1,4 +1,7 @@
+import { observationTime } from "./normalization";
+import { marketFetch } from "./providerHttp";
 import YahooFinance from "yahoo-finance2";
+import { logger } from "../logger";
 import {ProviderError} from "../errors";
 import {toPythonIsoString} from "../tz";
 import type {NormalizedNews, NormalizedQuote} from "./types";
@@ -16,7 +19,7 @@ export interface YahooSearchNewsItem {
 
 const yf = new YahooFinance({
   suppressNotices:["yahooSurvey"],YF_QUERY_HOST:"query1.finance.yahoo.com",queue:{concurrency:2,interval:100},
-  fetch:(input,init)=>globalThis.fetch(input,{...init,signal:init?.signal?AbortSignal.any([init.signal,AbortSignal.timeout(8000)]):AbortSignal.timeout(8000)}),
+  fetch:(input,init)=>marketFetch("yahoo", input,{...init,signal:init?.signal?AbortSignal.any([init.signal,AbortSignal.timeout(8000)]):AbortSignal.timeout(8000)}),
 });
 
 // LSE (and a handful of other UK-linked listings) quote in pence, not
@@ -80,7 +83,7 @@ export async function getMarketChart(symbol: string, days: number) {
   if (pending) return pending;
   const request = (async () => {
     const params = days === 1 ? "range=1d&interval=5m" : `period1=${Math.floor(Date.now() / 1000) - days * 86400}&period2=${Math.floor(Date.now() / 1000)}&interval=1d`;
-    const response = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${params}`, {headers: {"User-Agent": "Mozilla/5.0"}, signal: AbortSignal.timeout(8000)});
+    const response = await marketFetch("yahoo", `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${params}`, {headers: {"User-Agent": "Mozilla/5.0"}, signal: AbortSignal.timeout(8000)});
     if (!response.ok) throw new ProviderError(`Yahoo chart HTTP ${response.status}`);
     const body = await response.json() as {chart?: {result?: YahooChartResult[] | null}};
     const result = body.chart?.result?.[0];
@@ -108,7 +111,7 @@ const PROVIDER_NAME = "yahoo";
 /** Port of YahooAdapter.get_quote. */
 export async function getQuote(symbol: string): Promise<NormalizedQuote> {
   // The public chart endpoint avoids the SDK's crumb/query2 dependency.
-  try {const data=(await getMarketChart(symbol,1)).quote;if(data.price != null && data.price>0)return {symbol,provider:PROVIDER_NAME,timestamp:data.last_updated?new Date(data.last_updated):new Date(),price:data.price,volume:data.volume,currency:data.currency};}catch{ /* Retain the configured SDK fallback. */ }
+  try {const data=(await getMarketChart(symbol,1)).quote;if(data.price != null && data.price>0)return {symbol,provider:PROVIDER_NAME,timestamp:observationTime(data.last_updated,"iso"),retrievedAt:new Date(),priceKind:"quote",price:data.price,volume:data.volume,currency:data.currency};}catch{ /* Retain the configured SDK fallback. */ }
   try {
     const q = await yf.quote(symbol);
     const rawPrice = q.currentPrice ?? q.regularMarketPrice ?? q.ask ?? q.bid ?? q.regularMarketPreviousClose;
@@ -118,7 +121,9 @@ export async function getQuote(symbol: string): Promise<NormalizedQuote> {
     return {
       symbol,
       provider: PROVIDER_NAME,
-      timestamp: new Date(),
+      timestamp: observationTime(q.regularMarketTime, "iso"),
+      retrievedAt: new Date(),
+      priceKind: "quote",
       price,
       volume: volume || null,
       currency,
@@ -394,29 +399,6 @@ export async function getPriceHistory(symbol: string, period: string = "3mo", in
   }
 }
 
-/** Raw v8/finance/chart fetch with a native Yahoo `range` shorthand (e.g.
- * "1mo"), bypassing yahoo-finance2's chart() wrapper entirely — that wrapper
- * only accepts explicit period1/period2 dates, which cannot reproduce
- * yfinance's `ticker.history(period="1mo")` window exactly (a calendar-day
- * approximation desyncs the row count from Yahoo's own "1mo" range by
- * exactly the amount that then shifts every value of a recursive/stateful
- * EMA — confirmed live, see getTechnicalIndicators's doc comment). No
- * crumb/cookie needed: this endpoint answers an anonymous request with the
- * same `User-Agent` header nse_direct's live-quote path already uses. */
-async function fetchAdjustedCloses(symbol: string, range: string): Promise<Array<number | null>> {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`;
-  const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(15_000) });
-  if (!res.ok) throw new ProviderError(`Yahoo chart HTTP ${res.status} for ${symbol}`);
-  const data = (await res.json()) as {
-    chart: {
-      result: Array<{ indicators: { quote: Array<{ close: Array<number | null> }>; adjclose?: Array<{ adjclose: Array<number | null> }> } }> | null;
-    };
-  };
-  const result = data.chart.result?.[0];
-  if (!result) throw new ProviderError(`Yahoo chart: no data for ${symbol}`);
-  return result.indicators.adjclose?.[0]?.adjclose ?? result.indicators.quote[0].close;
-}
-
 /** Port of pandas' `.ewm(..., adjust=False).mean()` with its default
  * `ignore_na=False`: a null/NaN input carries the previous output forward
  * *unchanged* (the recurrence step is skipped entirely for that index), not
@@ -515,7 +497,7 @@ export interface TechnicalIndicators {
   sentiment: null;
   action: "BUY" | "SELL" | "HOLD" | null;
   trend: "Overbought" | "Oversold" | "Neutral" | null;
-  source: "yfinance" | "unavailable";
+  source: "yfinance" | "stored_history" | "unavailable";
   news_timestamp: number | null;
 }
 
@@ -524,45 +506,24 @@ const UNAVAILABLE_INDICATORS: TechnicalIndicators = {
   action: null, trend: null, source: "unavailable", news_timestamp: null,
 };
 
-/** Port of YahooAdapter.get_technical_indicators. Swallows failures into the
- * same "unavailable" shape Python returns (this is a best-effort enrichment
- * call in the asset-evaluation chain, not one that should abort the chain).
- *
- * news_timestamp diverges from Python by construction: Python reads
- * `ticker.news` (yfinance's dedicated news accessor); this reuses getNews's
- * `yf.search(symbol).news` results (a different, already-ported Yahoo
- * endpoint — see getNews's own doc comment on why search results need
- * relatedTickers filtering that `ticker.news` doesn't). Flagged, not
- * silently approximated — no Node equivalent of `ticker.news` is ported. */
+/** Compatibility entry point for scheduled jobs. Use the same stored daily
+ * observations and calculation policy as Terminal, without another provider request. */
 export async function getTechnicalIndicators(symbol: string): Promise<TechnicalIndicators> {
   try {
-    const closes = await fetchAdjustedCloses(symbol, "1mo");
-    if (closes.length < 14) return UNAVAILABLE_INDICATORS;
-
-    const rsiVal = computeRsi(closes);
-    const macdPair = computeMacd(closes);
-    const volatilityVal = computeVolatility(closes);
-    if (macdPair == null) return UNAVAILABLE_INDICATORS;
-    const [macdVal, macdSig] = macdPair;
-
-    const action = rsiVal == null ? null : rsiVal > 70 ? "SELL" : rsiVal < 30 ? "BUY" : "HOLD";
-    const trend = rsiVal == null ? null : rsiVal > 70 ? "Overbought" : rsiVal < 30 ? "Oversold" : "Neutral";
-
-    let newsTimestamp: number | null = null;
+    const {getTechnicalsFromHistory} = await import("../market/assets");
+    const data = await getTechnicalsFromHistory(symbol);
+    const rsi = data.rsi;
+    let newsTimestamp:number|null = null;
     try {
-      const news = await getNews(symbol);
-      if (news.length > 0) {
-        newsTimestamp = Math.max(...news.map((n) => Math.floor(n.publishedAt.getTime() / 1000)));
-      }
-    } catch {
-      // Matches Python's outer try/except: a news-fetch failure degrades
-      // news_timestamp to null, not the whole indicators call.
-    }
-
-    return { rsi: rsiVal, macd: macdVal, macd_signal: macdSig, volatility: volatilityVal, sentiment: null, action, trend, source: "yfinance", news_timestamp: newsTimestamp };
-  } catch {
-    return UNAVAILABLE_INDICATORS;
-  }
+      const {getRecentNews} = await import("../news/news");
+      const news = await getRecentNews(symbol,1);
+      if (news[0]?.published_at) newsTimestamp = Math.floor(new Date(news[0].published_at).getTime()/1000);
+    } catch { /* News coverage is independent from technical calculations. */ }
+    return {rsi,macd:data.macd,macd_signal:data.macd_signal,volatility:data.volatility,sentiment:null,
+      action:rsi == null ? null : rsi > 70 ? "SELL" : rsi < 30 ? "BUY" : "HOLD",
+      trend:rsi == null ? null : rsi > 70 ? "Overbought" : rsi < 30 ? "Oversold" : "Neutral",
+      source:"stored_history",news_timestamp:newsTimestamp};
+  } catch { return UNAVAILABLE_INDICATORS; }
 }
 
 /** Port of YahooAdapter.get_news / _parse_yahoo_news_item. yahoo-finance2's
@@ -638,7 +599,9 @@ export async function getNews(symbol: string): Promise<NormalizedNews[]> {
     // an article surfaced by a company-name search still has to carry this
     // exact symbol in relatedTickers (e.g. rejects HDFC Bank ADR articles
     // tagged "HDB" instead of "HDFCBANK.NS") — no alias/fuzzy matching added.
-    return filterYahooSearchNews(result.news ?? [], symbol);
+    const articles = filterYahooSearchNews(result.news ?? [], symbol);
+    logger.info({event:"news.relevance_filtered",provider:PROVIDER_NAME,symbol,raw_count:result.news?.length ?? 0,retained_count:articles.length,rejected_count:(result.news?.length ?? 0)-articles.length,match_policy:"exact_related_ticker"},"News relevance filter completed");
+    return articles;
   } catch (e) {
     throw new ProviderError(`Yahoo get_news failed for ${symbol}: ${(e as Error).message}`);
   }
@@ -646,7 +609,7 @@ export async function getNews(symbol: string): Promise<NormalizedNews[]> {
 
 export async function healthCheck(): Promise<boolean> {
   try {
-    await yf.quote("AAPL");
+    await getQuote("AAPL");
     return true;
   } catch {
     return false;

@@ -1,0 +1,272 @@
+{
+  "completed_at": "2026-11-18T11:50:08.799Z",
+  "scope": "Existing tracked assets in the local application database; no holdings or provider settings changed",
+  "results": [
+    {
+      "symbol": "AADHARHFC.NS",
+      "rows": 248,
+      "duration_ms": 423,
+      "sample_size": 249,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "^BSESN",
+      "rows": 247,
+      "duration_ms": 435,
+      "sample_size": 247,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "360ONE.NS",
+      "rows": 247,
+      "duration_ms": 309,
+      "sample_size": 248,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "AAVAS.NS",
+      "rows": 248,
+      "duration_ms": 298,
+      "sample_size": 249,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "^GSPC",
+      "rows": 251,
+      "duration_ms": 314,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "BTC-USD",
+      "rows": 366,
+      "duration_ms": 383,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "^IXIC",
+      "rows": 251,
+      "duration_ms": 295,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "^NSEBANK",
+      "rows": 247,
+      "duration_ms": 279,
+      "sample_size": 247,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "^CNXIT",
+      "rows": 247,
+      "duration_ms": 278,
+      "sample_size": 247,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "^FTSE",
+      "rows": 254,
+      "duration_ms": 279,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "^NSEI",
+      "rows": 247,
+      "duration_ms": 297,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ARB-USD",
+      "rows": 366,
+      "duration_ms": 347,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ABB.NS",
+      "rows": 248,
+      "duration_ms": 294,
+      "sample_size": 249,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "5PAISA.NS",
+      "rows": 248,
+      "duration_ms": 277,
+      "sample_size": 249,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "AARTIDRUGS.NS",
+      "rows": 248,
+      "duration_ms": 304,
+      "sample_size": 249,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "^N225",
+      "rows": 243,
+      "duration_ms": 299,
+      "sample_size": 243,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "OP-USD",
+      "rows": 366,
+      "duration_ms": 446,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ETH-USD",
+      "rows": 366,
+      "duration_ms": 576,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ABSLAMC.NS",
+      "rows": 248,
+      "duration_ms": 289,
+      "sample_size": 249,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "AINF",
+      "rows": 65,
+      "duration_ms": 169,
+      "sample_size": 66,
+      "sma_200_available": false
+    },
+    {
+      "symbol": "LINK-USD",
+      "rows": 366,
+      "duration_ms": 435,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ABBOTINDIA.NS",
+      "rows": 248,
+      "duration_ms": 322,
+      "sample_size": 249,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "AAVE-USD",
+      "rows": 366,
+      "duration_ms": 422,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ABCL",
+      "rows": 251,
+      "duration_ms": 282,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "A",
+      "rows": 251,
+      "duration_ms": 308,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ACMESOLAR.NS",
+      "rows": 248,
+      "duration_ms": 257,
+      "sample_size": 249,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "AIQ",
+      "rows": 251,
+      "duration_ms": 340,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ABCAPITAL.NS",
+      "rows": 248,
+      "duration_ms": 379,
+      "sample_size": 249,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ADANIENSOL.NS",
+      "rows": 248,
+      "duration_ms": 274,
+      "sample_size": 249,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ACHP",
+      "rows": 24,
+      "duration_ms": 112,
+      "sample_size": 25,
+      "sma_200_available": false
+    },
+    {
+      "symbol": "AAOI",
+      "rows": 251,
+      "duration_ms": 322,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ABBV",
+      "rows": 251,
+      "duration_ms": 320,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "AAPL",
+      "rows": 251,
+      "duration_ms": 373,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ABT",
+      "rows": 251,
+      "duration_ms": 354,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ACLS",
+      "rows": 251,
+      "duration_ms": 287,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ADANIPOWER.NS",
+      "rows": 248,
+      "duration_ms": 393,
+      "sample_size": 249,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ACMR",
+      "rows": 251,
+      "duration_ms": 301,
+      "sample_size": 250,
+      "sma_200_available": true
+    },
+    {
+      "symbol": "ADANIGREEN.NS",
+      "rows": 248,
+      "duration_ms": 468,
+      "sample_size": 249,
+      "sma_200_available": true
+    }
+  ]
+}

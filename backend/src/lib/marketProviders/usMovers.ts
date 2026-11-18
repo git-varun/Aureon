@@ -1,3 +1,4 @@
+import { marketFetch } from "./providerHttp";
 import type {MoverOut} from '../market/market';
 type Snapshot={rows:MoverOut[];as_of:string|null;warning:string|null};
 let cache:{expires:number;data:Snapshot}|null=null;
@@ -20,7 +21,7 @@ export async function getUSMovers():Promise<Snapshot>{
  if(pending)return pending;
  pending=(async()=>{
   const ids=['day_gainers','day_losers'] as const;
-  const responses=await Promise.allSettled(ids.map(async id=>{const r=await fetch(`https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=${id}&count=5&region=US&lang=en-US`,{headers:{'user-agent':'Mozilla/5.0'},signal:AbortSignal.timeout(2500)});if(!r.ok)throw new Error(`HTTP ${r.status}`);return parseUSMovers(await r.json(),id);}));
+  const responses=await Promise.allSettled(ids.map(async id=>{const r=await marketFetch("yahoo", `https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved?scrIds=${id}&count=5&region=US&lang=en-US`,{headers:{'user-agent':'Mozilla/5.0'},signal:AbortSignal.timeout(2500)});if(!r.ok)throw new Error(`HTTP ${r.status}`);return parseUSMovers(await r.json(),id);}));
   const rows=responses.flatMap(r=>r.status==='fulfilled'?r.value:[]);
   const data={rows,as_of:rows.map(r=>r.as_of!).sort().at(-1)||null,warning:responses.some(r=>r.status==='rejected')?'US provider snapshot incomplete; available stored observations are also shown':null};
   cache={expires:Date.now()+60000,data};return data;

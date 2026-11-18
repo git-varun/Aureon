@@ -50,7 +50,7 @@ export function buildCandidateNames(providerName: string, symbol: string): strin
     candidateNames = candidateNames.filter((c) => c !== "yahoo");
   }
   if (isNonUsExchangeSymbol(symbol)) {
-    candidateNames = candidateNames.filter((c) => c !== "finnhub");
+    candidateNames = candidateNames.filter((c) => !["finnhub","polygon","twelvedata","alphavantage"].includes(c));
   }
   return candidateNames;
 }
@@ -103,11 +103,18 @@ export async function ingestQuote(providerName: string, symbol: string): Promise
   try {
     for (const name of chain) {
       lastAttemptedProvider = name;
+      const started = performance.now();
       try {
-        quote = await getQuoteFor(name, symbol);
+        const candidate = await getQuoteFor(name, symbol);
+        if (!Number.isFinite(candidate.price) || candidate.price <= 0 || !Number.isFinite(candidate.timestamp.getTime())) {
+          throw new ProviderError(`${name}: invalid normalized quote`);
+        }
+        quote = candidate;
+        logger.info({event:"market.quote_normalized",provider:name,symbol,duration_ms:Math.round(performance.now()-started),observed_at:quote.timestamp.toISOString(),price_kind:quote.priceKind ?? "quote"},"Market quote validated");
         break;
       } catch (e) {
         if (!(e instanceof ProviderError)) throw e;
+        logger.warn({event:"market.quote_rejected",provider:name,symbol,duration_ms:Math.round(performance.now()-started)},"Quote provider failed; trying eligible fallback");
         lastError = e;
       }
     }

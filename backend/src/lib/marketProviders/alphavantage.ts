@@ -1,3 +1,5 @@
+import { positivePrice, nonnegativeVolume, observationTime } from "./normalization";
+import { marketFetch } from "./providerHttp";
 import { ConfigurationError, ProviderError } from "../errors";
 import { getDecryptedKey } from "../settings/providers";
 import { tryConsumeProviderBudget, getCachedStatement, cacheStatement } from "./redisRateLimit";
@@ -51,7 +53,7 @@ async function get(params: Record<string, string>, symbol: string): Promise<Reco
   await checkBudget();
   const url = new URL(BASE_URL);
   for (const [k, v] of Object.entries({ ...params, apikey: apiKey })) url.searchParams.set(k, v);
-  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  const res = await marketFetch("alphavantage", url, { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = (await res.json()) as Record<string, unknown>;
   if ("Information" in data || "Error Message" in data || "Note" in data) {
@@ -71,10 +73,14 @@ export async function getQuote(symbol: string): Promise<NormalizedQuote> {
     return {
       symbol,
       provider: PROVIDER_NAME,
-      timestamp: new Date(),
-      price: Number(price),
-      volume: volume ? Number(volume) : null,
-      currency: null,
+      // Daily endpoint: retain its trading date, never the retrieval time.
+      timestamp: observationTime(`${quote["07. latest trading day"]}T00:00:00.000Z`, "iso"),
+      retrievedAt: new Date(),
+      timestampBasis: "trading_date",
+      priceKind: "previous_close",
+      price: positivePrice(price),
+      volume: nonnegativeVolume(volume),
+      currency: "USD",
     };
   } catch (e) {
     if (e instanceof ProviderError) throw e;
@@ -97,6 +103,7 @@ export async function getFundamentals(symbol: string): Promise<Record<string, un
       throw new ProviderError(`No fundamentals returned from Alpha Vantage for symbol ${symbol}`);
     }
     return {
+      field_observed_at: Object.fromEntries(["roe","profit_margin"].map(field => [field, typeof data.LatestQuarter === "string" ? data.LatestQuarter : null])),
       trailing_pe: num(data, "PERatio"),
       price_to_book: num(data, "PriceToBookRatio"),
       roe: num(data, "ReturnOnEquityTTM"),
@@ -134,16 +141,6 @@ export async function getStatement(symbol: string, statementType: StatementType)
 }
 
 export async function healthCheck(): Promise<boolean> {
-  const apiKey = await resolvedKey();
-  if (!apiKey) return false;
-  try {
-    const url = new URL(BASE_URL);
-    url.searchParams.set("function", "GLOBAL_QUOTE");
-    url.searchParams.set("symbol", "AAPL");
-    url.searchParams.set("apikey", apiKey);
-    const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
-    return res.status === 200;
-  } catch {
-    return false;
-  }
+  // Use the same parser and budget as a quote; HTTP 200 can contain quota errors.
+  try { await getQuote("AAPL"); return true; } catch { return false; }
 }
