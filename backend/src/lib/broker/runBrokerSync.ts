@@ -84,19 +84,32 @@ export async function refreshQuotesAndSnapshots(jobName: string): Promise<void> 
   }
 }
 
-/** Port of _run_broker_sync's per-portfolio apply loop — applies already-
- * fetched holdings to every portfolio via `applyFn`, catching and logging
- * per-portfolio failures (one bad portfolio must not abort the others). */
+/** Apply fetched broker data independently to each portfolio. Failed writes
+ * must reach the JobLog rather than becoming a successful empty sync. */
 export async function applyHoldingsToAllPortfolios(
   jobName: string,
   applyFn: (portfolioId: string) => Promise<SyncResult>,
-): Promise<void> {
-  for (const portfolioId of await listPortfolioIds()) {
+): Promise<{ portfolios_synced: number; synced_holdings: number; removed: number; imported_trades: number }> {
+  const portfolioIds = await listPortfolioIds();
+  if (!portfolioIds.length) throw new Error("No portfolios available for broker sync");
+  const summary = { portfolios_synced: 0, synced_holdings: 0, removed: 0, imported_trades: 0 };
+  const failures: string[] = [];
+  for (const portfolioId of portfolioIds) {
     try {
-      await applyFn(portfolioId);
-      logger.info({ job: jobName, portfolioId }, "holdings synced");
+      const result = await applyFn(portfolioId);
+      summary.portfolios_synced++;
+      summary.synced_holdings += result.synced_holdings;
+      summary.removed += result.removed;
+      summary.imported_trades += result.imported_trades ?? 0;
+      logger.info({ event: "broker.portfolio_saved", job: jobName, portfolioId, ...result }, "holdings synced");
     } catch (e) {
-      logger.warn({ job: jobName, portfolioId, err: e }, "sync failed");
+      const code = e && typeof e === "object" && "code" in e && typeof e.code === "string" ? e.code : "write_error";
+      failures.push(code);
+      logger.error({ event: "broker.portfolio_save_failed", job: jobName, portfolioId, err: e }, "broker persistence failed");
     }
   }
+  if (failures.length) {
+    throw new Error(`${jobName}: failed to save ${failures.length} of ${portfolioIds.length} portfolios (${[...new Set(failures)].join(", ")}); ${summary.portfolios_synced} saved. Check application logs for details.`);
+  }
+  return summary;
 }

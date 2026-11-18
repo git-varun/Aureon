@@ -8,7 +8,7 @@ import { wrapJobExecution } from "../lib/jobs/wrapJobExecution";
 import { logger } from "../lib/logger";
 
 /** Port of _run_broker_sync("sync_binance", "binance", "sync_binance_holdings"). */
-async function runSyncBinance(): Promise<void> {
+async function runSyncBinance() {
   const creds = await resolveProviderCredentials("binance", ["api_key", "api_secret"]);
   if (creds === null) {
     logger.warn({ job: "sync_binance", provider: "binance" }, "skipped — provider is not configured/enabled");
@@ -48,13 +48,24 @@ async function runSyncBinance(): Promise<void> {
   // prisma.$transaction's 5s window.
   const transferPrices = await resolveTransferPrices(holdings.deposits ?? [], holdings.withdrawals ?? []);
 
-  await applyHoldingsToAllPortfolios("sync_binance", async (portfolioId) => {
-    const result = await prisma.$transaction((tx) => syncBinanceHoldings(tx, portfolioId, holdings, transferPrices));
+  const summary = await applyHoldingsToAllPortfolios("sync_binance", async (portfolioId) => {
+    // Keep larger broker ledgers atomic within a bounded two-minute budget.
+    // Binance requests and transfer price lookups are completed above.
+    const result = await prisma.$transaction(
+      (tx) => syncBinanceHoldings(tx, portfolioId, holdings, transferPrices),
+      { maxWait: 10000, timeout: 120000 },
+    );
     await invalidatePortfolioCaches(portfolioId);
     return result;
   });
 
   await refreshQuotesAndSnapshots("sync_binance");
+  return { ...summary, counts_scope: "Saved counts are summed across portfolios; holdings count covers Spot/Earn snapshots.", fetched: {
+    spot_balances: holdings.spot.length,
+    earn_positions: holdings.earn.length,
+    futures_usdm_positions: holdings.futures_usdm.length,
+    futures_coinm_positions: holdings.futures_coinm.length,
+  } };
 }
 
 /** Port of sync_binance_task. */
