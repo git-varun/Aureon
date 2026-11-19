@@ -249,29 +249,15 @@ export default function RecommendationsFeed({ tabState, onRetry, onExplain, onVi
       <CalibrationStrip />
 
       {/* Stats + filters bar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 20, paddingBottom: 16, marginBottom: 16, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-        {/* Left: stat counters */}
-        <div>
-          <div style={{ fontSize: 9.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600 }}>Active</div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 28, fontWeight: 500, color: 'var(--ink-00)', lineHeight: 1 }}>{active.length}</div>
-        </div>
-        <div>
-          <div style={{ fontSize: 9.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600 }}>Applied</div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 22, fontWeight: 500, color: 'var(--sage-500)' }}>{applied.length}</div>
-        </div>
-        <div>
-          <div style={{ fontSize: 9.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600 }}>Dismissed</div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 22, fontWeight: 500, color: 'var(--ink-40)' }}>{dismissed.length}</div>
-        </div>
-        <div style={{ flex: 1 }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingBottom: 16, marginBottom: 16, borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
         {/* Right: filters */}
-        <select value={filterStrength} onChange={e => setFilterStrength(e.target.value)} style={selStyle}>
+        <select aria-label="Recommendation confidence" value={filterStrength} onChange={e => setFilterStrength(e.target.value)} style={selStyle}>
           <option value="all">All confidence</option>
           <option value="High">High</option>
           <option value="Medium">Medium</option>
           <option value="Low">Low</option>
         </select>
-        <select value={filterAction} onChange={e => setFilterAction(e.target.value)} style={selStyle}>
+        <select aria-label="Recommendation action" value={filterAction} onChange={e => setFilterAction(e.target.value)} style={selStyle}>
           <option value="all">All actions</option>
           <option value="BUY">BUY</option>
           <option value="SELL">SELL</option>

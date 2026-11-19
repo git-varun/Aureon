@@ -1,4 +1,5 @@
 import GenerationFeedback from '@/components/aureon/decisions/GenerationFeedback';
+import styles from './Decisions.module.css';
 /* Aureon — Decisions hub (thin orchestrator). */
 import {apiService} from '@/api/apiService';
 import React, {useMemo, useState} from 'react';
@@ -99,33 +100,49 @@ export default function Decisions() {
     };
 
     const handleRetry = () => queryClient.invalidateQueries({queryKey: ["recommendations"]});
+    const view = DECISION_TABS.find(item=>item.id===tab);
+    const descriptions = {
+        recommendations:'Rule-based assessments from the available evidence. Review their inputs before recording a decision.',
+        signals:'Explore the observations and technical indicators behind your assessments.',
+        briefings:'Read saved AI research and generate a new portfolio briefing.',
+        outcomes:'Review the recorded outcomes of your decisions.',
+        'ai-performance':'See provider activity, generation history and AI usage.',
+        accuracy:'Explore dated evaluation windows for rule-engine predictions.',
+        history:'Find past recommendations and saved AI research.',
+    };
+    const handleTabKey = (event,index) => {
+        const keys=['ArrowLeft','ArrowRight','Home','End'];
+        if(!keys.includes(event.key))return;
+        event.preventDefault();
+        const next=event.key==='Home'?0:event.key==='End'?DECISION_TABS.length-1:(index+(event.key==='ArrowRight'?1:-1)+DECISION_TABS.length)%DECISION_TABS.length;
+        setTab(DECISION_TABS[next].id);
+        document.getElementById(`decision-tab-${DECISION_TABS[next].id}`)?.focus();
+    };
 
     return (
         <>
-            {['recommendations','signals'].includes(tab)&&<div style={{marginBottom:16}}><button className="du3-cta primary" onClick={generate} disabled={generating}>{generating?'Evaluating held assets…':'Generate signals & recommendations'}</button><GenerationFeedback result={generationResult}/></div>}
-<p className="research-note">Recommendations and briefings support your decisions. Signals, outcomes and accuracy provide evaluation; AI Usage shows provider activity. Recording a decision does not place a broker order.</p>
-            {/* Tab bar */}
-            <div role="tablist" style={{display: 'flex', alignItems: 'flex-end', gap: 22, borderBottom: '1px solid rgba(255,255,255,0.07)', marginBottom: 22, flexWrap: 'wrap'}}>
-                {DECISION_TABS.map(t => {
-                    const on = tab === t.id;
-                    const badge = t.getBadge?.({ active, signals });
-                    return (
-                        <button key={t.id} role="tab" aria-selected={on} onClick={() => setTab(t.id)}
-                            style={{display: 'flex', alignItems: 'center', gap: 7, padding: '0 2px 13px',
-                                background: 'transparent', border: 'none', borderBottom: '2px solid ' + (on ? 'var(--aurum-100)' : 'transparent'),
-                                color: on ? 'var(--ink-00)' : 'var(--ink-40)', fontFamily: 'var(--font-ui)', fontSize: 13.5,
-                                fontWeight: on ? 600 : 500, cursor: 'pointer', marginBottom: -1}}>
-                            <span>{t.label}</span>
-                            {badge != null && (
-                                <span style={{fontFamily: 'var(--font-mono)', fontSize: 10, padding: '2px 6px', borderRadius: 999,
-                                    background: on ? 'rgba(201,168,106,0.18)' : 'rgba(255,255,255,0.05)',
-                                    color: on ? 'var(--aurum-100)' : 'var(--ink-40)'}}>{badge}</span>
-                            )}
-                        </button>
-                    );
+            <header className={styles.header}>
+                <div><h1>Decisions</h1><p>Review research and keep a record of your decisions.</p></div>
+                <dl className={styles.counts}>
+                    <div><dt>To review</dt><dd>{loading || error ? '—' : active.length}</dd></div>
+                    <div><dt>Recorded</dt><dd>{loading || error ? '—' : applied.length}</dd></div>
+                </dl>
+            </header>
+            <div role="tablist" aria-label="Decision views" className={styles.tabs}>
+                {DECISION_TABS.map((t,index)=>{
+                    const on=tab===t.id,badge=t.getBadge?.({active,signals});
+                    return <button key={t.id} id={`decision-tab-${t.id}`} role="tab" aria-selected={on} aria-controls={`decision-panel-${t.id}`} tabIndex={on?0:-1} onKeyDown={event=>handleTabKey(event,index)} onClick={()=>setTab(t.id)} className={styles.tab}>
+                        <span>{t.label}</span>{badge != null && <span className={styles.badge}>{badge}</span>}
+                    </button>;
                 })}
             </div>
-
+            <section id={`decision-panel-${tab}`} role="tabpanel" aria-labelledby={`decision-tab-${tab}`} tabIndex={0} className={styles.panel}>
+                <div className={styles.viewHeader}>
+                    <div><h2>{view.label}</h2><p>{descriptions[tab]}</p></div>
+                    {['recommendations','signals'].includes(tab)&&<button className="du3-cta primary" onClick={generate} disabled={generating}>{generating?'Evaluating held assets…':'Generate signals & recommendations'}</button>}
+                </div>
+                {['recommendations','signals'].includes(tab)&&<GenerationFeedback result={generationResult}/>}
+                <p className={styles.note}>Recording a decision updates your history. It does not place a broker order.</p>
             {/* Tab content */}
             {tab === 'recommendations' && (
                 error ? (
@@ -163,6 +180,8 @@ export default function Decisions() {
             {tab === 'ai-performance' && <PerformanceTab tabState={tabStates['ai-performance']} onRetry={handleRetry} />}
             {tab === 'accuracy'       && <AccuracyTab tabState={tabStates.accuracy} onRetry={handleRetry} />}
             {tab === 'history'        && <DecisionHistoryTab tabState={tabStates.history} onRetry={handleRetry} />}
+
+            </section>
 
             {explainOpen && explainRec && (
                 <ExplainPanel

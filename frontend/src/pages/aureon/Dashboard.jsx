@@ -8,6 +8,9 @@ import { PortfolioDecisionUnit, ActionConfirmationModal, EmptyDecisions } from '
 import { useAureonData } from '@/hooks/useAureonData';
 import { usePortfolio } from '@/contexts/PortfolioContext';
 import { apiService } from '@/api/apiService';
+import {I} from '@/components/aureon/shell/icons';
+import {openResearchChat} from '@/components/aureon/shared/ChatContext';
+import s from '@/components/aureon/dashboard/Dashboard.module.css';
 
 import { PortfolioSummaryHero }     from '@/components/aureon/dashboard/PortfolioSummaryHero';
 import { PortfolioHealthCard }      from '@/components/aureon/dashboard/PortfolioHealthCard';
@@ -77,14 +80,39 @@ export default function Dashboard() {
   const confirmModal = () => { modal?.onConfirm?.(); setModal(null); };
 
   if (!loading && !error && !historyError && (!activePortfolioId || !historyLoading) && !holdings.length && !netWorth && !historySnapshots.some(s => Number(s.value) > 0)) return (
-    <section className="layer-1" style={{padding:28}}>
-      <h2>Start your portfolio</h2>
-      <p style={{color:'var(--ink-30)',lineHeight:1.6}}>Import holdings or record your first transaction to see portfolio value, performance and risk. You can explore markets without adding a holding.</p>
-      <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
-        <button className="du3-cta" onClick={()=>navigate('/settings#import-data')}>Import holdings</button>
-        <button className="du3-cta ghost" onClick={()=>navigate('/portfolio')}>Record a transaction</button>
-        <button className="du3-cta ghost" onClick={()=>navigate('/markets')}>Explore markets</button>
+    <section className={s.welcome} aria-label="Portfolio setup">
+      <div className={s.intro}>
+        <div className={s.introMain}>
+          <span className={s.state}>{I.portfolio} No holdings added</span>
+          <h1>Start your portfolio</h1>
+          <p>Bring your investments into one view. Import holdings or record your first transaction to see portfolio value, performance and risk.</p>
+          <div className={s.actions}>
+            <button className={s.primary} onClick={()=>navigate('/settings#import-data')}>Import holdings</button>
+            <button className={s.secondary} onClick={()=>navigate('/portfolio')}>Record a transaction</button>
+          </div>
+        </div>
+        <aside className={s.sources} aria-label="Supported portfolio sources">
+          <h2>What you can add</h2>
+          <ul>
+            <li><span className={s.sourceIcon} aria-hidden="true">{I.portfolio}</span><div><strong>Broker holdings</strong><small>Stocks, ETFs and crypto</small></div></li>
+            <li><span className={s.sourceIcon} aria-hidden="true">{I.activity}</span><div><strong>Fund statements</strong><small>Mutual funds and CAS statements</small></div></li>
+            <li><span className={s.sourceIcon} aria-hidden="true">{I.profile}</span><div><strong>Retirement records</strong><small>NPS and EPF statements</small></div></li>
+          </ul>
+        </aside>
       </div>
+      <div className={s.nextActions}>
+        <section className={s.nextAction}>
+          <div className={s.nextTitle}>{I.markets}<h2>Explore before you invest</h2></div>
+          <p>Search the asset catalog, compare available market data and open an asset in Terminal. No holding required.</p>
+          <button className={s.textAction} onClick={()=>navigate('/markets')}>Explore markets</button>
+        </section>
+        <section className={s.nextAction}>
+          <div className={s.nextTitle}>{I.recs}<h2>Research with AI</h2></div>
+          <p>Ask about your portfolio or open an asset to review its evidence with Aureon. Saved research stays separate from your transactions.</p>
+          <button className={s.textAction} onClick={openResearchChat}>Open research chat</button>
+        </section>
+      </div>
+      <p className={s.footnote}>{I.activity} Portfolio value and performance appear after you add holdings. You can explore markets and use AI research now.</p>
     </section>
   );
 

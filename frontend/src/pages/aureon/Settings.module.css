@@ -1,0 +1,11 @@
+.layout { display:flex; gap:20px; align-items:flex-start; }
+.navigation { width:182px; flex-shrink:0; position:sticky; top:0; }
+.content { flex:1; min-width:0; }
+.mobileNavigation { display:none; }
+@media(max-width:900px) {
+  .layout { display:block; }
+  .navigation { display:none; }
+  .content { width:100%; }
+  .mobileNavigation { display:flex; flex-direction:column; gap:8px; margin-bottom:20px; font-size:12px; color:var(--ink-30); }
+  .mobileNavigation select { width:100%; min-height:42px; padding:10px 12px; color:var(--ink-10); font:500 13px var(--font-ui); }
+}

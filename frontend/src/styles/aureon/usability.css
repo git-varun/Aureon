@@ -1,5 +1,5 @@
 /* Shared presentation improvements. Existing routes and data operations are unchanged. */
-.aureon-app { --ink-30:#b0b7c3; --ink-40:#929ba9; font-size:13px; }
+.aureon-app { --canvas:#0e131a; --canvas-raised:#171e27; --ink-30:#b0b7c3; --ink-40:#929ba9; font-size:13px; }
 .aureon-app :is(button,a,input,select,textarea,summary):focus-visible { outline:2px solid var(--aurum-100); outline-offset:3px; }
 .aureon-app input::placeholder,.aureon-app textarea::placeholder { color:#a2aab8; opacity:1; }
 .aureon-app select { color-scheme:dark; background-color:#242831; color:var(--ink-10); border:1px solid #505764; border-radius:6px; padding:6px 9px; }
@@ -50,10 +50,33 @@
 .collection-more[open] { display:flex; gap:8px; }
 .collection-actions { max-width:100%; }
 @media(max-width:760px) { .provider-row-summary { grid-template-columns:auto minmax(120px,1fr) auto !important; gap:10px !important; } .provider-row-summary> :nth-child(n+4) { grid-row:auto; } .holdings-table>div:first-child { flex-wrap:wrap; } }
-@media(max-width:760px) {
- .watchlist-layout { flex-direction:column; margin:0 !important; height:auto !important; overflow:visible !important; }
- .watchlist-sidebar { width:100% !important; max-height:210px; border:1px solid #363d48; border-radius:8px; margin-bottom:16px; }
- .watchlist-content { overflow:visible !important; padding:0 0 32px !important; }
-}
 .chat-drawer[data-open="true"]>div { max-height:calc(100dvh - 170px); overflow:auto; }
 @media(max-width:600px) { .profile-fields { grid-template-columns:1fr !important; } }
+
+/* Coverage remains visible; detailed diagnostics no longer displace the catalog. */
+.market-coverage { padding:18px 20px 0; margin-bottom:18px; border:1px solid #344050; border-radius:12px; background:var(--canvas-raised); }
+.market-coverage-summary { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; padding-bottom:16px; }
+.market-coverage-summary h3 { font:600 14px var(--font-heading); margin:0; color:var(--ink-10); }
+.market-coverage-summary>p { margin:0; color:var(--ink-30); font-size:12px; }
+.market-coverage-stats { display:flex; flex-wrap:wrap; gap:28px; margin:0; }
+.market-coverage-stats>div { display:flex; flex-direction:column-reverse; gap:5px; }
+.market-coverage-stats dt { font-size:11px; color:var(--ink-30); }
+.market-coverage-stats dd { margin:0; color:var(--ink-10); font:500 17px var(--font-mono); }
+.market-coverage-stats dd[data-stale="true"] { color:var(--aurum-300); }
+.market-coverage-details { border-top:1px solid #344050; padding:11px 0; color:var(--ink-30); font-size:12px; line-height:1.65; }
+.market-coverage-details summary { width:fit-content; cursor:pointer; color:var(--ink-20); }
+.market-coverage-details p { max-width:85ch; }
+.market-coverage-details ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 24px; padding-left:18px; }
+.market-region-strip { display:flex; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:18px; }
+.market-region-options { display:flex; max-width:100%; overflow-x:auto; gap:3px; padding:3px; border-radius:8px; background:var(--ink-a02); border:1px solid #344050; }
+.market-region-options>button { flex-shrink:0; min-height:32px; }
+.workspace-content { padding:22px 28px 88px; }
+@media(max-width:760px) {
+ .aureon-app .workspace-content { padding:16px 16px 88px; }
+ .market-coverage { padding:16px 16px 0; }
+ .market-coverage-stats { gap:16px 24px; }
+ .market-coverage-details ul { grid-template-columns:minmax(0,1fr); }
+}
+@media(prefers-reduced-motion:reduce) {
+ .aureon-app *, .aureon-app *::before, .aureon-app *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}

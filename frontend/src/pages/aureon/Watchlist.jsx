@@ -1,3 +1,6 @@
+import styles from './Watchlist.module.css';
+import {useOverlayA11y} from '@/hooks/useOverlayA11y';
+import {I} from '@/components/aureon/shell/icons';
 import AssetIdentity from '@/components/aureon/shared/AssetIdentity';
 import {formatAssetPrice} from '@/components/aureon/shared/format';
 import React, {useState, useEffect, useMemo, useRef} from 'react';
@@ -14,20 +17,17 @@ const WL_GRID = '1.6fr 0.72fr 0.60fr 0.90fr 1.0fr 1.1fr 0.80fr 38px';
    WLModal — reusable modal shell
    ================================================================ */
 const WLModal = ({title, subtitle, onClose, children, footer, width}) => {
-    useEffect(() => {
-        const fn = (e) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', fn);
-        return () => window.removeEventListener('keydown', fn);
-    }, [onClose]);
+    const panelRef = useRef(null);
+    useOverlayA11y(true, onClose, panelRef);
     return (
         <div onClick={onClose} style={{position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20}}>
-            <div onClick={(e) => e.stopPropagation()} style={{width: `min(${width || 440}px,94vw)`, borderRadius: 16, overflow: 'hidden', background: 'rgba(22,24,28,0.97)', border: '1px solid rgba(255,255,255,0.10)', boxShadow: '0 30px 80px rgba(0,0,0,0.55)', backdropFilter: 'blur(40px)', animation: 'cardEnter 200ms var(--ease-decel)'}}>
+            <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} style={{outline: 'none', maxHeight: '90dvh', overflowY: 'auto', width: `min(${width || 440}px,94vw)`, borderRadius: 16, background: 'rgba(22,24,28,0.97)', border: '1px solid rgba(255,255,255,0.10)', boxShadow: '0 30px 80px rgba(0,0,0,0.55)', backdropFilter: 'blur(40px)', animation: 'cardEnter 200ms var(--ease-decel)'}}>
                 <div style={{display: 'flex', alignItems: 'center', padding: '18px 22px 14px', borderBottom: '1px solid rgba(255,255,255,0.06)'}}>
                     <div style={{flex: 1}}>
                         <div style={{fontFamily: 'var(--font-heading)', fontSize: 15, fontWeight: 600, color: 'var(--ink-00)', letterSpacing: '-0.01em'}}>{title}</div>
                         {subtitle && <div style={{fontSize: 11.5, color: 'var(--ink-40)', marginTop: 2}}>{subtitle}</div>}
                     </div>
-                    <button onClick={onClose} style={{background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-40)', padding: 4, display: 'inline-flex', borderRadius: 6}}>
+                    <button aria-label="Close dialog" onClick={onClose} style={{background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-40)', padding: 4, display: 'inline-flex', borderRadius: 6}}>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
                     </button>
                 </div>
@@ -49,8 +49,8 @@ const CreateListModal = ({onClose, onCreate}) => {
                 <button onClick={onClose} className="du3-cta ghost" style={{height: 36, padding: '0 16px'}}>Cancel</button>
                 <button onClick={submit} disabled={!ok} className="du3-cta primary" style={{height: 36, padding: '0 16px', opacity: ok ? 1 : 0.45}}>Create</button>
             </>}>
-            <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, marginBottom: 8}}>List name</div>
-            <input data-testid="watchlist-name-input" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
+            <div style={{fontSize: 11.5, color: 'var(--ink-20)', fontWeight: 500, marginBottom: 8}}>List name</div>
+            <input aria-label="List name" data-testid="watchlist-name-input" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
                 placeholder="e.g. Dividend picks, Short-term ideas…"
                 style={{width: '100%', height: 42, padding: '0 14px', borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(201,168,106,0.28)', color: 'var(--ink-00)', fontSize: 14, fontFamily: 'var(--font-ui)', outline: 'none'}}/>
             <div style={{fontSize: 11.5, color: 'var(--ink-50)', marginTop: 8}}>You can add assets right after creating.</div>
@@ -69,8 +69,8 @@ const RenameListModal = ({list, onClose, onRename}) => {
                 <button onClick={onClose} className="du3-cta ghost" style={{height: 36, padding: '0 16px'}}>Cancel</button>
                 <button onClick={submit} disabled={!ok} className="du3-cta primary" style={{height: 36, padding: '0 16px', opacity: ok ? 1 : 0.45}}>Save</button>
             </>}>
-            <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, marginBottom: 8}}>New name</div>
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
+            <div style={{fontSize: 11.5, color: 'var(--ink-20)', fontWeight: 500, marginBottom: 8}}>New name</div>
+            <input aria-label="New name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
                 style={{width: '100%', height: 42, padding: '0 14px', borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(201,168,106,0.28)', color: 'var(--ink-00)', fontSize: 14, fontFamily: 'var(--font-ui)', outline: 'none'}}/>
         </WLModal>
     );
@@ -171,7 +171,7 @@ const SBListItem = ({list, isActive, isDefault, idx, total, onSelect, onRename, 
 };
 
 const WatchlistSidebar = ({lists, activeId, defaultId, onSelect, onNew, onRename, onDuplicate, onDelete, onSetDefault, onMoveUp, onMoveDown}) => (
-    <div className="watchlist-sidebar" style={{width: 232, flexShrink: 0, borderRight: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', overflowY: 'auto', background: 'rgba(255,255,255,0.012)'}}>
+    <div className={`watchlist-sidebar ${styles.listSidebar}`} aria-label="Saved watchlists">
         <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 14px 12px', borderBottom: '1px solid rgba(255,255,255,0.05)', flexShrink: 0}}>
             <span style={{fontSize: 10.5, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-40)'}}>Watchlists</span>
             <button data-testid="new-watchlist-btn" onClick={onNew} className="du3-cta ghost" style={{height: 26, padding: '0 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4}}>
@@ -330,7 +330,7 @@ const WLSkeleton = () => (
     <div className="layer-1" style={{overflow: 'hidden'}}>
         <div style={{display: 'grid', gridTemplateColumns: WL_GRID, gap: 12, padding: '10px 18px', borderBottom: '1px solid rgba(255,255,255,0.06)'}}>
             {['Asset / Symbol', 'Price', 'Day Δ', 'Signal', 'AI Rating', 'Eval Status', '30d', ''].map((h, i) => (
-                <div key={i} style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600}}>{h}</div>
+                <div key={i} style={{fontSize: 11.5, color: 'var(--ink-20)', fontWeight: 500}}>{h}</div>
             ))}
         </div>
         {[0, 1, 2, 3, 4].map((i) => (
@@ -776,7 +776,8 @@ export default function Watchlist() {
                 .wl-row:hover { background: rgba(255,255,255,0.022) !important; }
             `}</style>
 
-            <div className="watchlist-layout" style={{display: 'flex', margin: '-22px -28px 0', height: 'calc(100vh - 60px)', overflow: 'hidden'}}>
+            <header className={styles.pageHeader}><div><h1>Watchlists</h1><p>Organize assets, follow prices and manage alerts.</p></div></header>
+            <div className={`watchlist-layout ${styles.layout}`}>
 
                 {/* Sidebar */}
                 <WatchlistSidebar
@@ -792,12 +793,12 @@ export default function Watchlist() {
                 />
 
                 {/* Main */}
-                <div className="watchlist-content" style={{flex: 1, minWidth: 0, overflowY: 'auto', padding: '20px 24px 40px'}}>
+                <div className={`watchlist-content ${styles.content}`}>
 
                     {/* Header */}
-                    <div style={{display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 16}}>
+                    {(activeList || status === 'loading') && <div className={styles.listHeader}>
                         <div>
-                            <div style={{fontSize: 10.5, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--ink-40)', marginBottom: 4}}>Watchlist</div>
+                            <div className={styles.listLabel}>Selected list</div>
                             <h2 style={{margin: 0, fontFamily: 'var(--font-heading)', fontSize: 20, fontWeight: 600, color: 'var(--ink-00)', letterSpacing: '-0.01em'}}>
                                 {activeList ? activeList.name : status === 'loading' ? '…' : 'No lists'}
                             </h2>
@@ -810,7 +811,7 @@ export default function Watchlist() {
                                 )}
                             </div>
                         )}
-                    </div>
+                    </div>}
 
                     {/* Search bar (only when a list is active and loaded) */}
                     {status === 'loaded' && activeList && (
@@ -824,12 +825,13 @@ export default function Watchlist() {
                     {/* States */}
                     {status === 'loading' && <WLSkeleton/>}
                     {status === 'error'   && <WLErrorState onRetry={load}/>}
-                    {status === 'loaded'  && !activeList && lists.length === 0 && (
-                        <div style={{padding: '64px 20px', textAlign: 'center', color: 'var(--ink-30)', fontSize: 13, lineHeight: 1.7}}>
-                            <div style={{fontSize: 22, marginBottom: 10, opacity: 0.35}}>◫</div>
-                            <div>You have no watchlists yet.</div>
-                            <div style={{fontSize: 12, color: 'var(--ink-40)', marginTop: 6}}>Create one using the sidebar, then add symbols.</div>
-                        </div>
+                    {status === 'loaded' && !activeList && lists.length === 0 && (
+                        <section className={styles.emptyState}>
+                            <span className={styles.emptyIcon} aria-hidden="true">{I.watchlist}</span>
+                            <h2>Create your first watchlist</h2>
+                            <p>Keep the assets you want to follow together. Add symbols, compare available prices and open their research without recording a holding.</p>
+                            <button className="du3-cta primary" onClick={()=>setDialog({type:'createList'})}>Create watchlist</button>
+                        </section>
                     )}
                     {status === 'loaded' && activeList && enriched.length === 0 && (
                         <WLEmptyOnboarding listName={activeList.name} onFocusSearch={() => searchRef.current?.focus()}/>
@@ -837,7 +839,7 @@ export default function Watchlist() {
                     {status === 'loaded' && activeList && enriched.length > 0 && (
                         <div><div className="table-view-bar"><div className="research-tabs" aria-label="Watchlist view">{[['prices','Prices'],['research','Research & AI']].map(([id,label]) => <button key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}</div><small className="research-note">Research includes signals, AI ratings and evaluation status.</small></div><div className="layer-1 watchlist-table" data-view={view}>
                             {/* Table header */}
-                            <div className="wl-table-head" style={{display: 'grid', gridTemplateColumns: WL_GRID, gap: 12, padding: '10px 18px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600}}>
+                            <div className="wl-table-head" style={{display: 'grid', gridTemplateColumns: WL_GRID, gap: 12, padding: '10px 18px', borderBottom: '1px solid rgba(255,255,255,0.06)', fontSize: 11.5, color: 'var(--ink-20)', fontWeight: 500}}>
                                 {['Asset / Symbol', 'Price', 'Day Δ', 'Signal', 'AI Rating', 'Eval Status', '30d', ''].map((h, i) => <div key={i}>{h}</div>)}
                             </div>
                             {/* Rows */}

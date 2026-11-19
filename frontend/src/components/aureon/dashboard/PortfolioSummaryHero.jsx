@@ -1,6 +1,7 @@
 // frontend/src/components/aureon/dashboard/PortfolioSummaryHero.jsx
 import React, { useState } from 'react';
-import { Sk, Cerr, CS, Eyebrow, RBtn } from '../ui';
+import { Sk, Cerr, CS, RBtn } from '../ui';
+import s from './Dashboard.module.css';
 import { PortfolioHistoryChart } from './PortfolioHistoryChart';
 import { useFmtMoney } from '@/hooks/useFmtMoney';
 
@@ -17,9 +18,9 @@ export function PortfolioSummaryHero({ data: D, status: S, error: E, refetch }) 
   const fmt = useFmtMoney();
 
   return (
-    <div style={{ ...CS, marginBottom: 16 }}>
+    <div className={s.summary} style={CS}>
       {S === 'loading' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.85fr)', gap: 32, alignItems: 'center' }}>
+        <div className={s.summaryLayout}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <Sk h={11} w={130} /><Sk h={50} w={215} /><Sk h={15} w={160} />
             <div style={{ marginTop: 14 }}><Sk h={10} w={80} r={3} /><div style={{ marginTop: 5 }}><Sk h={14} w={205} /></div></div>
@@ -31,24 +32,23 @@ export function PortfolioSummaryHero({ data: D, status: S, error: E, refetch }) 
       {S === 'error' && <Cerr msg={E} retry={refetch} />}
 
       {S === 'ready' && D && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.85fr)', gap: 32, alignItems: 'center' }}>
+        <div className={s.summaryLayout}>
           {/* Left — value + metadata */}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <Eyebrow>{D.valuationCoverage?.missing ? 'Known portfolio value' : 'Portfolio value'}</Eyebrow>
+              <span className={s.summaryLabel}>{D.valuationCoverage?.missing ? 'Known portfolio value' : 'Portfolio value'}</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 2 }}>
-                <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--sage-500)', boxShadow: '0 0 0 3px rgba(111,174,136,0.18)' }} />
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--ink-40)' }}>{agoFmt(D.lastUpdated)}</span>
+                <span style={{ fontSize: 11, color: 'var(--ink-30)' }}>{D.lastUpdated ? `Updated ${agoFmt(D.lastUpdated)}` : 'No dated quote'}</span>
                 <RBtn onRefresh={refetch} />
               </span>
             </div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 52, fontWeight: 500, letterSpacing: '-0.02em', color: 'var(--ink-00)', lineHeight: 1 }}>
+            <div className={s.summaryValue}>
               {fmt(D.value, 'INR', { dp: 0 })}
             </div>
             {D.valuationCoverage?.missing > 0 && <p>Partial valuation: {D.valuationCoverage.total - D.valuationCoverage.missing}/{D.valuationCoverage.total} holdings priced.</p>}
             {D.valuationCoverage?.costBasis > 0 && <p>Includes cost or undated imported valuations; market returns are unavailable.</p>}
             <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: D.dayDelta >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)' }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: D.dayDelta == null ? 'var(--ink-30)' : D.dayDelta >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)' }}>
                 {D.dayDelta == null ? 'Daily return unavailable' : <>{D.dayDelta >= 0 ? '▲' : '▼'} {fmt(Math.abs(D.dayDelta), 'INR', { dp: 0 })} · {D.dayDelta >= 0 ? '+' : ''}{(D.dayDeltaPct * 100).toFixed(2)}%</>}
               </span>
               {D.dayDelta != null && <span style={{ fontSize: 11, color: 'var(--ink-50)' }}>today</span>}
@@ -64,10 +64,10 @@ export function PortfolioSummaryHero({ data: D, status: S, error: E, refetch }) 
           </div>
 
           {/* Right — chart */}
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
+          <div className={s.summaryChart}>
+            <div className={s.chartToolbar} role="group" aria-label="Portfolio chart range">
               {RANGES.map(p => (
-                <button key={p} onClick={() => setRange(p)} style={{
+                <button key={p} aria-pressed={range === p} onClick={() => setRange(p)} style={{
                   padding: '4px 10px', fontSize: 11, fontFamily: 'var(--font-mono)',
                   background: range === p ? 'rgba(201,168,106,0.12)' : 'transparent',
                   color: range === p ? 'var(--aurum-100)' : 'var(--ink-40)',

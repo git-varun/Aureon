@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../store';
 import { useAureonData } from '@/hooks/useAureonData';
-import { Sk, SectionHead, Eyebrow } from '../ui';
+import { Sk, SectionHead } from '../ui';
+import s from './Dashboard.module.css';
 
 export function SupportingStrip({ onNavigate }) {
   const { notifications, active, hydrated } = useApp();
@@ -23,8 +24,8 @@ export function SupportingStrip({ onNavigate }) {
   const recCount = status === 'loading' ? null : active.length;
 
   const cards = [
-    { k: 'signals', title: 'Active Signals',           n: sigCount,  sub: sigCount == null ? null : sigHigh != null ? `${sigHigh} high severity` : 'signals active',      route: 'decisions?tab=signals'         },
-    { k: 'recs',    title: 'Pending Recommendations',  n: recCount,  sub: recCount == null ? null : recCount === 0 ? 'All actioned' : `${recCount} to act`,              route: 'decisions?tab=recommendations' },
+    { k: 'signals', title: 'Active signals',           n: sigCount,  sub: sigCount == null ? null : sigHigh != null ? `${sigHigh} high severity` : 'signals active',      route: 'decisions?tab=signals'         },
+    { k: 'recs',    title: 'Recommendations to review',  n: recCount,  sub: recCount == null ? null : recCount === 0 ? 'No pending reviews' : `${recCount} to act`,              route: 'decisions?tab=recommendations' },
     { k: 'notifs',  title: 'Notifications',            n: unread,    sub: unread === 0 ? 'All read' : `${unread} unread`,                                                 route: 'notifications'                 },
   ];
 
@@ -36,23 +37,20 @@ export function SupportingStrip({ onNavigate }) {
   return (
     <div style={{ marginBottom: 16 }}>
       <SectionHead
-        eyebrow="Status"
-        title="Supporting strip"
+        title="Research activity"
         action={
           <button onClick={handleRefresh} disabled={refreshing} className="du3-cta ghost" style={{ height: 26, fontSize: 11.5, padding: '0 10px' }}>
             {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
         }
       />
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+      <div className={s.activityGrid}>
         {cards.map(c => (
           <button key={c.k}
             onClick={() => navigate(c.route)}
-            style={{ textAlign: 'left', cursor: refreshing ? 'default' : 'pointer', padding: '14px 16px', borderRadius: 10, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', color: 'inherit', opacity: refreshing ? 0.5 : 1, transition: 'opacity 200ms var(--ease-std), background 120ms var(--ease-std)' }}
-            onMouseEnter={e => { if (!refreshing) e.currentTarget.style.background = 'rgba(255,255,255,0.038)'; }}
-            onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.02)'; }}
+            className={s.activityItem} disabled={refreshing}
           >
-            <Eyebrow>{c.title}</Eyebrow>
+            <span className={s.activityLabel}>{c.title}</span>
             {(refreshing || status === 'loading') ? (
               <div style={{ marginTop: 8 }}>
                 <Sk h={28} w={44} />
@@ -60,9 +58,9 @@ export function SupportingStrip({ onNavigate }) {
               </div>
             ) : (
               <>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 26, fontWeight: 500, color: c.n != null ? 'var(--ink-00)' : 'var(--ink-50)', marginTop: 8 }}>
+                <span className={s.activityValue}>
                   {c.n != null ? c.n : '—'}
-                </div>
+                </span>
                 {c.sub != null && <div style={{ fontSize: 11.5, color: 'var(--ink-30)', marginTop: 3 }}>{c.sub}</div>}
               </>
             )}

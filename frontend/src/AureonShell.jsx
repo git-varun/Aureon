@@ -43,7 +43,7 @@ function AureonShellInner() {
             />
             <main style={{flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden'}}>
                 <TopBar unreadCount={unreadCount}/>
-                <div ref={contentRef} style={{flex: 1, overflowY: 'auto', padding: '22px 28px 88px'}}>
+                <div ref={contentRef} className="workspace-content" style={{flex: 1, overflowY: 'auto'}}>
                     <div style={{maxWidth: 1280, width: '100%', margin: '0 auto'}}>
                         <ErrorBoundary resetKey={location.pathname}>
                             <Suspense fallback={<PageSkeleton/>}>

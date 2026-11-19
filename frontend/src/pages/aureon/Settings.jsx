@@ -13,6 +13,7 @@ import {useApp} from '@/components/aureon/store';
 import {usePortfolio} from '@/contexts/PortfolioContext';
 import {useAureonData} from '@/hooks/useAureonData';
 import {AllocationDriftCard} from '@/components/aureon/dashboard/AllocationDriftCard';
+import s from './Settings.module.css';
 
 // ── Shared design primitives ──────────────────────────────────────────────────
 const settingInputStyle = {
@@ -1365,9 +1366,15 @@ export default function Settings() {
 
     return (
         <div style={{paddingBottom: 40}}>
-            <PageHeader eyebrow="Account" title="Settings" border={false}/>
-            <div style={{display: 'flex', gap: 18, alignItems: 'flex-start'}}>
-                <nav style={{width: 182, flexShrink: 0, position: 'sticky', top: 0}}>
+            <PageHeader title="Settings" border={false}/>
+            <label className={s.mobileNavigation}>
+                <span>Settings section</span>
+                <select aria-label="Settings section" value={section} onChange={e=>handleNav(e.target.value)}>
+                    {SETTINGS_NAV.map(({group,items})=><optgroup key={group} label={group}>{items.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>)}
+                </select>
+            </label>
+            <div className={s.layout}>
+                <nav className={s.navigation} aria-label="Settings sections">
                     {SETTINGS_NAV.map(({group, items}) => (
                         <div key={group} style={{marginBottom: 18}}>
                             <div style={{fontSize: 10, letterSpacing: '0.13em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, padding: '0 12px', marginBottom: 4}}>{group}</div>
@@ -1377,7 +1384,7 @@ export default function Settings() {
                         </div>
                     ))}
                 </nav>
-                <div key={section} style={{flex: 1, minWidth: 0, animation: 'cardEnter 180ms var(--ease-decel)'}}>
+                <div key={section} className={s.content} style={{animation: 'cardEnter 180ms var(--ease-decel)'}}>
                     {renderSection()}
                 </div>
             </div>

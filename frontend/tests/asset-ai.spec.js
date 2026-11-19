@@ -172,6 +172,59 @@ test('asset header uses the quote panel snapshot and failed periods never show a
 });
 
 
+test('empty dashboard keeps AI research accessible on mobile without horizontal overflow',async({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    await fixture(page);
+    await page.goto('/dashboard');
+    await expect(page.getByRole('heading',{name:'Start your portfolio',exact:true})).toBeVisible();
+    await expect(page.getByText('No holdings added',{exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'What you can add',exact:true})).toBeVisible();
+    const dimensions=await page.locator('.aureon-app').evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
+    expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width+1);
+    const searchBox=await page.getByRole('textbox',{name:'Search all assets'}).boundingBox();
+    expect(searchBox.width).toBeGreaterThan(200);
+    const runButton=await page.getByRole('button',{name:'Run',exact:true}).boundingBox();
+    expect(runButton.x+runButton.width).toBeLessThanOrEqual(390);
+    await page.getByRole('button',{name:'Open research chat',exact:true}).click();
+    await expect(page.getByRole('textbox',{name:'Question for Aureon'})).toBeVisible();
+    await page.getByRole('textbox',{name:'Question for Aureon'}).press('Escape');
+    await expect(page.getByRole('textbox',{name:'Question for Aureon'})).toHaveCount(0);
+});
+
+test('market coverage keeps source dates and worker status available behind one disclosure',async({page})=>{
+    await fixture(page);
+    let refreshes=0;
+    await page.route('**/api/v1/market/context?**',route=>route.fulfill({json:{quoted_assets:12,recent_quotes:9,stale_quotes:3,last_observation:'2026-11-18T08:00:00Z',sources:['fixture-source'],disclosure:'Stored observations only.'}}));
+    await page.route('**/api/v1/market/status',route=>route.fulfill({json:{queues:[{name:'q_ai_analysis',workers:1,active:0,waiting:0}]}}));
+    await page.route('**/api/v1/market/refresh',route=>{refreshes++;return route.fulfill({json:{status:'queued'}});});
+    await page.goto('/markets');
+    const coverage=page.getByRole('region',{name:'Market data coverage'});
+    await expect(coverage.getByText('12',{exact:true})).toBeVisible();
+    await expect(coverage.getByText('fixture-source',{exact:false})).toBeHidden();
+    await coverage.getByText('Data sources and service status',{exact:true}).click();
+    await expect(coverage.getByText('fixture-source',{exact:false})).toBeVisible();
+    await expect(coverage).toContainText('AI analysis');
+    expect(refreshes).toBe(0);
+});
+
+test('populated mobile dashboard preserves chart ranges, valuation history and research activity',async({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    await fixture(page);
+    await page.route('**/api/v1/portfolio/portfolios/*/positions',route=>route.fulfill({json:[{id:'position',symbol:'AAPL',quantity:2,avg_buy_price:90,price:125,price_source:'market',currency:'USD',wallet:'spot'}]}));
+    await page.route('**/api/v1/portfolio/portfolios/*/history?**',route=>route.fulfill({json:{snapshots:[{ts:'2026-10-01',value:20000},{ts:'2026-11-18',value:25000}]}}));
+    await page.goto('/dashboard');
+    const ranges=page.getByRole('group',{name:'Portfolio chart range'});
+    await expect(ranges.getByRole('button',{name:'1M',exact:true})).toBeVisible();
+    await ranges.getByRole('button',{name:'1M',exact:true}).click();
+    await expect(ranges.getByRole('button',{name:'1M',exact:true})).toHaveAttribute('aria-pressed','true');
+    const progress=page.getByRole('button',{name:/Portfolio progress/});
+    await progress.click();
+    await expect(progress).toHaveAttribute('aria-expanded','true');
+    await expect(page.getByText('Based on 2 recorded valuations.',{exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Research activity',exact:true})).toBeVisible();
+    const box=await progress.boundingBox();expect(box.x+box.width).toBeLessThanOrEqual(390);
+});
+
 test('portfolio cost and unrealized P&L use current holdings rather than an older snapshot', async ({page}) => {
     await fixture(page);
     await page.addInitScript(()=>localStorage.setItem('aureon.currency','USD'));
@@ -402,6 +455,14 @@ test('mobile Settings navigation works without an account drawer',async({page})=
     await nav.getByRole('button',{name:'Settings',exact:true}).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByRole('button',{name:'Account',exact:true})).toHaveCount(0);
+    const sections=page.getByRole('combobox',{name:'Settings section'});
+    await expect(sections).toBeVisible();
+    const firstName=await page.getByRole('textbox',{name:/first name/i}).boundingBox();
+    expect(firstName.width).toBeGreaterThan(250);
+    await sections.selectOption('import-data');
+    await expect(page).toHaveURL(/settings#import-data$/);
+    await sections.selectOption('job-history');
+    await expect(page.getByRole('heading',{name:'Run History',exact:true})).toBeVisible();
 });
 
 test('crypto context loads automatically and failed refresh retains the visible snapshot',async({page})=>{
@@ -837,4 +898,46 @@ test('Decisions counts one technical signal per asset across wallets',async({pag
  await page.route('**/api/v1/portfolio/portfolios/*/positions',route=>route.fulfill({json:['spot','earn'].map(wallet=>({id:wallet,symbol:'BTC-USD',quantity:1,avg_buy_price:90,price:100,price_source:'market',currency:'USD',wallet}))}));
  await page.route('**/api/v1/assets/batch*',route=>route.fulfill({json:{data:{'BTC-USD':{asset:{sym:'BTC-USD',name:'Bitcoin',price:100,class:'crypto'},signal:{symbol:'BTC-USD',signal_type:'HOLD',rsi_14:50,confidence:75}}}}}));
  await page.goto('/decisions');await expect(page.getByRole('tab',{name:'Signals 1',exact:true})).toBeVisible();
+});
+
+test('Sidebar collapse persists while labelled navigation remains usable',async({page})=>{
+    await fixture(page);
+    await page.goto('/watchlist');
+    await page.getByRole('button',{name:'Collapse sidebar',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Expand sidebar',exact:true})).toHaveAttribute('aria-expanded','false');
+    await page.getByRole('button',{name:'Decisions',exact:true}).click();
+    await expect(page).toHaveURL(/decisions/);
+    await page.reload();
+    await expect(page.getByRole('button',{name:'Expand sidebar',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Expand sidebar',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Collapse sidebar',exact:true})).toHaveAttribute('aria-expanded','true');
+});
+
+test('Watchlist empty state opens a labelled creation dialog and Escape restores focus',async({page})=>{
+    await fixture(page);
+    await page.goto('/watchlist');
+    await page.getByRole('button',{name:'Create watchlist',exact:true}).click();
+    await expect(page.getByRole('dialog',{name:'New watchlist'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Create',exact:true})).toBeDisabled();
+    await page.getByRole('textbox',{name:'List name'}).fill('Research ideas');
+    await expect(page.getByRole('button',{name:'Create',exact:true})).toBeEnabled();
+    await page.getByRole('textbox',{name:'List name'}).press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Create watchlist',exact:true})).toBeFocused();
+});
+
+test('Decision views support keyboard navigation and preserve AI access on mobile',async({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    await fixture(page);
+    await page.goto('/decisions');
+    await page.getByRole('tab',{name:/Recommendations/}).press('ArrowRight');
+    await expect(page.getByRole('tab',{name:/Signals/})).toBeFocused();
+    await expect(page.getByRole('button',{name:'Generate signals & recommendations'})).toBeVisible();
+    await page.getByRole('tab',{name:/Signals/}).press('ArrowRight');
+    await expect(page.getByRole('tab',{name:'Briefings',exact:true})).toHaveAttribute('aria-selected','true');
+    await expect(page.getByRole('tabpanel')).toHaveAccessibleName('Briefings');
+    await page.getByRole('tab',{name:'Briefings',exact:true}).press('End');
+    await expect(page).toHaveURL(/tab=history/);
+    await page.getByRole('tab',{name:'History',exact:true}).press('Home');
+    await expect(page).toHaveURL(/tab=recommendations/);
 });

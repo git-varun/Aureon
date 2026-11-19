@@ -249,12 +249,27 @@ export default function Markets() {
                 .mkt-mover:hover { background: rgba(255,255,255,0.025) !important; }
             `}</style>
 
-            <section className="layer-1" style={{padding:16,marginBottom:18}}><h3>Market context · {REGIONS.find(([code])=>code===region)?.[1] || region}</h3>{marketContext ? <><p>{marketContext.quoted_assets} assets with observations · {marketContext.recent_quotes} recent · {marketContext.stale_quotes} older than 3 days</p><details className="research-details"><summary>Sources, observation dates and coverage</summary><p>Last observation: {marketContext.last_observation ? new Date(marketContext.last_observation).toLocaleString() : 'Unavailable'} · Sources: {marketContext.sources?.join(', ') || 'None'}</p><small>{marketContext.disclosure}</small></details></> : <p>Loading stored market coverage…</p>}{serviceStatus && <details className="research-details"><summary>Worker diagnostics</summary><p>Workers: {serviceStatus.queues?.map(q=>`${q.name}: ${q.workers} online, ${q.active} active, ${q.waiting} waiting`).join(' · ')}</p></details>}</section>
+            <section className="market-coverage" aria-label="Market data coverage">
+                <div className="market-coverage-summary">
+                    <h3>Market context · {REGIONS.find(([code])=>code===region)?.[1] || region}</h3>
+                    {marketContext ? <dl className="market-coverage-stats">
+                        <div><dt>Assets with observations</dt><dd>{marketContext.quoted_assets?.toLocaleString() ?? '—'}</dd></div>
+                        <div><dt>Within 3 days</dt><dd>{marketContext.recent_quotes?.toLocaleString() ?? '—'}</dd></div>
+                        <div><dt>Older than 3 days</dt><dd data-stale={marketContext.stale_quotes > 0}>{marketContext.stale_quotes?.toLocaleString() ?? '—'}</dd></div>
+                    </dl> : <p role="status">Loading stored market coverage…</p>}
+                </div>
+                <details className="market-coverage-details">
+                    <summary>Data sources and service status</summary>
+                    <p>Last observation: {marketContext?.last_observation ? new Date(marketContext.last_observation).toLocaleString() : 'Unavailable'} · Sources: {marketContext?.sources?.join(', ') || 'None'}</p>
+                    <p>{marketContext?.disclosure}</p>
+                    {serviceStatus && <ul>{serviceStatus.queues?.map(q=><li key={q.name}><strong>{{q_ingestion:'Market data',q_scheduled_jobs:'Background jobs',q_claude_completion:'AI provider',q_ai_analysis:'AI analysis'}[q.name] || 'Background service'}</strong>: {q.workers ? 'Online' : 'Offline'} · {q.active} active · {q.waiting} waiting</li>)}</ul>}
+                </details>
+            </section>
             {/* ── Region strip + clock ──────────────────────────── */}
-            <div style={{display: 'flex', alignItems: 'center', gap: 14, marginBottom: 22, paddingBottom: 14, borderBottom: '1px solid rgba(255,255,255,0.05)'}}>
-                <div style={{display: 'flex', gap: 3, padding: 3, borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)'}}>
+            <div className="market-region-strip">
+                <div className="market-region-options" role="group" aria-label="Market regions">
                     {REGIONS.map(([k, l]) => (
-                        <button key={k} onClick={() => changeRegion(k)} style={{
+                        <button key={k} aria-pressed={region === k} onClick={() => changeRegion(k)} style={{
                             padding: '5px 13px', fontSize: 12, borderRadius: 6, border: 'none', cursor: 'pointer',
                             background: region === k ? 'rgba(201,168,106,0.14)' : 'transparent',
                             color: region === k ? 'var(--aurum-100)' : 'var(--ink-30)',

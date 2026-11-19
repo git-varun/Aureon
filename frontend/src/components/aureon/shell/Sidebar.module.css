@@ -1,7 +1,7 @@
 /* Sidebar layout and nav item styles */
 
 .sidebar {
-    width: 232px;
+    width: 220px;
     padding: 18px 14px;
     border-right: 1px solid rgba(255, 255, 255, 0.06);
     display: flex;
@@ -42,18 +42,18 @@
 }
 
 .sectionLabel {
-    font-size: 9.5px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    text-transform: none;
     color: var(--ink-40);
     font-weight: 600;
     padding: 14px 8px 6px;
 }
 
 .sectionLabelFirst {
-    font-size: 9.5px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    text-transform: none;
     color: var(--ink-40);
     font-weight: 600;
     padding: 4px 8px 6px;
@@ -64,7 +64,7 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    padding: 8px 10px;
+    padding: 10px 12px;
     border-radius: 6px;
     background: transparent;
     border: 1px solid transparent;
@@ -80,9 +80,10 @@
 }
 
 .navItemActive {
-    background: rgba(255, 255, 255, 0.05);
-    border-color: rgba(255, 255, 255, 0.07);
-    color: var(--ink-00);
+    background: rgba(201, 168, 106, 0.09);
+    border-color: rgba(201, 168, 106, 0.2);
+    color: var(--aurum-100);
+    box-shadow: inset 2px 0 var(--aurum-300);
 }
 
 .navItemActive:hover {
@@ -146,3 +147,21 @@
 .userBtn:hover {
     background: rgba(255, 255, 255, 0.04);
 }
+
+.accountText { display:flex; flex-direction:column; gap:5px; flex:1; min-width:0; }
+.accountText small { color:var(--ink-40); font-size:10px; }
+.accountText strong { color:var(--ink-20); font-size:12px; line-height:1.5; font-weight:500; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.branding { display:flex; align-items:center; gap:4px; padding-bottom:12px; border-bottom:1px solid var(--ink-70); margin-bottom:6px; }
+.branding .logoBtn { flex:1; min-width:0; margin:0; padding:6px 4px; border:0; }
+.collapseButton { display:grid; place-items:center; flex-shrink:0; width:32px; height:32px; border:1px solid transparent; border-radius:6px; color:var(--ink-30); background:transparent; cursor:pointer; }
+.collapseButton:hover { color:var(--aurum-100); border-color:var(--ink-60); background:var(--ink-a04); }
+.accountIcon { display:inline-flex; flex-shrink:0; color:var(--aurum-300); }
+.navItem { position:relative; }
+.sidebar { transition:width 160ms var(--ease-std); }
+.sidebar[data-collapsed="true"] { width:76px; padding-left:10px; padding-right:10px; }
+.sidebar[data-collapsed="true"] .branding { flex-direction:column; gap:8px; }
+.sidebar[data-collapsed="true"] .logoBtn { justify-content:center; }
+.sidebar[data-collapsed="true"] :is(.logoText,.navLabel,.sectionLabel,.sectionLabelFirst,.accountText) { display:none; }
+.sidebar[data-collapsed="true"] .userBtn>svg { display:none; }
+.sidebar[data-collapsed="true"] :is(.navItem,.userBtn) { justify-content:center; padding:12px; }
+.sidebar[data-collapsed="true"] .badge { position:absolute; top:2px; right:2px; font-size:8px; padding:1px 4px; }

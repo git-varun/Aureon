@@ -4,6 +4,7 @@ import { Sk, Cerr } from '../ui';
 import { Sparkline } from '../ui';
 import { PortfolioHistoryChart } from './PortfolioHistoryChart';
 import { useFmtMoney } from '@/hooks/useFmtMoney';
+import s from './Dashboard.module.css';
 
 function SummaryStat({ label, value, tone }) {
   const col = tone === 'pos' ? 'var(--sage-500)' : tone === 'neg' ? 'var(--crimson-500)' : tone === 'warn' ? 'var(--dusk-500)' : 'var(--ink-00)';
@@ -43,6 +44,8 @@ export function PortfolioProgress({ summData, summStatus }) {
   return (
     <section style={{ marginBottom: 16 }}>
       <button
+        className={s.progressHeader}
+        aria-expanded={open}
         onClick={() => setOpen(o => !o)}
         style={{ display: 'flex', alignItems: 'center', gap: 18, width: '100%', padding: '14px 20px', cursor: 'pointer', background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, color: 'inherit', textAlign: 'left', transition: 'background 120ms var(--ease-std)' }}
         onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.035)'}
@@ -98,11 +101,11 @@ export function PortfolioProgress({ summData, summStatus }) {
             </div>
           )}
           {ready && hasSnaps && (
-            <div style={{ display: 'grid', gridTemplateColumns: '2.2fr 1fr', gap: 24 }}>
+            <div className={s.progressDetails}>
               <div>
                 <PortfolioHistoryChart snapshots={snapshots} range="ALL" height={220} />
                 <div style={{ marginTop: 10, fontSize: 11.5, color: 'var(--ink-40)', lineHeight: 1.55 }}>
-                  Net worth tracked over {snapshots.length} backend snapshots.
+                  Based on {snapshots.length} recorded valuations.
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

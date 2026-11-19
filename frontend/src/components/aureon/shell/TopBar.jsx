@@ -28,13 +28,13 @@ const TITLE_MAP = {
 };
 
 const SUBTITLE_MAP = {
-  dashboard:       "Today's state · top decisions",
-  portfolio:       'All holdings, flattened',
-  markets:         'India primary · global secondary',
-  terminal:        'Search · power view · discovery',
+  dashboard:       'Your portfolio and research',
+  portfolio:       'Holdings, performance and allocation',
+  markets:         'Discover assets across global markets',
+  terminal:        'Charts, evidence and AI research',
   theme:           'AI-curated basket · performance · signals',
   sector:          'Performance · stocks · technical · AI take',
-  watchlist:       'Lists · price alerts · AI takes',
+  watchlist:       'Follow assets and price alerts',
   assets:          'Holding detail · signals · activity',
   decisions:       'Recommendations · signals · activity · briefings',
   signals:         'Inputs feeding your recommendations',
@@ -43,7 +43,7 @@ const SUBTITLE_MAP = {
   briefings:       'Daily AI briefing history',
   notifications:   'Alerts and updates',
   settings:        'Profile, providers, jobs',
-  transactions:    'Executed trades and contributions · manual logging',
+  transactions:    'Trades, contributions and source records',
   index:           'Constituents · technical · AI take',
 };
 
