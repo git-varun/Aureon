@@ -1,3 +1,4 @@
+import {portfolioMetadata} from "../../lib/portfolioMetadata";
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
@@ -14,6 +15,8 @@ function serializePortfolio(p: Portfolio) {
   return {
     id: p.id,
     name: p.name,
+    base_currency: p.baseCurrency,
+    portfolio_type: p.portfolioType,
     is_archived: p.isArchived,
     created_at: p.createdAt,
     updated_at: p.updatedAt,
@@ -37,13 +40,14 @@ async function getPortfolioOr404(portfolioId: string): Promise<Portfolio> {
 // Port of PortfolioService.create_portfolio.
 portfoliosRouter.post("/", async (req, res) => {
   const name = req.body?.name;
+  const metadata=portfolioMetadata(req.body ?? {});
   if (typeof name !== "string" || name.length < 1 || name.length > 100) {
     throw new RequestValidationError("name must be a string between 1 and 100 characters");
   }
   const user = await getCurrentUser();
   const portfolio = await prisma.$transaction(async (tx) => {
     const created = await tx.portfolio.create({
-      data: { id: uuidv4(), name, isArchived: false, createdAt: new Date(), updatedAt: new Date() },
+      data: { id: uuidv4(), name, ...metadata, isArchived: false, createdAt: new Date(), updatedAt: new Date() },
     });
     await logAuditAction(tx, "portfolio_create", "portfolio", user.id, created.id, { name });
     return created;
@@ -70,6 +74,7 @@ portfoliosRouter.get("/:id", async (req, res) => {
 portfoliosRouter.put("/:id", async (req, res) => {
   requireUuidParam(req.params.id, "portfolio_id");
   const name = req.body?.name;
+  const metadata=portfolioMetadata(req.body ?? {});
   if (typeof name !== "string" || name.length < 1 || name.length > 100) {
     throw new RequestValidationError("name must be a string between 1 and 100 characters");
   }
@@ -79,7 +84,7 @@ portfoliosRouter.put("/:id", async (req, res) => {
     if (!existing) throw new NotFoundError("Portfolio not found");
     const updated = await tx.portfolio.update({
       where: { id: existing.id },
-      data: { name, updatedAt: new Date() },
+      data: { name, ...metadata, updatedAt: new Date() },
     });
     await logAuditAction(tx, "portfolio_update", "portfolio", user.id, updated.id, { old_name: existing.name, new_name: name });
     return updated;

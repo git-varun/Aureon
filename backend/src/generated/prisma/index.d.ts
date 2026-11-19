@@ -35486,6 +35486,8 @@ export namespace Prisma {
   }
 
   export type PortfolioMinAggregateOutputType = {
+    baseCurrency: string | null
+    portfolioType: string | null
     name: string | null
     id: string | null
     createdAt: Date | null
@@ -35494,6 +35496,8 @@ export namespace Prisma {
   }
 
   export type PortfolioMaxAggregateOutputType = {
+    baseCurrency: string | null
+    portfolioType: string | null
     name: string | null
     id: string | null
     createdAt: Date | null
@@ -35502,6 +35506,8 @@ export namespace Prisma {
   }
 
   export type PortfolioCountAggregateOutputType = {
+    baseCurrency: number
+    portfolioType: number
     name: number
     id: number
     createdAt: number
@@ -35512,6 +35518,8 @@ export namespace Prisma {
 
 
   export type PortfolioMinAggregateInputType = {
+    baseCurrency?: true
+    portfolioType?: true
     name?: true
     id?: true
     createdAt?: true
@@ -35520,6 +35528,8 @@ export namespace Prisma {
   }
 
   export type PortfolioMaxAggregateInputType = {
+    baseCurrency?: true
+    portfolioType?: true
     name?: true
     id?: true
     createdAt?: true
@@ -35528,6 +35538,8 @@ export namespace Prisma {
   }
 
   export type PortfolioCountAggregateInputType = {
+    baseCurrency?: true
+    portfolioType?: true
     name?: true
     id?: true
     createdAt?: true
@@ -35609,6 +35621,8 @@ export namespace Prisma {
   }
 
   export type PortfolioGroupByOutputType = {
+    baseCurrency: string | null
+    portfolioType: string | null
     name: string
     id: string
     createdAt: Date
@@ -35634,6 +35648,8 @@ export namespace Prisma {
 
 
   export type PortfolioSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    baseCurrency?: boolean
+    portfolioType?: boolean
     name?: boolean
     id?: boolean
     createdAt?: boolean
@@ -35650,6 +35666,8 @@ export namespace Prisma {
   }, ExtArgs["result"]["portfolio"]>
 
   export type PortfolioSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    baseCurrency?: boolean
+    portfolioType?: boolean
     name?: boolean
     id?: boolean
     createdAt?: boolean
@@ -35658,6 +35676,8 @@ export namespace Prisma {
   }, ExtArgs["result"]["portfolio"]>
 
   export type PortfolioSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    baseCurrency?: boolean
+    portfolioType?: boolean
     name?: boolean
     id?: boolean
     createdAt?: boolean
@@ -35666,6 +35686,8 @@ export namespace Prisma {
   }, ExtArgs["result"]["portfolio"]>
 
   export type PortfolioSelectScalar = {
+    baseCurrency?: boolean
+    portfolioType?: boolean
     name?: boolean
     id?: boolean
     createdAt?: boolean
@@ -35673,7 +35695,7 @@ export namespace Prisma {
     isArchived?: boolean
   }
 
-  export type PortfolioOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"name" | "id" | "createdAt" | "updatedAt" | "isArchived", ExtArgs["result"]["portfolio"]>
+  export type PortfolioOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"baseCurrency" | "portfolioType" | "name" | "id" | "createdAt" | "updatedAt" | "isArchived", ExtArgs["result"]["portfolio"]>
   export type PortfolioInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     binance_backfill_progress?: boolean | Portfolio$binance_backfill_progressArgs<ExtArgs>
     broker_wallet_balances?: boolean | Portfolio$broker_wallet_balancesArgs<ExtArgs>
@@ -35699,6 +35721,8 @@ export namespace Prisma {
       transactions: Prisma.$TransactionPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
+      baseCurrency: string | null
+      portfolioType: string | null
       name: string
       id: string
       createdAt: Date
@@ -35787,8 +35811,8 @@ export namespace Prisma {
      * // Get first 10 Portfolios
      * const portfolios = await prisma.portfolio.findMany({ take: 10 })
      * 
-     * // Only select the `name`
-     * const portfolioWithNameOnly = await prisma.portfolio.findMany({ select: { name: true } })
+     * // Only select the `baseCurrency`
+     * const portfolioWithBaseCurrencyOnly = await prisma.portfolio.findMany({ select: { baseCurrency: true } })
      * 
      */
     findMany<T extends PortfolioFindManyArgs>(args?: SelectSubset<T, PortfolioFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PortfolioPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
@@ -35832,9 +35856,9 @@ export namespace Prisma {
      *   ]
      * })
      * 
-     * // Create many Portfolios and only return the `name`
-     * const portfolioWithNameOnly = await prisma.portfolio.createManyAndReturn({
-     *   select: { name: true },
+     * // Create many Portfolios and only return the `baseCurrency`
+     * const portfolioWithBaseCurrencyOnly = await prisma.portfolio.createManyAndReturn({
+     *   select: { baseCurrency: true },
      *   data: [
      *     // ... provide data here
      *   ]
@@ -35923,9 +35947,9 @@ export namespace Prisma {
      *   ]
      * })
      * 
-     * // Update zero or more Portfolios and only return the `name`
-     * const portfolioWithNameOnly = await prisma.portfolio.updateManyAndReturn({
-     *   select: { name: true },
+     * // Update zero or more Portfolios and only return the `baseCurrency`
+     * const portfolioWithBaseCurrencyOnly = await prisma.portfolio.updateManyAndReturn({
+     *   select: { baseCurrency: true },
      *   where: {
      *     // ... provide filter here
      *   },
@@ -36134,6 +36158,8 @@ export namespace Prisma {
    * Fields of the Portfolio model
    */
   interface PortfolioFieldRefs {
+    readonly baseCurrency: FieldRef<"Portfolio", 'String'>
+    readonly portfolioType: FieldRef<"Portfolio", 'String'>
     readonly name: FieldRef<"Portfolio", 'String'>
     readonly id: FieldRef<"Portfolio", 'String'>
     readonly createdAt: FieldRef<"Portfolio", 'DateTime'>
@@ -57705,6 +57731,8 @@ export namespace Prisma {
 
 
   export const PortfolioScalarFieldEnum: {
+    baseCurrency: 'baseCurrency',
+    portfolioType: 'portfolioType',
     name: 'name',
     id: 'id',
     createdAt: 'createdAt',
@@ -60290,6 +60318,8 @@ export namespace Prisma {
     AND?: PortfolioWhereInput | PortfolioWhereInput[]
     OR?: PortfolioWhereInput[]
     NOT?: PortfolioWhereInput | PortfolioWhereInput[]
+    baseCurrency?: StringNullableFilter<"Portfolio"> | string | null
+    portfolioType?: StringNullableFilter<"Portfolio"> | string | null
     name?: StringFilter<"Portfolio"> | string
     id?: UuidFilter<"Portfolio"> | string
     createdAt?: DateTimeFilter<"Portfolio"> | Date | string
@@ -60305,6 +60335,8 @@ export namespace Prisma {
   }
 
   export type PortfolioOrderByWithRelationInput = {
+    baseCurrency?: SortOrderInput | SortOrder
+    portfolioType?: SortOrderInput | SortOrder
     name?: SortOrder
     id?: SortOrder
     createdAt?: SortOrder
@@ -60324,6 +60356,8 @@ export namespace Prisma {
     AND?: PortfolioWhereInput | PortfolioWhereInput[]
     OR?: PortfolioWhereInput[]
     NOT?: PortfolioWhereInput | PortfolioWhereInput[]
+    baseCurrency?: StringNullableFilter<"Portfolio"> | string | null
+    portfolioType?: StringNullableFilter<"Portfolio"> | string | null
     name?: StringFilter<"Portfolio"> | string
     createdAt?: DateTimeFilter<"Portfolio"> | Date | string
     updatedAt?: DateTimeFilter<"Portfolio"> | Date | string
@@ -60338,6 +60372,8 @@ export namespace Prisma {
   }, "id">
 
   export type PortfolioOrderByWithAggregationInput = {
+    baseCurrency?: SortOrderInput | SortOrder
+    portfolioType?: SortOrderInput | SortOrder
     name?: SortOrder
     id?: SortOrder
     createdAt?: SortOrder
@@ -60352,6 +60388,8 @@ export namespace Prisma {
     AND?: PortfolioScalarWhereWithAggregatesInput | PortfolioScalarWhereWithAggregatesInput[]
     OR?: PortfolioScalarWhereWithAggregatesInput[]
     NOT?: PortfolioScalarWhereWithAggregatesInput | PortfolioScalarWhereWithAggregatesInput[]
+    baseCurrency?: StringNullableWithAggregatesFilter<"Portfolio"> | string | null
+    portfolioType?: StringNullableWithAggregatesFilter<"Portfolio"> | string | null
     name?: StringWithAggregatesFilter<"Portfolio"> | string
     id?: UuidWithAggregatesFilter<"Portfolio"> | string
     createdAt?: DateTimeWithAggregatesFilter<"Portfolio"> | Date | string
@@ -64062,6 +64100,8 @@ export namespace Prisma {
   }
 
   export type PortfolioCreateInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -64077,6 +64117,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedCreateInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -64092,6 +64134,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUpdateInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -64107,6 +64151,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedUpdateInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -64122,6 +64168,8 @@ export namespace Prisma {
   }
 
   export type PortfolioCreateManyInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -64130,6 +64178,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUpdateManyMutationInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -64138,6 +64188,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedUpdateManyInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -67554,6 +67606,8 @@ export namespace Prisma {
   }
 
   export type PortfolioCountOrderByAggregateInput = {
+    baseCurrency?: SortOrder
+    portfolioType?: SortOrder
     name?: SortOrder
     id?: SortOrder
     createdAt?: SortOrder
@@ -67562,6 +67616,8 @@ export namespace Prisma {
   }
 
   export type PortfolioMaxOrderByAggregateInput = {
+    baseCurrency?: SortOrder
+    portfolioType?: SortOrder
     name?: SortOrder
     id?: SortOrder
     createdAt?: SortOrder
@@ -67570,6 +67626,8 @@ export namespace Prisma {
   }
 
   export type PortfolioMinOrderByAggregateInput = {
+    baseCurrency?: SortOrder
+    portfolioType?: SortOrder
     name?: SortOrder
     id?: SortOrder
     createdAt?: SortOrder
@@ -73213,6 +73271,8 @@ export namespace Prisma {
   }
 
   export type PortfolioCreateWithoutBinance_backfill_progressInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -73227,6 +73287,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedCreateWithoutBinance_backfill_progressInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -73257,6 +73319,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUpdateWithoutBinance_backfill_progressInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -73271,6 +73335,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedUpdateWithoutBinance_backfill_progressInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -73285,6 +73351,8 @@ export namespace Prisma {
   }
 
   export type PortfolioCreateWithoutImport_runsInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -73299,6 +73367,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedCreateWithoutImport_runsInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -73383,6 +73453,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUpdateWithoutImport_runsInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -73397,6 +73469,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedUpdateWithoutImport_runsInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -73913,6 +73987,8 @@ export namespace Prisma {
   }
 
   export type PortfolioCreateWithoutPositionsInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -73927,6 +74003,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedCreateWithoutPositionsInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -74008,6 +74086,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUpdateWithoutPositionsInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -74022,6 +74102,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedUpdateWithoutPositionsInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -74036,6 +74118,8 @@ export namespace Prisma {
   }
 
   export type PortfolioCreateWithoutBroker_wallet_balancesInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -74050,6 +74134,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedCreateWithoutBroker_wallet_balancesInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -74080,6 +74166,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUpdateWithoutBroker_wallet_balancesInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -74094,6 +74182,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedUpdateWithoutBroker_wallet_balancesInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -74108,6 +74198,8 @@ export namespace Prisma {
   }
 
   export type PortfolioCreateWithoutSnapshotInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -74122,6 +74214,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedCreateWithoutSnapshotInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -74152,6 +74246,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUpdateWithoutSnapshotInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -74166,6 +74262,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedUpdateWithoutSnapshotInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -74180,6 +74278,8 @@ export namespace Prisma {
   }
 
   export type PortfolioCreateWithoutSnapshot_historyInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -74194,6 +74294,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedCreateWithoutSnapshot_historyInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -74224,6 +74326,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUpdateWithoutSnapshot_historyInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -74238,6 +74342,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedUpdateWithoutSnapshot_historyInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -74334,6 +74440,8 @@ export namespace Prisma {
   }
 
   export type PortfolioCreateWithoutTransactionsInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -74348,6 +74456,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedCreateWithoutTransactionsInput = {
+    baseCurrency?: string | null
+    portfolioType?: string | null
     name: string
     id: string
     createdAt: Date | string
@@ -74531,6 +74641,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUpdateWithoutTransactionsInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -74545,6 +74657,8 @@ export namespace Prisma {
   }
 
   export type PortfolioUncheckedUpdateWithoutTransactionsInput = {
+    baseCurrency?: NullableStringFieldUpdateOperationsInput | string | null
+    portfolioType?: NullableStringFieldUpdateOperationsInput | string | null
     name?: StringFieldUpdateOperationsInput | string
     id?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string

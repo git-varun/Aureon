@@ -17,7 +17,8 @@
     "postman:coverage": "bun postman/checkCoverage.ts",
     "postman:curl": "bash postman/tests/run-all.sh",
     "postman:newman": "newman run postman/aureon.postman_collection.automated.json -e postman/aureon.local.postman_environment.json",
-    "worker:ai": "bun scripts/startAiWorker.ts"
+    "worker:ai": "bun scripts/startAiWorker.ts",
+    "inventory:generate": "bun postman/generateScreenInventory.ts"
   },
   "keywords": [],
   "author": "",

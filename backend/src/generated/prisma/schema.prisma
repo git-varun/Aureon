@@ -466,6 +466,8 @@ model import_runs {
 }
 
 model Portfolio {
+  baseCurrency              String?                     @map("base_currency") @db.VarChar(3)
+  portfolioType             String?                     @map("portfolio_type") @db.VarChar(20)
   name                      String                      @db.VarChar
   id                        String                      @id(map: "pk_portfolios") @db.Uuid
   createdAt                 DateTime                    @map("created_at") @db.Timestamp(6)

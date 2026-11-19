@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { listRoutes, mergeAndValidateRoutes } from "./listRoutes";
 
 describe("listRoutes", () => {
-  it("finds all 152 registered endpoints with fully-qualified paths", () => {
+  it("finds all 155 registered endpoints with fully-qualified paths", () => {
     // 131, not the "95" in the plan's prose header — that arithmetic is wrong.
     // The plan's enumerated Full Route Inventory (23 groups) sums to 131 and
     // matches this scanner group-for-group: portfolios 7, positions 4,
@@ -13,7 +13,7 @@ describe("listRoutes", () => {
     // 132 as of the fundamentals-expansion-wave-c branch, which added
     // GET /assets/{symbol}/statements/{type} (assets group: 8 -> 9).
     const routes = listRoutes();
-    expect(routes.length).toBe(152);
+    expect(routes.length).toBe(155);
     expect(routes).toContainEqual({
       method: "GET",
       fullPath: "/api/v1/portfolio/portfolios/:id/positions",

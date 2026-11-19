@@ -591,6 +591,8 @@ function AnalystSection({ticker}) {
 
 /* ── AITakeSection ────────────────────────────────────────────── */
 function AITakeSection({ticker, rec, active, apply, openModal}) {
+    const {undo}=useApp();
+    const navigate=useNavigate();
     const analysis = useAssetAnalysis(ticker);
     const d = analysis.data;
     return (
@@ -617,7 +619,7 @@ function AITakeSection({ticker, rec, active, apply, openModal}) {
                 {!!d.evidence_refs?.length && <div style={{fontSize: 12, marginTop: 8}}>Evidence: {d.evidence_refs.join(', ')}</div>}
             </>}
             {analysis.history.length > 1 && <details style={{marginTop: 14}}><summary>Saved analysis history ({analysis.history.length})</summary>{analysis.history.slice(1).map(entry => <div key={entry.generation_id} style={{marginTop: 12}}><small>{new Date(entry.generated_at).toLocaleString()}</small><p>{entry.take}</p></div>)}</details>}
-            {rec && <div style={{marginTop: 16}}><DecisionUnit rec={rec} activeIds={active} onCommit={apply} onUndo={() => {}} onResolveConflict={() => {}} openModal={openModal} /></div>}
+            {rec && <div style={{marginTop: 16}}><DecisionUnit rec={rec} activeIds={active} onCommit={apply} onUndo={undo} onResolveConflict={() => navigate('/decisions?tab=recommendations')} openModal={openModal} /></div>}
         </section>
     );
 }

@@ -1,0 +1,1660 @@
+{
+  "as_of": "2026-11-19",
+  "definition": "Distinct routed page types, plus first-launch onboarding; query tabs, aliases and parameter instances are not extra screens. Shared controls counted separately.",
+  "screens": [
+    {
+      "id": "onboarding",
+      "name": "Onboarding",
+      "path": "First launch",
+      "source": "frontend/src/pages/aureon/Onboarding.jsx",
+      "views": [
+        "Portfolio",
+        "Providers",
+        "Import",
+        "Summary"
+      ],
+      "features": [
+        {
+          "name": "Create portfolio",
+          "api_methods": [
+            "createPortfolio"
+          ],
+          "implementation": "api",
+          "notes": "Persisted portfolio"
+        },
+        {
+          "name": "Save portfolio base currency preference",
+          "api_methods": [
+            "createPortfolio"
+          ],
+          "implementation": "api",
+          "notes": "Optional stored setup preference; valuation endpoints disclose their actual reporting currency."
+        },
+        {
+          "name": "Save portfolio type preference",
+          "api_methods": [
+            "createPortfolio"
+          ],
+          "implementation": "api",
+          "notes": "Investment, retirement or trading; existing records retain unknown metadata."
+        },
+        {
+          "name": "Review provider readiness",
+          "api_methods": [
+            "getProviders"
+          ],
+          "implementation": "api",
+          "notes": "Readiness is loaded, but onboarding imports currently swallow failures; fixed in this audit."
+        },
+        {
+          "name": "Import broker CSV",
+          "api_methods": [
+            "importTransactions"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Import CAS",
+          "api_methods": [
+            "importCAS"
+          ],
+          "implementation": "api",
+          "notes": "Readable statements; protected/image files use Settings preview"
+        },
+        {
+          "name": "Manual opening transactions",
+          "api_methods": [
+            "createTransaction"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Setup summary",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Derived from form entries"
+        },
+        {
+          "name": "Remember completion",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Browser localStorage"
+        }
+      ]
+    },
+    {
+      "id": "dashboard",
+      "name": "Dashboard",
+      "path": "/dashboard",
+      "source": "frontend/src/pages/aureon/Dashboard.jsx",
+      "views": [],
+      "features": [
+        {
+          "name": "Holdings and valuation coverage",
+          "api_methods": [
+            "listPositions",
+            "getAssetsBatch"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Snapshot metadata",
+          "api_methods": [
+            "getPortfolioSnapshot"
+          ],
+          "implementation": "api",
+          "notes": "Partial valuation is disclosed"
+        },
+        {
+          "name": "Portfolio history chart",
+          "api_methods": [
+            "fetchPortfolioHistory"
+          ],
+          "implementation": "api",
+          "notes": "Recorded valuations, not cash-flow-adjusted returns"
+        },
+        {
+          "name": "Recorded research decisions",
+          "api_methods": [
+            "listRecommendations",
+            "applyRecommendation",
+            "undoRecommendation"
+          ],
+          "implementation": "api",
+          "notes": "Recording a decision must not fabricate a trade"
+        },
+        {
+          "name": "Asset signals",
+          "api_methods": [
+            "listPositions",
+            "getAssetsBatch"
+          ],
+          "implementation": "api",
+          "notes": "Technical observations only"
+        },
+        {
+          "name": "Allocation drift",
+          "api_methods": [
+            "listPositions",
+            "getAllocationTargets"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Portfolio health",
+          "api_methods": [
+            "getPortfolioHealth"
+          ],
+          "implementation": "api",
+          "notes": "Rule-based analytics, not AI"
+        },
+        {
+          "name": "Diversification",
+          "api_methods": [
+            "getPortfolioDiversification"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Concentration",
+          "api_methods": [
+            "getPortfolioConcentration"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Cash deployment",
+          "api_methods": [
+            "getCashOpportunities"
+          ],
+          "implementation": "api",
+          "notes": "Rules and stored cash availability"
+        },
+        {
+          "name": "Goal progress",
+          "api_methods": [
+            "getGoalProgress"
+          ],
+          "implementation": "api",
+          "notes": "getGoalProgress existed but was unwired; actual YTD/net savings remain unavailable without verified cash flows"
+        },
+        {
+          "name": "Research activity",
+          "api_methods": [
+            "listRecommendations",
+            "listTransactions"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Freshness",
+          "api_methods": [
+            "listPositions",
+            "getJobs",
+            "fetchBriefingHistory"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Open imports",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Navigation"
+        },
+        {
+          "name": "Open market research",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Navigation"
+        },
+        {
+          "name": "Open AI chat",
+          "api_methods": [
+            "askAboutContext"
+          ],
+          "implementation": "api",
+          "notes": "Shared chat submits only on user action"
+        }
+      ]
+    },
+    {
+      "id": "decisions",
+      "name": "Decisions",
+      "path": "/decisions",
+      "source": "frontend/src/pages/aureon/Decisions.jsx",
+      "views": [
+        "Recommendations",
+        "Signals",
+        "Briefings",
+        "Outcomes",
+        "AI Usage",
+        "Historical Accuracy",
+        "History"
+      ],
+      "features": [
+        {
+          "name": "List and filter recommendations",
+          "api_methods": [
+            "listRecommendations"
+          ],
+          "implementation": "api",
+          "notes": "Filters are local over returned records"
+        },
+        {
+          "name": "Generate signals and recommendations",
+          "api_methods": [
+            "generateRecommendations"
+          ],
+          "implementation": "api",
+          "notes": "Deterministic rule engine, not an AI completion"
+        },
+        {
+          "name": "Record decision",
+          "api_methods": [
+            "applyRecommendation"
+          ],
+          "implementation": "api",
+          "notes": "Fixed 1-unit ledger trade and +/-5% prediction removed in this audit"
+        },
+        {
+          "name": "Dismiss or restore",
+          "api_methods": [
+            "dismissRecommendation",
+            "undoRecommendation"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Calibration",
+          "api_methods": [
+            "getIntelligenceCalibration"
+          ],
+          "implementation": "api",
+          "notes": "Only recorded realized outcomes"
+        },
+        {
+          "name": "Explain with AI",
+          "api_methods": [
+            "explainRecommendation"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Decision lineage",
+          "api_methods": [
+            "getRecommendationLineage"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Stage and snooze decisions",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Browser session state, not persisted decisions"
+        },
+        {
+          "name": "View technical signals",
+          "api_methods": [
+            "getAssetsBatch",
+            "listPositions"
+          ],
+          "implementation": "api",
+          "notes": "Only observed signal kinds are offered"
+        },
+        {
+          "name": "Generate portfolio briefing",
+          "api_methods": [
+            "runGlobalAI"
+          ],
+          "implementation": "api",
+          "notes": "Real configured AI provider"
+        },
+        {
+          "name": "Saved briefings and feedback",
+          "api_methods": [
+            "fetchBriefingHistory",
+            "submitAiFeedback"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Recorded outcomes",
+          "api_methods": [
+            "getDecisionMetrics"
+          ],
+          "implementation": "api",
+          "notes": "Hypothetical dated asset returns, not executed P&L"
+        },
+        {
+          "name": "AI usage",
+          "api_methods": [
+            "getAIUsage"
+          ],
+          "implementation": "api",
+          "notes": "Operational recorded requests; missing tokens remain unknown"
+        },
+        {
+          "name": "Historical accuracy",
+          "api_methods": [
+            "getDecisionMetrics"
+          ],
+          "implementation": "api",
+          "notes": "No measured result until dated observations exist"
+        },
+        {
+          "name": "Decision and AI history",
+          "api_methods": [
+            "getDecisionHistory"
+          ],
+          "implementation": "api",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "markets",
+      "name": "Markets",
+      "path": "/markets",
+      "source": "frontend/src/pages/aureon/Markets.jsx",
+      "views": [],
+      "features": [
+        {
+          "name": "Regions and indices",
+          "api_methods": [
+            "getMarketIndices"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Gainers and losers",
+          "api_methods": [
+            "getMarketMovers"
+          ],
+          "implementation": "api",
+          "notes": "Available comparisons, no synthetic movers"
+        },
+        {
+          "name": "Sector overview",
+          "api_methods": [
+            "getMarketSectors"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Asset Explorer and pagination",
+          "api_methods": [
+            "getMarketUniverse"
+          ],
+          "implementation": "api",
+          "notes": "Country, exchange/market, category and search filters"
+        },
+        {
+          "name": "Asset selection",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Deep link with full symbol identity"
+        },
+        {
+          "name": "Market context",
+          "api_methods": [
+            "getMarketContext"
+          ],
+          "implementation": "api",
+          "notes": "Stored observation coverage"
+        },
+        {
+          "name": "Crypto context",
+          "api_methods": [
+            "getCryptoContext"
+          ],
+          "implementation": "api",
+          "notes": "Provider availability varies"
+        },
+        {
+          "name": "Market coverage and workers",
+          "api_methods": [
+            "getMarketStatus"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Refresh market",
+          "api_methods": [
+            "refreshMarket"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Country-scoped AI basket generation",
+          "api_methods": [
+            "generateThematicBaskets"
+          ],
+          "implementation": "api",
+          "notes": "getJobLogs tracks enrichment; configured AI"
+        },
+        {
+          "name": "Saved thematic baskets",
+          "api_methods": [
+            "getMarketThemes"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Enrichment job status",
+          "api_methods": [
+            "getJobLogs"
+          ],
+          "implementation": "api",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "terminal",
+      "name": "Market Terminal",
+      "path": "/terminal and /terminal/:sym",
+      "source": "frontend/src/pages/aureon/Terminal.jsx",
+      "views": [],
+      "features": [
+        {
+          "name": "Full catalog search",
+          "api_methods": [
+            "searchGlobalSymbol",
+            "getMarketUniverse"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Indices selector",
+          "api_methods": [
+            "getMarketIndices"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Quote and provenance",
+          "api_methods": [
+            "getAssetQuote"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Line, bar and candle chart",
+          "api_methods": [
+            "fetchChartData"
+          ],
+          "implementation": "api",
+          "notes": "Only observed OHLC data"
+        },
+        {
+          "name": "Chart range and chart type",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Presentation state"
+        },
+        {
+          "name": "Calculated technical indicators",
+          "api_methods": [
+            "getAssetTechnicals"
+          ],
+          "implementation": "api",
+          "notes": "Native deterministic algorithms, not AI substitutes"
+        },
+        {
+          "name": "Rule signal read and generate",
+          "api_methods": [
+            "getAssetSignal",
+            "generateAssetSignal"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Asset metadata and fundamentals",
+          "api_methods": [
+            "getAssetFundamentals"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Asset refresh",
+          "api_methods": [
+            "refreshAssetData"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Asset news read and refresh",
+          "api_methods": [
+            "fetchNewsForSymbol",
+            "refreshNewsForSymbol"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Related themes and correlation",
+          "api_methods": [
+            "getThemesForSymbol"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Saved AI analysis and run status",
+          "api_methods": [
+            "getAITake",
+            "runSingleAI",
+            "getAIJob"
+          ],
+          "implementation": "api",
+          "notes": "GET never triggers generation"
+        },
+        {
+          "name": "Watchlist membership",
+          "api_methods": [
+            "getWatchlists",
+            "addWatchlistSymbol",
+            "removeWatchlistSymbol",
+            "createWatchlist"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Contextual chat",
+          "api_methods": [
+            "askAboutContext"
+          ],
+          "implementation": "api",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "watchlist",
+      "name": "Watchlists",
+      "path": "/watchlist",
+      "source": "frontend/src/pages/aureon/Watchlist.jsx",
+      "views": [],
+      "features": [
+        {
+          "name": "Lists and saved asset data",
+          "api_methods": [
+            "getWatchlists"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Create and rename",
+          "api_methods": [
+            "createWatchlist",
+            "renameWatchlist"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Delete list",
+          "api_methods": [
+            "deleteWatchlist"
+          ],
+          "implementation": "api",
+          "notes": "Explicit destructive action"
+        },
+        {
+          "name": "Add and remove symbols",
+          "api_methods": [
+            "addWatchlistSymbol",
+            "removeWatchlistSymbol"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Symbol search",
+          "api_methods": [
+            "searchAssets"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Prices and Research views",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Local view selection over API records"
+        },
+        {
+          "name": "Duplicate list",
+          "api_methods": [
+            "createWatchlist",
+            "addWatchlistSymbol"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Default list and ordering",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Browser localStorage preferences"
+        },
+        {
+          "name": "Price alert create and clear",
+          "api_methods": [
+            "setWatchlistAlert",
+            "clearWatchlistAlert"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Re-evaluate armed alerts",
+          "api_methods": [
+            "evaluateWatchlistAlerts"
+          ],
+          "implementation": "api",
+          "notes": "NEW endpoint; previously refreshed market prices instead"
+        },
+        {
+          "name": "Open asset research",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Deep link navigation"
+        }
+      ]
+    },
+    {
+      "id": "portfolio",
+      "name": "Portfolio",
+      "path": "/portfolio",
+      "source": "frontend/src/pages/aureon/Portfolio.jsx",
+      "views": [
+        "Holdings",
+        "Performance",
+        "Allocation",
+        "Activity",
+        "Import"
+      ],
+      "features": [
+        {
+          "name": "Holdings and source valuations",
+          "api_methods": [
+            "listPositions",
+            "getAssetsBatch"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Portfolio totals",
+          "api_methods": [
+            "getPortfolioSnapshot"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Record valuation snapshot",
+          "api_methods": [
+            "generatePortfolioSnapshot"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Performance History",
+          "api_methods": [
+            "fetchPortfolioHistory"
+          ],
+          "implementation": "api",
+          "notes": "Valuation change; not a complete investment return"
+        },
+        {
+          "name": "Allocation and targets",
+          "api_methods": [
+            "listPositions",
+            "getAllocationTargets"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Health and diversification trends",
+          "api_methods": [
+            "getPortfolioHealthTrend",
+            "getDiversificationTrend"
+          ],
+          "implementation": "api",
+          "notes": "Coverage-dependent historical reconstruction"
+        },
+        {
+          "name": "Concentration",
+          "api_methods": [
+            "getPortfolioConcentration"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Recent activity",
+          "api_methods": [
+            "listTransactions"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Manual asset and valuation",
+          "api_methods": [
+            "createManualAsset",
+            "updateManualValuation"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Record trade",
+          "api_methods": [
+            "createTransaction"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Import securities and CAS",
+          "api_methods": [
+            "importTransactions",
+            "importCAS"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Retirement import previews",
+          "api_methods": [
+            "importNPS",
+            "importEPF"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Source freshness",
+          "api_methods": [
+            "listPositions",
+            "getJobs"
+          ],
+          "implementation": "api",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "assets",
+      "name": "Held assets by class",
+      "path": "/assets",
+      "source": "frontend/src/pages/aureon/AssetsIndex.jsx",
+      "views": [],
+      "features": [
+        {
+          "name": "Grouped holdings",
+          "api_methods": [
+            "listPositions",
+            "getAssetsBatch"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Class totals and allocation",
+          "api_methods": [
+            "listPositions"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Allocation targets",
+          "api_methods": [
+            "getAllocationTargets"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Recommendation badges",
+          "api_methods": [
+            "listRecommendations"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Open held asset",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Navigation"
+        }
+      ]
+    },
+    {
+      "id": "asset-detail",
+      "name": "Asset detail",
+      "path": "/assets/:ticker",
+      "source": "frontend/src/pages/aureon/AssetDetail.jsx",
+      "views": [
+        "Overview",
+        "Financials",
+        "Technicals",
+        "Analysts",
+        "AI analysis",
+        "News"
+      ],
+      "features": [
+        {
+          "name": "Asset context and holding",
+          "api_methods": [
+            "fetchAureonAsset"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Quote and history",
+          "api_methods": [
+            "fetchChartData",
+            "getAssetQuote"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Fundamentals and coverage",
+          "api_methods": [
+            "getAssetFundamentals"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Financial statements",
+          "api_methods": [
+            "getAssetStatement"
+          ],
+          "implementation": "api",
+          "notes": "Provider and asset-class coverage varies"
+        },
+        {
+          "name": "Technical indicators",
+          "api_methods": [
+            "getAssetTechnicals"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Analyst consensus",
+          "api_methods": [
+            "getAssetAnalystSignals"
+          ],
+          "implementation": "api",
+          "notes": "Unavailable for unsupported assets, no synthetic consensus"
+        },
+        {
+          "name": "Rule signal and evaluation",
+          "api_methods": [
+            "getAssetSignal",
+            "generateAssetSignal"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Refresh missing observations",
+          "api_methods": [
+            "refreshAssetData"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "AI analysis saved and generated",
+          "api_methods": [
+            "getAITake",
+            "runSingleAI",
+            "getAIJob"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "AI feedback",
+          "api_methods": [
+            "submitAiFeedback"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "News and refresh",
+          "api_methods": [
+            "fetchNewsForSymbol",
+            "refreshNewsForSymbol"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Related baskets",
+          "api_methods": [
+            "getThemesForSymbol"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Record or dismiss recommendation",
+          "api_methods": [
+            "applyRecommendation",
+            "dismissRecommendation"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Contextual AI chat",
+          "api_methods": [
+            "askAboutContext"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Research section navigation",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Local anchors"
+        }
+      ]
+    },
+    {
+      "id": "basket",
+      "name": "Basket detail",
+      "path": "/markets/themes/:themeId",
+      "source": "frontend/src/pages/aureon/ThemeDetail.jsx",
+      "views": [
+        "Overview",
+        "Holdings",
+        "Signals",
+        "Recommendations",
+        "Related",
+        "Fundamentals",
+        "Technical",
+        "AI",
+        "Performance"
+      ],
+      "features": [
+        {
+          "name": "Overview and saved AI rationale",
+          "api_methods": [
+            "getMarketTheme"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Constituents and weights",
+          "api_methods": [
+            "getMarketTheme"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Signals",
+          "api_methods": [
+            "getThemeSignals"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Recommendations",
+          "api_methods": [
+            "getThemeRecommendations"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Related baskets",
+          "api_methods": [
+            "getMarketTheme"
+          ],
+          "implementation": "api",
+          "notes": "Shared constituents, not economic similarity"
+        },
+        {
+          "name": "Aggregated fundamentals",
+          "api_methods": [
+            "getMarketTheme"
+          ],
+          "implementation": "api",
+          "notes": "Available constituent observations only"
+        },
+        {
+          "name": "Aggregated technicals",
+          "api_methods": [
+            "getThemeSignals"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Performance index",
+          "api_methods": [
+            "getThemeNav"
+          ],
+          "implementation": "api",
+          "notes": "Renormalized local-currency index; excludes FX, dividends and fees"
+        },
+        {
+          "name": "Enrichment refresh and status",
+          "api_methods": [
+            "refreshThemeData",
+            "getJobLogs"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Fork basket",
+          "api_methods": [
+            "forkTheme"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Edit basket",
+          "api_methods": [
+            "updateTheme"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Delete custom basket",
+          "api_methods": [
+            "deleteTheme"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "AI basket chat",
+          "api_methods": [
+            "askAboutContext"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Open holding in terminal",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Deep link with identity"
+        }
+      ]
+    },
+    {
+      "id": "sector",
+      "name": "Sector detail",
+      "path": "/markets/sectors/:sectorName",
+      "source": "frontend/src/pages/aureon/ThemeDetail.jsx",
+      "views": [
+        "Overview",
+        "Holdings",
+        "Signals",
+        "Recommendations",
+        "Related",
+        "Fundamentals",
+        "Technical",
+        "AI",
+        "Performance"
+      ],
+      "features": [
+        {
+          "name": "Sector overview and constituent observations",
+          "api_methods": [
+            "getMarketSectorDetail"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Sector signal summary",
+          "api_methods": [
+            "getMarketSectorDetail"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Constituent recommendations",
+          "api_methods": [
+            "getMarketSectorDetail"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Sector fundamentals and technical coverage",
+          "api_methods": [
+            "getMarketSectorDetail"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Historical index",
+          "api_methods": [
+            "getMarketSectorDetail"
+          ],
+          "implementation": "api",
+          "notes": "Only available dated observations"
+        },
+        {
+          "name": "Sector chat",
+          "api_methods": [
+            "askAboutContext"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Fork into editable basket",
+          "api_methods": [
+            "forkTheme"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Open constituent",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Navigation"
+        }
+      ]
+    },
+    {
+      "id": "transactions",
+      "name": "Transactions",
+      "path": "/transactions",
+      "source": "frontend/src/pages/aureon/Transactions.jsx",
+      "views": [
+        "Confirmed",
+        "Data gaps",
+        "Import history"
+      ],
+      "features": [
+        {
+          "name": "Ledger list and totals",
+          "api_methods": [
+            "listTransactions"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Search, date and column filters",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Client-side current ledger"
+        },
+        {
+          "name": "Create trade or income",
+          "api_methods": [
+            "createTransaction"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Edit and delete manual record",
+          "api_methods": [
+            "updateTransaction",
+            "deleteTransaction"
+          ],
+          "implementation": "api",
+          "notes": "Source records are read-only"
+        },
+        {
+          "name": "Manual retirement or other asset",
+          "api_methods": [
+            "createManualAsset",
+            "updateManualValuation"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Asset lookup",
+          "api_methods": [
+            "searchAssets"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Provider source coverage",
+          "api_methods": [
+            "getSyncStatus",
+            "getBrokerTransactionCoverage"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Source-specific resync",
+          "api_methods": [
+            "syncBrokers"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Used statement coverage",
+          "api_methods": [
+            "getImportHistory"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Import history and detail",
+          "api_methods": [
+            "getImportHistory",
+            "getImportRunTransactions"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Upload navigation",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Settings imports"
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "path": "/settings",
+      "source": "frontend/src/pages/aureon/Settings.jsx",
+      "views": [
+        "Profile",
+        "Import Data",
+        "Management",
+        "Allocation",
+        "Retirement rates",
+        "Connections",
+        "Automation",
+        "History",
+        "Export",
+        "Restore",
+        "Monitoring",
+        "Data Reset"
+      ],
+      "features": [
+        {
+          "name": "Profile and financial objectives",
+          "api_methods": [
+            "getCurrentUserProfile",
+            "updateCurrentUserProfile"
+          ],
+          "implementation": "api",
+          "notes": "Saved objectives are user assumptions"
+        },
+        {
+          "name": "Create and rename portfolios",
+          "api_methods": [
+            "createPortfolio",
+            "updatePortfolio"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Choose active portfolio",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Browser localStorage selection"
+        },
+        {
+          "name": "Archive and restore portfolio",
+          "api_methods": [
+            "archivePortfolio",
+            "unarchivePortfolio"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Permanent archived-portfolio delete",
+          "api_methods": [
+            "deletePortfolioPermanently"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Allocation targets",
+          "api_methods": [
+            "getAllocationTargetsDetail",
+            "upsertAllocationTarget"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "EPF annual rates",
+          "api_methods": [
+            "getProviders",
+            "updateProvider"
+          ],
+          "implementation": "api",
+          "notes": "Configured rates, not invented live rates"
+        },
+        {
+          "name": "Provider configuration",
+          "api_methods": [
+            "getProviders",
+            "updateProvider"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Credential save and removal",
+          "api_methods": [
+            "setProviderKey",
+            "removeProviderKey"
+          ],
+          "implementation": "api",
+          "notes": "Encrypted storage"
+        },
+        {
+          "name": "Connector health check",
+          "api_methods": [
+            "checkProviderHealth"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Zerodha login URL",
+          "api_methods": [
+            "getZerodhaLoginUrl"
+          ],
+          "implementation": "api",
+          "notes": "Adapter live-sync limits remain disclosed"
+        },
+        {
+          "name": "AI provider readiness",
+          "api_methods": [
+            "getAIProvider"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Groww and Binance sync",
+          "api_methods": [
+            "syncBrokers",
+            "getSyncStatus"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Binance Spot backfill",
+          "api_methods": [
+            "triggerBinanceBackfill",
+            "getBinanceBackfillStatus"
+          ],
+          "implementation": "api",
+          "notes": "Discovered-pair history; not proven lifetime completeness"
+        },
+        {
+          "name": "Automation schedules",
+          "api_methods": [
+            "getJobs",
+            "updateJob",
+            "runJob"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Job logs and filters",
+          "api_methods": [
+            "getAllJobLogs",
+            "getJobLogs"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "CSV and readable CAS import",
+          "api_methods": [
+            "importTransactions",
+            "importCAS"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Local CAS OCR and Claude parsing",
+          "api_methods": [
+            "previewCasOCR",
+            "commitCasAIReview"
+          ],
+          "implementation": "api",
+          "notes": "Explicit preview; sends authorized pages only when requested"
+        },
+        {
+          "name": "NPS and EPF preview and commit",
+          "api_methods": [
+            "importNPS",
+            "importEPF"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Saved statement reviews",
+          "api_methods": [
+            "getStatementReview",
+            "getRetirementReview",
+            "getImportHistory"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Export backup",
+          "api_methods": [
+            "exportBackupJSON"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Restore preview and commit",
+          "api_methods": [
+            "restoreBackupJSON"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Dependencies and provider monitoring",
+          "api_methods": [
+            "getMonitoringDependencies",
+            "getMonitoringProviders"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Ingestion and integrity monitoring",
+          "api_methods": [
+            "getFailedIngestions",
+            "getTransactionIntegrity",
+            "getPositionQuoteIntegrity"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Reset preview, backup receipt and confirmed reset",
+          "api_methods": [
+            "previewReset",
+            "exportBackupForReset",
+            "executeReset"
+          ],
+          "implementation": "api",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "notifications",
+      "name": "Notifications",
+      "path": "/notifications",
+      "source": "frontend/src/pages/aureon/Notifications.jsx",
+      "views": [],
+      "features": [
+        {
+          "name": "Notification inbox",
+          "api_methods": [
+            "getNotifications"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Mark one read",
+          "api_methods": [
+            "markNotificationRead"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Mark all read",
+          "api_methods": [
+            "markAllNotificationsRead"
+          ],
+          "implementation": "api",
+          "notes": ""
+        },
+        {
+          "name": "Read/unread filtering",
+          "api_methods": [],
+          "implementation": "local",
+          "notes": "Client-side display filter"
+        }
+      ]
+    }
+  ],
+  "shared_features": [
+    {
+      "name": "Global catalog search",
+      "api_methods": [
+        "searchGlobalSymbol"
+      ],
+      "implementation": "api"
+    },
+    {
+      "name": "Cross-app context chat and conversation turns",
+      "api_methods": [
+        "askAboutContext"
+      ],
+      "implementation": "api"
+    },
+    {
+      "name": "Display currency with real FX",
+      "api_methods": [
+        "getFxRates"
+      ],
+      "implementation": "api"
+    },
+    {
+      "name": "Collapse sidebar and navigation",
+      "api_methods": [],
+      "implementation": "local"
+    },
+    {
+      "name": "Run configured broker syncs",
+      "api_methods": [
+        "syncConfiguredBrokers"
+      ],
+      "implementation": "api",
+      "notes": "NEW endpoint; replaces default unsupported Zerodha call"
+    },
+    {
+      "name": "Recompute portfolio analytics",
+      "api_methods": [
+        "generatePortfolioSnapshot"
+      ],
+      "implementation": "api",
+      "notes": "Existing API; fixed wrong refresh-prices wiring"
+    },
+    {
+      "name": "Run price, news, briefing and basket jobs",
+      "api_methods": [
+        "refreshPrices",
+        "analyzeNewsBatch",
+        "runGlobalAI",
+        "generateThematicBaskets"
+      ],
+      "implementation": "api"
+    },
+    {
+      "name": "Track saved analysis jobs",
+      "api_methods": [
+        "getAIJob"
+      ],
+      "implementation": "api"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { getRecommendationScorecard, getConfidenceCalibration } from "./intelligence";
+import { getRecommendationScorecard, getConfidenceCalibration, getGoalProgressMetrics } from "./intelligence";
 import { prisma } from "../../prisma";
 
 // Regression coverage: recommendations.status only ever persists
@@ -99,5 +99,19 @@ describe("confidence calibration observed outcomes", () => {
     expect(after.evaluated_outcomes).toBe(before.evaluated_outcomes + 2);
     expect(after.win_rate).toBeCloseTo(((before.win_rate ?? 0) * before.evaluated_outcomes + 1) / after.evaluated_outcomes, 3);
     expect(after.average_return).toBeCloseTo(((before.average_return ?? 0) * before.evaluated_outcomes + .1) / after.evaluated_outcomes, 3);
+  });
+});
+
+
+describe("goal source availability", () => {
+  const id="a5700000-0000-4000-8000-000000000003";
+  beforeAll(async()=>{const now=new Date();await prisma.portfolio.create({data:{id,name:"Goal availability test",createdAt:now,updatedAt:now}});});
+  afterAll(async()=>{await prisma.portfolio.deleteMany({where:{id}});});
+  it("does not invent a balance, savings target or measured return without records",async()=>{
+    const result=await getGoalProgressMetrics(id,"a5700000-0000-4000-8000-000000000004");
+    expect(result.wealth_goals.current_net_worth).toBeNull();
+    expect(result.savings_goals.monthly_saving_target).toBeNull();
+    expect(result.ytd_return_pct).toBeNull();expect(result.monthly_saving_actual).toBeNull();
+    expect(result.unavailable_reason).toContain("not measured results");
   });
 });

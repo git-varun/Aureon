@@ -978,3 +978,67 @@ test('Data gaps shows only used sources and never treats an inactive ledger as m
     await expect(page.getByText(/^GAP/)).toHaveCount(0);
     await expect(page.getByText('NPS',{exact:true})).toHaveCount(0);
 });
+
+test('Run menu calls alert evaluation and portfolio analytics instead of market refresh substitutes',async({page})=>{
+    await fixture(page);
+    let alerts=0,snapshots=0,market=0;
+    await page.route('**/api/v1/watchlist/evaluate',r=>{alerts++;return r.fulfill({json:{status:'completed',evaluated:0,results:[]}});});
+    await page.route('**/api/v1/portfolio/portfolios/*/snapshot',r=>{if(r.request().method()==='POST')snapshots++;return r.fulfill({json:{market_value:0,cash_balance:null}});});
+    await page.route('**/api/v1/market/refresh',r=>{market++;return r.fulfill({json:{status:'queued'}});});
+    await page.goto('/watchlist');
+    await page.getByRole('button',{name:'Run',exact:true}).click();
+    await page.getByRole('button',{name:/Re-evaluate alerts/}).click();
+    await expect.poll(()=>alerts).toBe(1);
+    await page.goto('/portfolio');
+    await page.getByRole('button',{name:'Run',exact:true}).click();
+    await page.getByRole('button',{name:/Recompute analytics/}).click();
+    await expect.poll(()=>snapshots).toBe(1);expect(market).toBe(0);
+});
+
+test('Recommendation lineage loads saved API evidence without claiming a trade executed',async({page})=>{
+    await fixture(page);
+    const id='b1000000-0000-4000-8000-000000000019';
+    await page.route('**/api/v1/recommendation/recommendations*',r=>r.fulfill({json:[{id,ext_id:id,symbol:'AAPL',recommendation_state:'BUY',confidence_score:.8,status:'active',title:'Review Apple',scope:{kind:'asset',ref:'AAPL'},created_at:'2026-11-19T08:00:00Z'}]}));
+    await page.route(`**/api/v1/recommendation/recommendations/${id}/lineage`,r=>r.fulfill({json:{recommendation:{id,title:'BUY AAPL',action:'BUY',status:'applied',scope_kind:'asset',scope_ref:'AAPL'},signals:[],saved_evidence:{reasoning:'Saved dated inputs',rules_matched:{observed:true}},transaction:null,outcome:{settlement_status:'recorded_no_outcome',is_success:null,predicted_impact:null,realized_impact:null},calibration:null}}));
+    await page.goto('/decisions');
+    await page.getByRole('button',{name:'Lineage',exact:true}).click();
+    await expect(page.getByText('No execution is linked. Record any actual trade separately in Transactions.',{exact:true})).toBeVisible();
+    await page.getByText('Saved rule evidence',{exact:true}).click();
+    await expect(page.getByText('Saved dated inputs',{exact:true})).toBeVisible();
+});
+
+test('Onboarding sends setup preferences and keeps failed imports visible without creating another portfolio',async({page})=>{
+    await page.addInitScript(()=>localStorage.removeItem('aureon.onboarded'));
+    let creates=0,payload;
+    await page.route('**/api/v1/**',async route=>{
+        const req=route.request(),path=new URL(req.url()).pathname;
+        if(path==='/api/v1/portfolio/portfolios'&&req.method()==='POST') {creates++;payload=req.postDataJSON();return route.fulfill({json:{id:portfolioId,name:payload.name}});}
+        if(path.endsWith('/import'))return route.fulfill({status:422,json:{detail:'Statement format needs review'}});
+        return route.fulfill({json:[]});
+    });
+    await page.goto('/');
+    await page.getByPlaceholder('e.g. Long-term Growth',{exact:true}).fill('Retirement research');
+    await page.getByRole('button',{name:/US Dollar — USD/}).click();
+    await page.getByRole('button',{name:/Retirement.*EPF/}).click();
+    await page.getByRole('button',{name:'Continue →',exact:true}).click();
+    await page.getByRole('button',{name:'Continue →',exact:true}).click();
+    await page.locator('#onb-csv-input').setInputFiles({name:'review.csv',mimeType:'text/csv',buffer:Buffer.from('symbol,quantity,price\nAAPL,1,100\n')});
+    await page.getByRole('button',{name:'Continue →',exact:true}).click();
+    await page.getByRole('button',{name:'Enter Aureon →',exact:true}).click();
+    await expect(page.getByText('Statement format needs review',{exact:true})).toBeVisible();
+    expect(payload).toMatchObject({name:'Retirement research',base_currency:'USD',portfolio_type:'retirement'});
+    await page.getByRole('button',{name:'Enter Aureon →',exact:true}).click();
+    await expect(page.getByText('Statement format needs review',{exact:true})).toBeVisible();
+    expect(creates).toBe(1);
+});
+
+test('Held asset cards keep missing targets and statement returns unknown',async({page})=>{
+    await fixture(page);
+    await page.route('**/api/v1/portfolio/portfolios/*/positions',r=>r.fulfill({json:[{id:'statement',symbol:'EPF-COVERAGE',quantity:1,avg_buy_price:100,price:110,price_source:'statement',currency:'INR'}]}));
+    await page.route('**/api/v1/assets/batch*',r=>r.fulfill({json:{data:{'EPF-COVERAGE':{asset:{sym:'EPF-COVERAGE',name:'Statement balance',class:'retirement',currency:'INR'}}}}}));
+    await page.route('**/api/v1/config/allocation_targets',r=>r.fulfill({status:503,json:{detail:'Targets unavailable'}}));
+    await page.goto('/assets');
+    await expect(page.getByText('Return unavailable',{exact:true})).toBeVisible();
+    await expect(page.getByText(/Target unavailable/)).toBeVisible();
+    await expect(page.getByText(/0.0% all-time/)).toHaveCount(0);
+});

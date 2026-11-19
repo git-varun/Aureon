@@ -1,5 +1,8 @@
 // frontend/src/components/aureon/dashboard/GoalProgress.jsx
 import React from 'react';
+import {useQuery} from '@tanstack/react-query';
+import {usePortfolio} from '@/contexts/PortfolioContext';
+import {apiService} from '@/api/apiService';
 import { useApp } from '../store';
 import { useFmtMoney } from '@/hooks/useFmtMoney';
 
@@ -9,21 +12,21 @@ export function GoalProgress({ onNavigateSettings }) {
   const annualTarget  = Number(profile?.annualTarget || profile?.target_profit_pct)   || 0;
   const monthlySaving = Number(profile?.monthlySavings || profile?.monthly_saving) || 0;
 
+  const {activePortfolioId}=usePortfolio();
+  const progress=useQuery({queryKey:['portfolio',activePortfolioId,'goal-progress'],queryFn:()=>apiService.getGoalProgress(activePortfolioId),enabled:!!activePortfolioId,staleTime:30000});
+
   const elapsedMonths = new Date().getMonth() + 1;
 
   if (!annualTarget && !monthlySaving) return null;
 
-  // TODO(feature): no backend source for realized YTD return or actual
-  // monthly-saving-this-month exists yet — both permanently null, so the
-  // status/actual UI below always shows "…"/"—". Not a loading state.
-  const ytdReturn           = null;
-  const monthlySavingActual = null;
+  const ytdReturn = progress.data?.ytd_return_pct ?? null;
+  const monthlySavingActual = progress.data?.monthly_saving_actual ?? null;
   const pace        = annualTarget ? (annualTarget * elapsedMonths) / 12 : null;
   const statusColor = ytdReturn == null || pace == null ? 'var(--ink-40)' : ytdReturn >= pace ? 'var(--sage-500)' : ytdReturn >= pace * 0.8 ? 'var(--dusk-500)' : 'var(--crimson-500)';
-  const statusLabel = ytdReturn == null || pace == null ? '…'             : ytdReturn >= pace ? 'on track'        : ytdReturn >= pace * 0.8 ? 'behind'          : 'off track';
+  const statusLabel = ytdReturn == null || pace == null ? (progress.isPending ? 'Loading' : progress.error ? 'Unavailable' : 'Not measured')             : ytdReturn >= pace ? 'on track'        : ytdReturn >= pace * 0.8 ? 'behind'          : 'off track';
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
+    <div title={progress.error?.message || progress.data?.unavailable_reason} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
       {/* Target return card */}
       {annualTarget > 0 && (
         <div className="layer-1" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10 }}>

@@ -132,7 +132,7 @@ export default function DecisionLineageDrawer({ extId, open, onClose }) {
                     borderRadius: 8,
                     padding: '12px 14px',
                 }}>
-                    <div style={{fontWeight: 600, color: 'var(--sage-400)', fontSize: 13, marginBottom: 4}}>Applied & Committed</div>
+                    <div style={{fontWeight: 600, color: 'var(--sage-400)', fontSize: 13, marginBottom: 4}}>Decision recorded</div>
                     {txn ? (
                         <div style={{fontSize: 12, color: 'var(--ink-30)', display: 'flex', flexDirection: 'column', gap: 4}}>
                             <div>Txn ID: <span style={{fontFamily: 'var(--font-mono)', color: 'var(--ink-10)'}}>t-{txn.id}</span></div>
@@ -144,7 +144,7 @@ export default function DecisionLineageDrawer({ extId, open, onClose }) {
                             )}
                         </div>
                     ) : (
-                        <div style={{fontSize: 12.5, color: 'var(--ink-30)'}}>Committed through trade execution.</div>
+                        <div style={{fontSize: 12.5, color: 'var(--ink-30)'}}>No execution is linked. Record any actual trade separately in Transactions.</div>
                     )}
                 </div>
             );
@@ -157,7 +157,7 @@ export default function DecisionLineageDrawer({ extId, open, onClose }) {
                 borderRadius: 8,
                 padding: '12px 14px',
             }}>
-                <div style={{fontWeight: 600, color: 'var(--ink-30)', fontSize: 13}}>Pending Execution</div>
+                <div style={{fontWeight: 600, color: 'var(--ink-30)', fontSize: 13}}>Awaiting decision</div>
                 <div style={{fontSize: 12, color: 'var(--ink-40)', marginTop: 4}}>
                     This decision has not been applied or dismissed yet.
                 </div>
@@ -177,6 +177,8 @@ export default function DecisionLineageDrawer({ extId, open, onClose }) {
             pending_execution: 'Awaiting Action',
             pending_settlement: 'Pending Settlement',
             settled: 'Settled',
+            recorded_no_outcome: 'No realized outcome recorded',
+            observed: 'Recorded outcome',
             dismissed: 'Dismissed',
         };
 
@@ -206,8 +208,8 @@ export default function DecisionLineageDrawer({ extId, open, onClose }) {
                     )}
                 </div>
                 <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 12.5, color: 'var(--ink-20)'}}>
-                    <div>Predicted: <span style={{fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--sage-400)'}}>{outcome.predicted_impact || '—'}</span></div>
-                    <div>Realized: <span style={{fontFamily: 'var(--font-mono)', fontWeight: 600, color: outcome.realized_impact ? 'var(--aurum-100)' : 'var(--ink-40)'}}>{outcome.realized_impact || 'Pending...'}</span></div>
+                    <div>Predicted: <span style={{fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--sage-400)'}}>{outcome.predicted_impact ?? '—'}</span></div>
+                    <div>Realized: <span style={{fontFamily: 'var(--font-mono)', fontWeight: 600, color: outcome.realized_impact ? 'var(--aurum-100)' : 'var(--ink-40)'}}>{outcome.realized_impact ?? 'Not recorded'}</span></div>
                 </div>
             </div>
         );
@@ -265,6 +267,7 @@ export default function DecisionLineageDrawer({ extId, open, onClose }) {
                                 Signal Evidence
                             </div>
                             {renderSignalNode(lineage.signals)}
+                            {lineage.saved_evidence && <details><summary>Saved rule evidence</summary><p>{lineage.saved_evidence.reasoning}</p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(lineage.saved_evidence.rules_matched,null,2)}</pre></details>}
                         </div>
 
                         {/* Timeline Node 2: RECOMMENDATION */}

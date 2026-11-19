@@ -1,3 +1,5 @@
+import { evaluateWatchlistAlerts } from "../../jobs/evaluateWatchlistAlerts";
+import { isResetInProgress } from "../../lib/marketProviders/redisRateLimit";
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
@@ -58,6 +60,19 @@ watchlistRouter.get("/", async (_req, res) => {
   const allSymbols = [...new Set(rows.flatMap((w) => w.watchlistSymbols.map((s) => s.symbol)))];
   const info = await fetchAssetInfo(allSymbols);
   res.json(rows.map((w) => serializeWatchlist(w, info)));
+});
+
+watchlistRouter.post("/evaluate", async (_req, res) => {
+  if (await isResetInProgress()) throw new ConflictError("Data reset is in progress; retry afterward.");
+  const user=await getCurrentUser();
+  const lists=await prisma.watchlists.findMany({where:{user_id:user.id},include:{watchlistSymbols:true}});
+  const symbols=[...new Set(lists.flatMap(list=>list.watchlistSymbols.filter(row=>row.alertPrice!=null).map(row=>row.symbol)))];
+  const results=[];
+  for (const symbol of symbols) {
+    try {const result=await evaluateWatchlistAlerts(symbol);results.push({symbol,status:result.price==null?"missing_price":"evaluated",alerts_fired:result.fired.length,price:result.price});}
+    catch(error) {results.push({symbol,status:"failed",error:error instanceof Error?error.message:"Evaluation failed"});}
+  }
+  res.json({status:results.some(row=>row.status==="failed")?"partial":"completed",evaluated:results.filter(row=>row.status==="evaluated").length,results});
 });
 
 // Port of WatchlistService.create_watchlist.

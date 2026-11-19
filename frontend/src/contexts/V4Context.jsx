@@ -7,9 +7,11 @@ import { apiService } from '../api/apiService';
 import { SUPPORTED_CURRENCIES, FX_PER_INR } from '../pages/aureon/marketData';
 
 const V4Context = createContext(null);
+// eslint-disable-next-line react-refresh/only-export-components -- Shared context hook is intentionally exported with its provider.
 export const useV4 = () => useContext(V4Context);
 
 /* ---------- Job definitions: which manual jobs surface per screen ---------- */
+// eslint-disable-next-line react-refresh/only-export-components -- RunMenu consumes the same job definitions as its provider.
 export const V4_JOB_DEFS = {
     dashboard: [
         { id: 'j-prices',    name: 'Refresh price data',       desc: 'Pull last close from connected providers',   duration: 1600 },
@@ -46,15 +48,15 @@ export const V4_JOB_DEFS = {
 
 /* Map job IDs to the real API call that backs them. Module-level: doesn't
    close over any component state. */
-const _jobApiCall = (jobId) => {
+const _jobApiCall = (jobId, portfolioId) => {
     switch (jobId) {
         case 'j-prices':   return apiService.refreshPrices();
         case 'j-briefing': return apiService.runGlobalAI();
-        case 'j-providers':return apiService.syncBrokers();
+        case 'j-providers':return apiService.syncConfiguredBrokers().then(result=>{if(!result.queued?.length)throw new Error(result.message);return result;});
         case 'j-signals':  return apiService.generateRecommendations();
         case 'j-news':     return apiService.analyzeNewsBatch();
-        case 'j-analytics':return apiService.refreshPrices(); // prices are the base for all analytics
-        case 'j-alerts':   return apiService.refreshPrices(); // re-evaluates price-based thresholds
+        case 'j-analytics':return apiService.generatePortfolioSnapshot(portfolioId);
+        case 'j-alerts':   return apiService.evaluateWatchlistAlerts().then(result=>{if(result.status==='partial'||result.results?.some(row=>row.status!=='evaluated'))throw new Error('Some alerts could not be evaluated. Check saved quotes and retry.');return result;});
         case 'j-ai':          return Promise.resolve(null); // handled separately below with polling
         case 'j-market-data': return apiService.refreshMarket();
         case 'j-themes':      return apiService.generateThematicBaskets();
@@ -135,7 +137,7 @@ export const V4Provider = ({ children }) => {
             });
             return;
         }
-        _jobApiCall(jobId).then(() => {
+        _jobApiCall(jobId, activePortfolioId).then(() => {
             setJobHistory(h => ({...h, [jobId]: {last: Date.now(), status: 'ok'}}));
             queryClient.invalidateQueries();
         }).catch(err => {

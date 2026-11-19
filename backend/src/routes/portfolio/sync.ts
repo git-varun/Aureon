@@ -24,6 +24,22 @@ syncRouter.post("/sync", async (req, res) => {
   res.json({ status: "queued", message: `${broker} sync queued`, task_id: taskId });
 });
 
+// Shared Run menu: dispatch only enabled, credentialed supported brokers.
+syncRouter.post("/sync/configured", async (_req, res) => {
+  const providers = (await getAllProviders()).filter(p=>p.provider_type === "broker" && p.enabled);
+  const queued: Array<{provider:string;task_id:string}> = [];
+  const skipped: Array<{provider:string;reason:string}> = [];
+  for (const provider of providers) {
+    const name=String(provider.provider_name);
+    if (!["binance","groww"].includes(name)) {skipped.push({provider:name,reason:"Live sync is not supported; import a statement instead."});continue;}
+    const keys=provider.keys_status as Record<string,boolean>;
+    if (!keys.api_key || !keys.api_secret) {skipped.push({provider:name,reason:"Required credentials are missing."});continue;}
+    try {queued.push({provider:name,task_id:await dispatchJob(`sync_${name}`)});}
+    catch (error) {skipped.push({provider:name,reason:error instanceof Error?error.message:"Dispatch failed"});}
+  }
+  res.status(queued.length?202:200).json({status:queued.length?"queued":"not_queued",queued,skipped,message:queued.length?"Configured broker syncs queued.":"No enabled broker could be queued. Check Connections and Automation in Settings."});
+});
+
 // provider_name -> (job_name, keys required to consider it "connected")
 const SYNCABLE_BROKERS: Record<string, { jobName: string; requiredKeys: string[] }> = {
   zerodha: { jobName: "sync_zerodha", requiredKeys: ["access_token"] },

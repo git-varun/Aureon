@@ -283,11 +283,7 @@ export async function generateRecommendations(evaluatedAssetIds?:string[]): Prom
   return Promise.all(recsCreated.map((r) => serializeRecommendation(r)));
 }
 
-/** Port of apply_recommendation. Creates a real Transaction against the
- * target portfolio (or the first portfolio found, if none specified),
- * marks the recommendation "applied", and records a predicted_impact
- * (+/-0.05, or 0.0 for HOLD — a fixed heuristic, not a model output; see
- * Python's identical hardcoded values). */
+/** Record a research decision; no executed trade or forecast is implied. */
 export async function applyRecommendation(
   recommendationId: string,
   portfolioId: string | null,
@@ -309,43 +305,12 @@ export async function applyRecommendation(
       if (!portfolio) throw new ValidationError("Invalid portfolio");
     }
 
-    const quote = await tx.latestQuote.findFirst({ where: { assetId: rec.asset_id } });
-    const symbol = quote?.symbol ?? "UNKNOWN";
-    const price = quote ? Number(quote.price) : 0.0;
-
-    const isReduceOrAvoid = rec.recommendation_state === "REDUCE" || rec.recommendation_state === "AVOID";
-    const transactionType = rec.recommendation_state === "BUY" ? "BUY" : isReduceOrAvoid ? "SELL" : "HOLD";
-    const quantity = rec.recommendation_state === "BUY" || isReduceOrAvoid ? 1.0 : 0.0;
     const now = new Date();
-    const txnId = uuidv4();
-
-    await tx.transaction.create({
-      data: {
-        id: txnId,
-        portfolioId: targetPortfolioId,
-        symbol,
-        assetId: rec.asset_id,
-        transactionType,
-        quantity,
-        price,
-        transactionDate: now,
-        fees: 0.0,
-        taxes: 0.0,
-        notes: `Applied recommendation ${rec.id} (${rec.recommendation_state})`,
-        broker: "aureon",
-        kind: "trade",
-        recommendationId: rec.id,
-        createdAt: now,
-        updatedAt: now,
-      },
-    });
 
     const updated = await tx.recommendations.update({
       where: { id: recommendationId },
       data: { status: "applied", updated_at: now },
     });
-
-    const predictedImpact = rec.recommendation_state === "BUY" ? 0.05 : isReduceOrAvoid ? -0.05 : 0.0;
 
     await tx.recommendation_outcomes.upsert({
       where: { recommendation_id: recommendationId },
@@ -353,14 +318,14 @@ export async function applyRecommendation(
         recommendation_id: recommendationId,
         status: "applied",
         action_taken_at: now,
-        ledger_transaction_id: txnId,
-        predicted_impact: predictedImpact,
+        ledger_transaction_id: null,
+        predicted_impact: null,
       },
       update: {
         status: "applied",
         action_taken_at: now,
-        ledger_transaction_id: txnId,
-        predicted_impact: predictedImpact,
+        ledger_transaction_id: null,
+        predicted_impact: null,
       },
     });
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { apiService } from '@/api/apiService';
 
 const ONB_STEPS = [
@@ -634,6 +634,8 @@ export default function Onboarding({ onDone }) {
     const [provPhase,   setProvPhase]   = useState('idle');
     const [providers,   setProviders]   = useState([]);
 
+    const createdPortfolio = useRef(null);
+    const importedManualRows = useRef(new Set());
     const [submitting,  setSubmitting]  = useState(false);
     const [submitError, setSubmitError] = useState(null);
 
@@ -689,26 +691,32 @@ export default function Onboarding({ onDone }) {
         setSubmitting(true);
         setSubmitError(null);
         try {
-            const pfRes = await apiService.createPortfolio(portfolio.name.trim());
+            const pfRes = createdPortfolio.current || await apiService.createPortfolio(portfolio.name.trim(),{base_currency:portfolio.currency,portfolio_type:portfolio.type});
+            createdPortfolio.current = pfRes;
             const pfId  = pfRes.id;
             localStorage.setItem('active_portfolio_id', pfId);
 
             if (importState.mode === 'csv' && importState.csvFile) {
-                await apiService.importTransactions(pfId, importState.csvFile).catch(() => {});
+                await apiService.importTransactions(pfId, importState.csvFile);
             } else if (importState.mode === 'cas' && importState.casFile) {
-                await apiService.importCAS(pfId, importState.casFile).catch(() => {});
+                await apiService.importCAS(pfId, importState.casFile);
             } else if (importState.mode === 'manual') {
                 const today = new Date().toISOString().slice(0, 10);
                 const rows = importState.manualRows.filter(r => r.sym.trim() && r.qty && r.avg);
-                await Promise.all(rows.map(r => apiService.createTransaction(pfId, {
+                for (const r of rows) {
+                  const rowKey = JSON.stringify(r);
+                  if (importedManualRows.current.has(rowKey)) continue;
+                  await apiService.createTransaction(pfId, {
                     symbol: r.sym.trim().toUpperCase(),
-                    transaction_type: 'buy',
+                    transaction_type: 'BUY',
                     quantity: parseFloat(r.qty),
                     price: parseFloat(r.avg),
                     transaction_date: today,
                     broker: r.account.trim() || 'manual',
                     notes: r.name.trim() || undefined,
-                }).catch(() => {})));
+                  });
+                  importedManualRows.current.add(rowKey);
+                }
             }
 
             onDone();

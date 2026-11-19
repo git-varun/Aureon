@@ -1,3 +1,4 @@
+import {portfolioMetadata} from "../../lib/portfolioMetadata";
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
@@ -81,6 +82,8 @@ backupRouter.get("/backup", async (_req, res) => {
     portfolios.map(async (p) => ({
       name: p.name,
       is_archived: p.isArchived,
+      base_currency: p.baseCurrency,
+      portfolio_type: p.portfolioType,
       transactions: (
         await prisma.transaction.findMany({ where: { portfolioId: p.id }, orderBy: { transactionDate: "asc" } })
       ).map(txnToBackup),
@@ -157,6 +160,7 @@ interface BackupTransaction {
   kind?: string; wallet?: string; recommendation_id?: string; created_at?: string; updated_at?: string;
 }
 interface BackupPortfolioEntry {
+  base_currency?:string|null;portfolio_type?:string|null;
   is_archived?: boolean; name: string; transactions: BackupTransaction[] }
 
 /** Port of app/modules/portfolio/api/portfolio.py restore_backup (:966-1319).
@@ -263,10 +267,11 @@ backupRouter.post("/restore", upload.single("file"), async (req, res) => {
       let portfolio = await tx.portfolio.findFirst({ where: { name: entry.name } });
       if (!portfolio) {
         portfolio = await tx.portfolio.create({
-          data: { id: uuidv4(), name: entry.name, isArchived: entry.is_archived ?? false, createdAt: new Date(), updatedAt: new Date() },
+          data: { id: uuidv4(), name: entry.name, ...portfolioMetadata(entry), isArchived: entry.is_archived ?? false, createdAt: new Date(), updatedAt: new Date() },
         });
       }
       const portfolioId = portfolio.id;
+      if (entry.base_currency !== undefined || entry.portfolio_type !== undefined) await tx.portfolio.update({where:{id:portfolio.id},data:portfolioMetadata(entry)});
       if (entry.is_archived !== undefined) await tx.portfolio.update({where:{id:portfolio.id},data:{isArchived:entry.is_archived}});
       portfoliosCount += 1;
       portfolioIdsTouched.add(portfolioId);

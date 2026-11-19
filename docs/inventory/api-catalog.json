@@ -1,0 +1,2795 @@
+{
+  "as_of": "2026-11-19",
+  "summary": {
+    "screens": 14,
+    "screen_features": 172,
+    "shared_features": 8,
+    "total_features": 180,
+    "api_backed_features": 161,
+    "local_features_not_requiring_api": 19,
+    "missing_route_connections": 0,
+    "registered_endpoints": 155,
+    "api_client_methods_with_requests": 144,
+    "production_mock_ai_paths": 0,
+    "test_only_mock_ai_paths": 1,
+    "removed_static_financial_substitutes": 8,
+    "new_endpoints": 3
+  },
+  "endpoints": [
+    {
+      "id": "API-001",
+      "method": "POST",
+      "fullPath": "/api/v1/ai/feedback",
+      "file": "routes/ai/ai.ts",
+      "name": "Submit AI feedback",
+      "group": "ai",
+      "query": {},
+      "body": {
+        "generation_id": "{{aiGenerationId}}",
+        "rating": 1,
+        "comment": "Helpful"
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "submitAiFeedback"
+      ]
+    },
+    {
+      "id": "API-002",
+      "method": "POST",
+      "fullPath": "/api/v1/ai/global",
+      "file": "routes/ai/ai.ts",
+      "name": "Generate global briefing",
+      "group": "ai",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "runGlobalAI"
+      ]
+    },
+    {
+      "id": "API-003",
+      "method": "POST",
+      "fullPath": "/api/v1/ai/monthly",
+      "file": "routes/ai/ai.ts",
+      "name": "Generate monthly briefing",
+      "group": "ai",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "runMonthlyAI"
+      ]
+    },
+    {
+      "id": "API-004",
+      "method": "POST",
+      "fullPath": "/api/v1/ai/qa",
+      "file": "routes/ai/ai.ts",
+      "name": "Ask Aureon Q&A",
+      "group": "ai",
+      "query": {},
+      "body": {
+        "context_type": "portfolio",
+        "context_id": "{{portfolioId}}",
+        "question": "How is my portfolio doing?"
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "askAboutContext"
+      ]
+    },
+    {
+      "id": "API-005",
+      "method": "POST",
+      "fullPath": "/api/v1/ai/recommendations/:id/explain",
+      "file": "routes/ai/ai.ts",
+      "name": "Explain recommendation",
+      "group": "ai",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "explainRecommendation"
+      ]
+    },
+    {
+      "id": "API-006",
+      "method": "POST",
+      "fullPath": "/api/v1/ai/weekly",
+      "file": "routes/ai/ai.ts",
+      "name": "Generate weekly briefing",
+      "group": "ai",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "runWeeklyAI"
+      ]
+    },
+    {
+      "id": "API-007",
+      "method": "GET",
+      "fullPath": "/api/v1/analytics/ai/briefings",
+      "file": "routes/ai/ai.ts",
+      "name": "Get briefing history",
+      "group": "ai",
+      "query": {
+        "limit": "10"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "fetchBriefingHistory"
+      ]
+    },
+    {
+      "id": "API-008",
+      "method": "GET",
+      "fullPath": "/api/v1/analytics/ai/jobs/:id",
+      "file": "routes/ai/ai.ts",
+      "name": "Get AI analysis job",
+      "group": "ai",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAIJob"
+      ]
+    },
+    {
+      "id": "API-009",
+      "method": "POST",
+      "fullPath": "/api/v1/analytics/ai/news/batch",
+      "file": "routes/ai/ai.ts",
+      "name": "Dispatch news batch analysis",
+      "group": "ai",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "analyzeNewsBatch"
+      ]
+    },
+    {
+      "id": "API-010",
+      "method": "GET",
+      "fullPath": "/api/v1/analytics/ai/provider",
+      "file": "routes/ai/ai.ts",
+      "name": "Get active AI provider",
+      "group": "ai",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAIProvider"
+      ]
+    },
+    {
+      "id": "API-011",
+      "method": "GET",
+      "fullPath": "/api/v1/analytics/ai/single/:symbol",
+      "file": "routes/ai/ai.ts",
+      "name": "Get single-asset take",
+      "group": "ai",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAITake"
+      ]
+    },
+    {
+      "id": "API-012",
+      "method": "POST",
+      "fullPath": "/api/v1/analytics/ai/single/:symbol",
+      "file": "routes/ai/ai.ts",
+      "name": "Generate single-asset take",
+      "group": "ai",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        202
+      ],
+      "manual": false,
+      "client_methods": [
+        "runSingleAI"
+      ]
+    },
+    {
+      "id": "API-013",
+      "method": "GET",
+      "fullPath": "/api/v1/analytics/ai/usage",
+      "file": "routes/ai/ai.ts",
+      "name": "Get AI usage summary",
+      "group": "ai",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAIUsage"
+      ]
+    },
+    {
+      "id": "API-014",
+      "method": "GET",
+      "fullPath": "/api/v1/analytics/decisions/history",
+      "file": "routes/ai/ai.ts",
+      "name": "Decision and AI history",
+      "group": "ai",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getDecisionHistory"
+      ]
+    },
+    {
+      "id": "API-015",
+      "method": "GET",
+      "fullPath": "/api/v1/analytics/decisions/metrics",
+      "file": "routes/ai/ai.ts",
+      "name": "Decision outcome metrics",
+      "group": "ai",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getDecisionMetrics"
+      ]
+    },
+    {
+      "id": "API-016",
+      "method": "GET",
+      "fullPath": "/api/v1/assets",
+      "file": "routes/market/assets.ts",
+      "name": "Search assets",
+      "group": "assets",
+      "query": {
+        "search": "AAPL"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "searchAssets"
+      ]
+    },
+    {
+      "id": "API-017",
+      "method": "GET",
+      "fullPath": "/api/v1/assets/:symbol/analyst-signals",
+      "file": "routes/market/assets.ts",
+      "name": "Get analyst signals",
+      "group": "assets",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAssetAnalystSignals"
+      ]
+    },
+    {
+      "id": "API-018",
+      "method": "GET",
+      "fullPath": "/api/v1/assets/:symbol/chart",
+      "file": "routes/market/assets.ts",
+      "name": "Get asset chart",
+      "group": "assets",
+      "query": {
+        "days": "365"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "fetchChartData"
+      ]
+    },
+    {
+      "id": "API-019",
+      "method": "GET",
+      "fullPath": "/api/v1/assets/:symbol/fundamentals",
+      "file": "routes/market/assets.ts",
+      "name": "Get asset fundamentals",
+      "group": "assets",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAssetFundamentals"
+      ]
+    },
+    {
+      "id": "API-020",
+      "method": "GET",
+      "fullPath": "/api/v1/assets/:symbol/quote",
+      "file": "routes/market/assets.ts",
+      "name": "Get asset quote",
+      "group": "assets",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAssetQuote"
+      ]
+    },
+    {
+      "id": "API-021",
+      "method": "POST",
+      "fullPath": "/api/v1/assets/:symbol/refresh",
+      "file": "routes/market/assets.ts",
+      "name": "Refresh asset data",
+      "group": "assets",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "refreshAssetData"
+      ]
+    },
+    {
+      "id": "API-022",
+      "method": "GET",
+      "fullPath": "/api/v1/assets/:symbol/statements/:type",
+      "file": "routes/market/assets.ts",
+      "name": "Get asset financial statement",
+      "group": "assets",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        400
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAssetStatement"
+      ]
+    },
+    {
+      "id": "API-023",
+      "method": "GET",
+      "fullPath": "/api/v1/assets/:symbol/technicals",
+      "file": "routes/market/assets.ts",
+      "name": "Get asset technicals",
+      "group": "assets",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        400
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAssetTechnicals"
+      ]
+    },
+    {
+      "id": "API-024",
+      "method": "GET",
+      "fullPath": "/api/v1/assets/batch",
+      "file": "routes/market/assets.ts",
+      "name": "Get assets batch",
+      "group": "assets",
+      "query": {
+        "symbols": "{{symbol}}"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAssetsBatch"
+      ]
+    },
+    {
+      "id": "API-025",
+      "method": "GET",
+      "fullPath": "/api/v1/aureon/assets/:ticker",
+      "file": "routes/market/assets.ts",
+      "name": "Get Aureon asset",
+      "group": "assets",
+      "query": {
+        "portfolio_id": "{{portfolioId}}"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "fetchAureonAsset"
+      ]
+    },
+    {
+      "id": "API-026",
+      "method": "POST",
+      "fullPath": "/api/v1/aureon/recommendations/seed",
+      "file": "routes/ai/recommendations.ts",
+      "name": "Generate recommendations (legacy alias)",
+      "group": "recommendations",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "seedRecommendations"
+      ]
+    },
+    {
+      "id": "API-027",
+      "method": "GET",
+      "fullPath": "/api/v1/config/allocation_targets",
+      "file": "routes/settings/providers.ts",
+      "name": "Get allocation targets",
+      "group": "providers",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAllocationTargets",
+        "getAllocationTargetsDetail"
+      ]
+    },
+    {
+      "id": "API-028",
+      "method": "PUT",
+      "fullPath": "/api/v1/config/allocation_targets/:assetClass",
+      "file": "routes/settings/providers.ts",
+      "name": "Upsert allocation target",
+      "group": "providers",
+      "query": {},
+      "body": {
+        "target_pct": 0.2
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "upsertAllocationTarget"
+      ]
+    },
+    {
+      "id": "API-029",
+      "method": "GET",
+      "fullPath": "/api/v1/config/jobs",
+      "file": "routes/settings/jobs.ts",
+      "name": "List jobs",
+      "group": "jobs",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getJobs"
+      ]
+    },
+    {
+      "id": "API-030",
+      "method": "PUT",
+      "fullPath": "/api/v1/config/jobs/:name",
+      "file": "routes/settings/jobs.ts",
+      "name": "Update job config",
+      "group": "jobs",
+      "query": {},
+      "body": {
+        "enabled": true
+      },
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "updateJob"
+      ]
+    },
+    {
+      "id": "API-031",
+      "method": "GET",
+      "fullPath": "/api/v1/config/jobs/:name/logs",
+      "file": "routes/settings/jobs.ts",
+      "name": "Get job logs",
+      "group": "jobs",
+      "query": {
+        "limit": "50",
+        "offset": "0"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getJobLogs"
+      ]
+    },
+    {
+      "id": "API-032",
+      "method": "POST",
+      "fullPath": "/api/v1/config/jobs/:name/run",
+      "file": "routes/settings/jobs.ts",
+      "name": "Trigger job run",
+      "group": "jobs",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "runJob"
+      ]
+    },
+    {
+      "id": "API-033",
+      "method": "GET",
+      "fullPath": "/api/v1/config/jobs/logs",
+      "file": "routes/settings/jobs.ts",
+      "name": "Get all job logs",
+      "group": "jobs",
+      "query": {
+        "limit": "50",
+        "offset": "0"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAllJobLogs"
+      ]
+    },
+    {
+      "id": "API-034",
+      "method": "GET",
+      "fullPath": "/api/v1/config/providers",
+      "file": "routes/settings/providers.ts",
+      "name": "List providers",
+      "group": "providers",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getProviders"
+      ]
+    },
+    {
+      "id": "API-035",
+      "method": "PUT",
+      "fullPath": "/api/v1/config/providers/:name",
+      "file": "routes/settings/providers.ts",
+      "name": "Update provider config",
+      "group": "providers",
+      "query": {},
+      "body": {
+        "enabled": true
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "updateProvider"
+      ]
+    },
+    {
+      "id": "API-036",
+      "method": "POST",
+      "fullPath": "/api/v1/config/providers/:name/health-check",
+      "file": "routes/settings/providers.ts",
+      "name": "Provider health check",
+      "group": "providers",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "checkProviderHealth"
+      ]
+    },
+    {
+      "id": "API-037",
+      "method": "PUT",
+      "fullPath": "/api/v1/config/providers/:name/keys",
+      "file": "routes/settings/providers.ts",
+      "name": "Set provider key",
+      "group": "providers",
+      "query": {},
+      "body": {
+        "key_name": "{{keyName}}",
+        "value": "test-value"
+      },
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "setProviderKey"
+      ]
+    },
+    {
+      "id": "API-038",
+      "method": "DELETE",
+      "fullPath": "/api/v1/config/providers/:name/keys/:keyName",
+      "file": "routes/settings/providers.ts",
+      "name": "Remove provider key",
+      "group": "providers",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "removeProviderKey"
+      ]
+    },
+    {
+      "id": "API-039",
+      "method": "GET",
+      "fullPath": "/api/v1/config/providers/zerodha/oauth/callback",
+      "file": "routes/settings/providers.ts",
+      "name": "Zerodha OAuth callback",
+      "group": "providers",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        400
+      ],
+      "manual": true,
+      "client_methods": []
+    },
+    {
+      "id": "API-040",
+      "method": "GET",
+      "fullPath": "/api/v1/config/providers/zerodha/oauth/login-url",
+      "file": "routes/settings/providers.ts",
+      "name": "Zerodha OAuth login URL",
+      "group": "providers",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": [
+        "getZerodhaLoginUrl"
+      ]
+    },
+    {
+      "id": "API-041",
+      "method": "GET",
+      "fullPath": "/api/v1/evaluation/assets/:assetId/scores",
+      "file": "routes/evaluation/evaluation.ts",
+      "name": "Get asset scores",
+      "group": "evaluation",
+      "query": {
+        "model_version": "v1.0.0"
+      },
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": []
+    },
+    {
+      "id": "API-042",
+      "method": "GET",
+      "fullPath": "/api/v1/health",
+      "file": "routes/monitoring/health.ts",
+      "name": "Get health",
+      "group": "systemHealth",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": []
+    },
+    {
+      "id": "API-043",
+      "method": "GET",
+      "fullPath": "/api/v1/health/score",
+      "file": "routes/monitoring/health.ts",
+      "name": "Get health score",
+      "group": "systemHealth",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": []
+    },
+    {
+      "id": "API-044",
+      "method": "GET",
+      "fullPath": "/api/v1/intelligence/calibration",
+      "file": "routes/ai/intelligence.ts",
+      "name": "Get confidence calibration",
+      "group": "intelligence",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getIntelligenceCalibration"
+      ]
+    },
+    {
+      "id": "API-045",
+      "method": "GET",
+      "fullPath": "/api/v1/intelligence/cash-opportunities",
+      "file": "routes/ai/intelligence.ts",
+      "name": "Get cash deployment opportunities",
+      "group": "intelligence",
+      "query": {
+        "portfolio_id": "{{portfolioId}}"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getCashOpportunities"
+      ]
+    },
+    {
+      "id": "API-046",
+      "method": "GET",
+      "fullPath": "/api/v1/intelligence/concentration",
+      "file": "routes/ai/intelligence.ts",
+      "name": "Get concentration analysis",
+      "group": "intelligence",
+      "query": {
+        "portfolio_id": "{{portfolioId}}"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getPortfolioConcentration"
+      ]
+    },
+    {
+      "id": "API-047",
+      "method": "GET",
+      "fullPath": "/api/v1/intelligence/diversification",
+      "file": "routes/ai/intelligence.ts",
+      "name": "Get diversification score",
+      "group": "intelligence",
+      "query": {
+        "portfolio_id": "{{portfolioId}}"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getPortfolioDiversification"
+      ]
+    },
+    {
+      "id": "API-048",
+      "method": "GET",
+      "fullPath": "/api/v1/intelligence/diversification/trend",
+      "file": "routes/ai/intelligence.ts",
+      "name": "Get diversification trend",
+      "group": "intelligence",
+      "query": {
+        "portfolio_id": "{{portfolioId}}",
+        "days": "30"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getDiversificationTrend"
+      ]
+    },
+    {
+      "id": "API-049",
+      "method": "GET",
+      "fullPath": "/api/v1/intelligence/goals",
+      "file": "routes/ai/intelligence.ts",
+      "name": "Get goal progress metrics",
+      "group": "intelligence",
+      "query": {
+        "portfolio_id": "{{portfolioId}}"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getGoalProgress"
+      ]
+    },
+    {
+      "id": "API-050",
+      "method": "GET",
+      "fullPath": "/api/v1/intelligence/outcomes",
+      "file": "routes/ai/intelligence.ts",
+      "name": "Get recommendation outcomes",
+      "group": "intelligence",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getRecommendationOutcomes"
+      ]
+    },
+    {
+      "id": "API-051",
+      "method": "GET",
+      "fullPath": "/api/v1/intelligence/portfolio-health",
+      "file": "routes/ai/intelligence.ts",
+      "name": "Get investor health score",
+      "group": "intelligence",
+      "query": {
+        "portfolio_id": "{{portfolioId}}"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getPortfolioHealth"
+      ]
+    },
+    {
+      "id": "API-052",
+      "method": "GET",
+      "fullPath": "/api/v1/intelligence/portfolio-health/trend",
+      "file": "routes/ai/intelligence.ts",
+      "name": "Get portfolio health trend",
+      "group": "intelligence",
+      "query": {
+        "portfolio_id": "{{portfolioId}}",
+        "days": "30"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getPortfolioHealthTrend"
+      ]
+    },
+    {
+      "id": "API-053",
+      "method": "GET",
+      "fullPath": "/api/v1/market/assets/:assetId/features",
+      "file": "routes/market/market.ts",
+      "name": "Get asset features",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAssetFeatures"
+      ]
+    },
+    {
+      "id": "API-054",
+      "method": "GET",
+      "fullPath": "/api/v1/market/assets/:assetId/snapshot",
+      "file": "routes/market/market.ts",
+      "name": "Get asset snapshot",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAssetSnapshot"
+      ]
+    },
+    {
+      "id": "API-055",
+      "method": "GET",
+      "fullPath": "/api/v1/market/context",
+      "file": "routes/market/market.ts",
+      "name": "Stored market coverage context",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getMarketContext"
+      ]
+    },
+    {
+      "id": "API-056",
+      "method": "GET",
+      "fullPath": "/api/v1/market/crypto-context",
+      "file": "routes/market/market.ts",
+      "name": "Get crypto context",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getCryptoContext"
+      ]
+    },
+    {
+      "id": "API-057",
+      "method": "GET",
+      "fullPath": "/api/v1/market/fx-rates",
+      "file": "routes/market/market.ts",
+      "name": "Get FX rates",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getFxRates"
+      ]
+    },
+    {
+      "id": "API-058",
+      "method": "GET",
+      "fullPath": "/api/v1/market/indices",
+      "file": "routes/market/market.ts",
+      "name": "Get indices",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getMarketIndices"
+      ]
+    },
+    {
+      "id": "API-059",
+      "method": "GET",
+      "fullPath": "/api/v1/market/movers",
+      "file": "routes/market/market.ts",
+      "name": "Get movers",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getMarketMovers"
+      ]
+    },
+    {
+      "id": "API-060",
+      "method": "POST",
+      "fullPath": "/api/v1/market/refresh",
+      "file": "routes/market/market.ts",
+      "name": "Refresh market data",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        202
+      ],
+      "manual": false,
+      "client_methods": [
+        "refreshMarket",
+        "refreshPrices",
+        "hardRefresh"
+      ]
+    },
+    {
+      "id": "API-061",
+      "method": "GET",
+      "fullPath": "/api/v1/market/search",
+      "file": "routes/market/market.ts",
+      "name": "Search market",
+      "group": "market",
+      "query": {
+        "q": "AAPL"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "searchGlobalSymbol"
+      ]
+    },
+    {
+      "id": "API-062",
+      "method": "GET",
+      "fullPath": "/api/v1/market/sectors",
+      "file": "routes/market/sectors.ts",
+      "name": "List sectors",
+      "group": "sectors",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getMarketSectors"
+      ]
+    },
+    {
+      "id": "API-063",
+      "method": "GET",
+      "fullPath": "/api/v1/market/sectors/:name",
+      "file": "routes/market/sectors.ts",
+      "name": "Get sector detail",
+      "group": "sectors",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getMarketSectorDetail"
+      ]
+    },
+    {
+      "id": "API-064",
+      "method": "GET",
+      "fullPath": "/api/v1/market/status",
+      "file": "routes/market/market.ts",
+      "name": "Market and AI service queue status",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getMarketStatus"
+      ]
+    },
+    {
+      "id": "API-065",
+      "method": "POST",
+      "fullPath": "/api/v1/market/symbols/:symbol/backfill",
+      "file": "routes/market/market.ts",
+      "name": "Backfill symbol",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "triggerBackfill"
+      ]
+    },
+    {
+      "id": "API-066",
+      "method": "GET",
+      "fullPath": "/api/v1/market/symbols/:symbol/backfill/:taskId",
+      "file": "routes/market/market.ts",
+      "name": "Get price history job status",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "getBackfillStatus"
+      ]
+    },
+    {
+      "id": "API-067",
+      "method": "GET",
+      "fullPath": "/api/v1/market/themes",
+      "file": "routes/market/themes.ts",
+      "name": "List themes",
+      "group": "themes",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getMarketThemes"
+      ]
+    },
+    {
+      "id": "API-068",
+      "method": "GET",
+      "fullPath": "/api/v1/market/themes-for/:symbol",
+      "file": "routes/market/themes.ts",
+      "name": "Get themes for symbol",
+      "group": "themes",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getThemesForSymbol"
+      ]
+    },
+    {
+      "id": "API-069",
+      "method": "DELETE",
+      "fullPath": "/api/v1/market/themes/:themeId",
+      "file": "routes/market/themes.ts",
+      "name": "Delete theme",
+      "group": "themes",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        403
+      ],
+      "manual": false,
+      "client_methods": [
+        "deleteTheme"
+      ]
+    },
+    {
+      "id": "API-070",
+      "method": "GET",
+      "fullPath": "/api/v1/market/themes/:themeId",
+      "file": "routes/market/themes.ts",
+      "name": "Get theme detail",
+      "group": "themes",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getMarketTheme"
+      ]
+    },
+    {
+      "id": "API-071",
+      "method": "PUT",
+      "fullPath": "/api/v1/market/themes/:themeId",
+      "file": "routes/market/themes.ts",
+      "name": "Update theme",
+      "group": "themes",
+      "query": {},
+      "body": {
+        "name": "Renamed Theme",
+        "weights": {
+          "AAPL": 0.5,
+          "MSFT": 0.5
+        }
+      },
+      "expected_status": [
+        200,
+        403
+      ],
+      "manual": false,
+      "client_methods": [
+        "updateTheme"
+      ]
+    },
+    {
+      "id": "API-072",
+      "method": "POST",
+      "fullPath": "/api/v1/market/themes/:themeId/fork",
+      "file": "routes/market/themes.ts",
+      "name": "Fork theme",
+      "group": "themes",
+      "query": {},
+      "body": {
+        "name": "Forked Theme"
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "forkTheme"
+      ]
+    },
+    {
+      "id": "API-073",
+      "method": "GET",
+      "fullPath": "/api/v1/market/themes/:themeId/nav",
+      "file": "routes/market/themes.ts",
+      "name": "Get theme NAV",
+      "group": "themes",
+      "query": {
+        "days": "365"
+      },
+      "body": null,
+      "expected_status": [
+        200,
+        404,
+        422
+      ],
+      "manual": false,
+      "client_methods": [
+        "getThemeNav"
+      ]
+    },
+    {
+      "id": "API-074",
+      "method": "GET",
+      "fullPath": "/api/v1/market/themes/:themeId/recommendations",
+      "file": "routes/market/themes.ts",
+      "name": "Basket constituent recommendations",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "getThemeRecommendations"
+      ]
+    },
+    {
+      "id": "API-075",
+      "method": "POST",
+      "fullPath": "/api/v1/market/themes/:themeId/refresh",
+      "file": "routes/market/themes.ts",
+      "name": "Refresh basket observations",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        202,
+        404
+      ],
+      "manual": true,
+      "client_methods": [
+        "refreshThemeData"
+      ]
+    },
+    {
+      "id": "API-076",
+      "method": "GET",
+      "fullPath": "/api/v1/market/themes/:themeId/signals",
+      "file": "routes/market/themes.ts",
+      "name": "Get theme signals",
+      "group": "themes",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getThemeSignals"
+      ]
+    },
+    {
+      "id": "API-077",
+      "method": "POST",
+      "fullPath": "/api/v1/market/themes/generate",
+      "file": "routes/market/themes.ts",
+      "name": "Generate AI thematic baskets",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": [
+        "generateThematicBaskets"
+      ]
+    },
+    {
+      "id": "API-078",
+      "method": "GET",
+      "fullPath": "/api/v1/market/universe",
+      "file": "routes/market/market.ts",
+      "name": "Get universe",
+      "group": "market",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getMarketUniverse"
+      ]
+    },
+    {
+      "id": "API-079",
+      "method": "GET",
+      "fullPath": "/api/v1/monitoring/assets/:assetId/health",
+      "file": "routes/monitoring/monitoring.ts",
+      "name": "Get asset health",
+      "group": "monitoring",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": []
+    },
+    {
+      "id": "API-080",
+      "method": "GET",
+      "fullPath": "/api/v1/monitoring/dependencies",
+      "file": "routes/monitoring/monitoring.ts",
+      "name": "Get dependencies status",
+      "group": "monitoring",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getMonitoringDependencies"
+      ]
+    },
+    {
+      "id": "API-081",
+      "method": "GET",
+      "fullPath": "/api/v1/monitoring/failed-ingestions",
+      "file": "routes/monitoring/monitoring.ts",
+      "name": "Get failed ingestions",
+      "group": "monitoring",
+      "query": {
+        "limit": "50",
+        "offset": "0"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getFailedIngestions"
+      ]
+    },
+    {
+      "id": "API-082",
+      "method": "GET",
+      "fullPath": "/api/v1/monitoring/health/aggregate",
+      "file": "routes/monitoring/monitoring.ts",
+      "name": "Get aggregate health",
+      "group": "monitoring",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": []
+    },
+    {
+      "id": "API-083",
+      "method": "GET",
+      "fullPath": "/api/v1/monitoring/observability",
+      "file": "routes/monitoring/monitoring.ts",
+      "name": "Get observability data",
+      "group": "monitoring",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": []
+    },
+    {
+      "id": "API-084",
+      "method": "GET",
+      "fullPath": "/api/v1/monitoring/positions/quote-integrity",
+      "file": "routes/monitoring/monitoring.ts",
+      "name": "Check position quote integrity",
+      "group": "monitoring",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getPositionQuoteIntegrity"
+      ]
+    },
+    {
+      "id": "API-085",
+      "method": "GET",
+      "fullPath": "/api/v1/monitoring/providers",
+      "file": "routes/monitoring/monitoring.ts",
+      "name": "Get provider health",
+      "group": "monitoring",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getMonitoringProviders"
+      ]
+    },
+    {
+      "id": "API-086",
+      "method": "GET",
+      "fullPath": "/api/v1/monitoring/transactions/integrity",
+      "file": "routes/monitoring/monitoring.ts",
+      "name": "Check transaction integrity",
+      "group": "monitoring",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getTransactionIntegrity"
+      ]
+    },
+    {
+      "id": "API-087",
+      "method": "GET",
+      "fullPath": "/api/v1/news",
+      "file": "routes/news/news.ts",
+      "name": "Get recent news",
+      "group": "news",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "fetchNews"
+      ]
+    },
+    {
+      "id": "API-088",
+      "method": "GET",
+      "fullPath": "/api/v1/news/:symbol",
+      "file": "routes/news/news.ts",
+      "name": "Get news for symbol",
+      "group": "news",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "fetchNewsForSymbol"
+      ]
+    },
+    {
+      "id": "API-089",
+      "method": "POST",
+      "fullPath": "/api/v1/news/:symbol/refresh",
+      "file": "routes/news/news.ts",
+      "name": "Refresh provider news for symbol",
+      "group": "news",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": [
+        "refreshNewsForSymbol"
+      ]
+    },
+    {
+      "id": "API-090",
+      "method": "GET",
+      "fullPath": "/api/v1/news/health",
+      "file": "routes/news/news.ts",
+      "name": "Get news module health",
+      "group": "news",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": []
+    },
+    {
+      "id": "API-091",
+      "method": "GET",
+      "fullPath": "/api/v1/notifications",
+      "file": "routes/notifications/notifications.ts",
+      "name": "List notifications",
+      "group": "notifications",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getNotifications"
+      ]
+    },
+    {
+      "id": "API-092",
+      "method": "POST",
+      "fullPath": "/api/v1/notifications",
+      "file": "routes/notifications/notifications.ts",
+      "name": "Create notification",
+      "group": "notifications",
+      "query": {},
+      "body": {
+        "title": "Test",
+        "message": "Test notification",
+        "type": "info"
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": []
+    },
+    {
+      "id": "API-093",
+      "method": "PUT",
+      "fullPath": "/api/v1/notifications/:id/read",
+      "file": "routes/notifications/notifications.ts",
+      "name": "Mark notification read",
+      "group": "notifications",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "markNotificationRead"
+      ]
+    },
+    {
+      "id": "API-094",
+      "method": "PUT",
+      "fullPath": "/api/v1/notifications/mark-all-read",
+      "file": "routes/notifications/notifications.ts",
+      "name": "Mark all notifications read",
+      "group": "notifications",
+      "query": {},
+      "body": [
+        "{{notificationId}}"
+      ],
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "markAllNotificationsRead"
+      ]
+    },
+    {
+      "id": "API-095",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/backup",
+      "file": "routes/portfolio/backup.ts",
+      "name": "Export backup",
+      "group": "backup",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "exportBackupJSON",
+        "exportBackupForReset"
+      ]
+    },
+    {
+      "id": "API-096",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios",
+      "file": "routes/portfolio/portfolios.ts",
+      "name": "List portfolios",
+      "group": "portfolios",
+      "query": {
+        "include_archived": "false"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "listPortfolios"
+      ]
+    },
+    {
+      "id": "API-097",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios",
+      "file": "routes/portfolio/portfolios.ts",
+      "name": "Create portfolio",
+      "group": "portfolios",
+      "query": {},
+      "body": {
+        "name": "{{$randomWord}} Test Portfolio",
+        "base_currency": "INR",
+        "portfolio_type": "investment"
+      },
+      "expected_status": [
+        201
+      ],
+      "manual": false,
+      "client_methods": [
+        "createPortfolio"
+      ]
+    },
+    {
+      "id": "API-098",
+      "method": "DELETE",
+      "fullPath": "/api/v1/portfolio/portfolios/:id",
+      "file": "routes/portfolio/portfolios.ts",
+      "name": "Delete portfolio",
+      "group": "portfolios",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        409
+      ],
+      "manual": false,
+      "client_methods": [
+        "deletePortfolioPermanently"
+      ]
+    },
+    {
+      "id": "API-099",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios/:id",
+      "file": "routes/portfolio/portfolios.ts",
+      "name": "Get portfolio",
+      "group": "portfolios",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": []
+    },
+    {
+      "id": "API-100",
+      "method": "PUT",
+      "fullPath": "/api/v1/portfolio/portfolios/:id",
+      "file": "routes/portfolio/portfolios.ts",
+      "name": "Rename portfolio",
+      "group": "portfolios",
+      "query": {},
+      "body": {
+        "name": "Renamed Test Portfolio"
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "updatePortfolio"
+      ]
+    },
+    {
+      "id": "API-101",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/archive",
+      "file": "routes/portfolio/portfolios.ts",
+      "name": "Archive portfolio",
+      "group": "portfolios",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "archivePortfolio"
+      ]
+    },
+    {
+      "id": "API-102",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/history",
+      "file": "routes/portfolio/positions.ts",
+      "name": "Get portfolio history",
+      "group": "positions",
+      "query": {
+        "days": "90"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "fetchPortfolioHistory"
+      ]
+    },
+    {
+      "id": "API-103",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/import",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Import transactions file",
+      "group": "imports",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": [
+        "importTransactions"
+      ]
+    },
+    {
+      "id": "API-104",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/import/ai-review/:runId",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Get saved CAS extraction",
+      "group": "imports",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "getStatementReview"
+      ]
+    },
+    {
+      "id": "API-105",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/import/cdsl",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Import CDSL CAS",
+      "group": "imports",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": [
+        "importCAS"
+      ]
+    },
+    {
+      "id": "API-106",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/import/cdsl/ai-commit",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Commit reviewed CAS history",
+      "group": "imports",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": [
+        "commitCasAIReview"
+      ]
+    },
+    {
+      "id": "API-107",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/import/cdsl/ocr-preview",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Preview CAS extraction",
+      "group": "imports",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": [
+        "previewCasOCR"
+      ]
+    },
+    {
+      "id": "API-108",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/import/epf",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Import EPF statement",
+      "group": "imports",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": [
+        "importEPF"
+      ]
+    },
+    {
+      "id": "API-109",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/import/groww/holdings",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Import Groww holdings",
+      "group": "imports",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": []
+    },
+    {
+      "id": "API-110",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/import/groww/mf-holdings",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Import Groww MF holdings",
+      "group": "imports",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": []
+    },
+    {
+      "id": "API-111",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/import/history",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Get import history",
+      "group": "imports",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getImportHistory"
+      ]
+    },
+    {
+      "id": "API-112",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/import/history/:runId/review",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Get source statement review",
+      "group": "imports",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "getRetirementReview"
+      ]
+    },
+    {
+      "id": "API-113",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/import/history/:runId/transactions",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Get import run transactions",
+      "group": "imports",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "getImportRunTransactions"
+      ]
+    },
+    {
+      "id": "API-114",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/import/nps",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Import NPS statement",
+      "group": "imports",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": [
+        "importNPS"
+      ]
+    },
+    {
+      "id": "API-115",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/manual-assets",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Add manual asset",
+      "group": "imports",
+      "query": {},
+      "body": {
+        "name": "My House",
+        "asset_class": "real_estate",
+        "quantity": 1,
+        "current_value": 5000000
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "createManualAsset"
+      ]
+    },
+    {
+      "id": "API-116",
+      "method": "PUT",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/manual-assets/:symbol/valuation",
+      "file": "routes/portfolio/imports.ts",
+      "name": "Update manual asset valuation",
+      "group": "imports",
+      "query": {},
+      "body": {
+        "new_value": 5100000
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "updateManualValuation"
+      ]
+    },
+    {
+      "id": "API-117",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/positions",
+      "file": "routes/portfolio/positions.ts",
+      "name": "List positions",
+      "group": "positions",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "listPositions"
+      ]
+    },
+    {
+      "id": "API-118",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/snapshot",
+      "file": "routes/portfolio/positions.ts",
+      "name": "Get snapshot",
+      "group": "positions",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getPortfolioSnapshot"
+      ]
+    },
+    {
+      "id": "API-119",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/snapshot",
+      "file": "routes/portfolio/positions.ts",
+      "name": "Regenerate snapshot",
+      "group": "positions",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "generatePortfolioSnapshot"
+      ]
+    },
+    {
+      "id": "API-120",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/sync/binance/backfill",
+      "file": "routes/portfolio/sync.ts",
+      "name": "Backfill Binance spot history",
+      "group": "sync",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "triggerBinanceBackfill"
+      ]
+    },
+    {
+      "id": "API-121",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/sync/binance/backfill/status",
+      "file": "routes/portfolio/sync.ts",
+      "name": "Get Binance backfill status",
+      "group": "sync",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "getBinanceBackfillStatus"
+      ]
+    },
+    {
+      "id": "API-122",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/transactions",
+      "file": "routes/portfolio/transactions.ts",
+      "name": "List transactions",
+      "group": "transactions",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "listTransactions"
+      ]
+    },
+    {
+      "id": "API-123",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/transactions",
+      "file": "routes/portfolio/transactions.ts",
+      "name": "Create transaction",
+      "group": "transactions",
+      "query": {},
+      "body": {
+        "symbol": "AAPL",
+        "transaction_type": "BUY",
+        "quantity": 10,
+        "price": 150.5,
+        "transaction_date": "2026-01-01T00:00:00Z",
+        "fees": 0,
+        "taxes": 0
+      },
+      "expected_status": [
+        201
+      ],
+      "manual": false,
+      "client_methods": [
+        "createTransaction"
+      ]
+    },
+    {
+      "id": "API-124",
+      "method": "DELETE",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/transactions/:txnId",
+      "file": "routes/portfolio/transactions.ts",
+      "name": "Delete transaction",
+      "group": "transactions",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404,
+        409
+      ],
+      "manual": false,
+      "client_methods": [
+        "deleteTransaction"
+      ]
+    },
+    {
+      "id": "API-125",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/transactions/:txnId",
+      "file": "routes/portfolio/transactions.ts",
+      "name": "Get transaction",
+      "group": "transactions",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": []
+    },
+    {
+      "id": "API-126",
+      "method": "PUT",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/transactions/:txnId",
+      "file": "routes/portfolio/transactions.ts",
+      "name": "Update transaction",
+      "group": "transactions",
+      "query": {},
+      "body": {
+        "quantity": 12,
+        "price": 155
+      },
+      "expected_status": [
+        200,
+        404,
+        409
+      ],
+      "manual": false,
+      "client_methods": [
+        "updateTransaction"
+      ]
+    },
+    {
+      "id": "API-127",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/transactions/broker-coverage",
+      "file": "routes/portfolio/transactions.ts",
+      "name": "Get broker transaction coverage",
+      "group": "transactions",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getBrokerTransactionCoverage"
+      ]
+    },
+    {
+      "id": "API-128",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/portfolios/:id/unarchive",
+      "file": "routes/portfolio/portfolios.ts",
+      "name": "Unarchive portfolio",
+      "group": "portfolios",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "unarchivePortfolio"
+      ]
+    },
+    {
+      "id": "API-129",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/restore",
+      "file": "routes/portfolio/backup.ts",
+      "name": "Restore backup",
+      "group": "backup",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": [
+        "restoreBackupJSON"
+      ]
+    },
+    {
+      "id": "API-130",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/sync",
+      "file": "routes/portfolio/sync.ts",
+      "name": "Trigger broker sync",
+      "group": "sync",
+      "query": {},
+      "body": {
+        "broker": "zerodha"
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "syncBrokers"
+      ]
+    },
+    {
+      "id": "API-131",
+      "method": "POST",
+      "fullPath": "/api/v1/portfolio/sync/configured",
+      "file": "routes/portfolio/sync.ts",
+      "name": "Queue enabled configured broker syncs",
+      "group": "sync",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        202
+      ],
+      "manual": true,
+      "client_methods": [
+        "syncConfiguredBrokers"
+      ]
+    },
+    {
+      "id": "API-132",
+      "method": "GET",
+      "fullPath": "/api/v1/portfolio/sync/status",
+      "file": "routes/portfolio/sync.ts",
+      "name": "Get sync status",
+      "group": "sync",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getSyncStatus"
+      ]
+    },
+    {
+      "id": "API-133",
+      "method": "GET",
+      "fullPath": "/api/v1/recommendation/recommendations",
+      "file": "routes/ai/recommendations.ts",
+      "name": "List recommendations",
+      "group": "recommendations",
+      "query": {
+        "status": "active"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "listRecommendations"
+      ]
+    },
+    {
+      "id": "API-134",
+      "method": "GET",
+      "fullPath": "/api/v1/recommendation/recommendations/:id",
+      "file": "routes/ai/recommendations.ts",
+      "name": "Get recommendation",
+      "group": "recommendations",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": []
+    },
+    {
+      "id": "API-135",
+      "method": "POST",
+      "fullPath": "/api/v1/recommendation/recommendations/:id/apply",
+      "file": "routes/ai/recommendations.ts",
+      "name": "Apply recommendation",
+      "group": "recommendations",
+      "query": {
+        "portfolio_id": "{{portfolioId}}"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "applyRecommendation"
+      ]
+    },
+    {
+      "id": "API-136",
+      "method": "POST",
+      "fullPath": "/api/v1/recommendation/recommendations/:id/dismiss",
+      "file": "routes/ai/recommendations.ts",
+      "name": "Dismiss recommendation",
+      "group": "recommendations",
+      "query": {
+        "reason": "not interested"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "dismissRecommendation"
+      ]
+    },
+    {
+      "id": "API-137",
+      "method": "GET",
+      "fullPath": "/api/v1/recommendation/recommendations/:id/lineage",
+      "file": "routes/ai/recommendations.ts",
+      "name": "Get saved recommendation lineage",
+      "group": "recommendations",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "getRecommendationLineage"
+      ]
+    },
+    {
+      "id": "API-138",
+      "method": "POST",
+      "fullPath": "/api/v1/recommendation/recommendations/:id/undo",
+      "file": "routes/ai/recommendations.ts",
+      "name": "Undo recommendation",
+      "group": "recommendations",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "undoRecommendation"
+      ]
+    },
+    {
+      "id": "API-139",
+      "method": "POST",
+      "fullPath": "/api/v1/recommendation/recommendations/generate",
+      "file": "routes/ai/recommendations.ts",
+      "name": "Generate recommendations",
+      "group": "recommendations",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        201
+      ],
+      "manual": false,
+      "client_methods": [
+        "generateRecommendations"
+      ]
+    },
+    {
+      "id": "API-140",
+      "method": "POST",
+      "fullPath": "/api/v1/reset",
+      "file": "routes/settings/reset.ts",
+      "name": "Run data reset",
+      "group": "reset",
+      "query": {},
+      "body": {
+        "scopes": [
+          "notifications"
+        ],
+        "backup_receipt": "{{backupReceipt}}"
+      },
+      "expected_status": [
+        200,
+        409
+      ],
+      "manual": true,
+      "client_methods": [
+        "executeReset"
+      ]
+    },
+    {
+      "id": "API-141",
+      "method": "GET",
+      "fullPath": "/api/v1/reset/preview",
+      "file": "routes/settings/reset.ts",
+      "name": "Preview data reset",
+      "group": "reset",
+      "query": {
+        "scopes": "notifications"
+      },
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "previewReset"
+      ]
+    },
+    {
+      "id": "API-142",
+      "method": "GET",
+      "fullPath": "/api/v1/reset/scopes",
+      "file": "routes/settings/reset.ts",
+      "name": "List reset scopes",
+      "group": "reset",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": []
+    },
+    {
+      "id": "API-143",
+      "method": "GET",
+      "fullPath": "/api/v1/signals/:symbol",
+      "file": "routes/market/assets.ts",
+      "name": "Get signal",
+      "group": "assets",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getAssetSignal"
+      ]
+    },
+    {
+      "id": "API-144",
+      "method": "POST",
+      "fullPath": "/api/v1/signals/generate/:symbol",
+      "file": "routes/market/assets.ts",
+      "name": "Generate signal (not implemented)",
+      "group": "assets",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        501
+      ],
+      "manual": false,
+      "client_methods": [
+        "generateAssetSignal"
+      ]
+    },
+    {
+      "id": "API-145",
+      "method": "GET",
+      "fullPath": "/api/v1/users/me",
+      "file": "routes/users/users.ts",
+      "name": "Get current user profile",
+      "group": "users",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getCurrentUserProfile"
+      ]
+    },
+    {
+      "id": "API-146",
+      "method": "PUT",
+      "fullPath": "/api/v1/users/me",
+      "file": "routes/users/users.ts",
+      "name": "Update current user profile",
+      "group": "users",
+      "query": {},
+      "body": {
+        "first_name": "Test",
+        "risk_profile": "moderate"
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "updateCurrentUserProfile"
+      ]
+    },
+    {
+      "id": "API-147",
+      "method": "GET",
+      "fullPath": "/api/v1/watchlist",
+      "file": "routes/watchlist/watchlist.ts",
+      "name": "List watchlists",
+      "group": "watchlist",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getWatchlists"
+      ]
+    },
+    {
+      "id": "API-148",
+      "method": "POST",
+      "fullPath": "/api/v1/watchlist",
+      "file": "routes/watchlist/watchlist.ts",
+      "name": "Create watchlist",
+      "group": "watchlist",
+      "query": {},
+      "body": {
+        "name": "{{$randomWord}} Test Watchlist"
+      },
+      "expected_status": [
+        201
+      ],
+      "manual": false,
+      "client_methods": [
+        "createWatchlist"
+      ]
+    },
+    {
+      "id": "API-149",
+      "method": "DELETE",
+      "fullPath": "/api/v1/watchlist/:id",
+      "file": "routes/watchlist/watchlist.ts",
+      "name": "Delete watchlist",
+      "group": "watchlist",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        204
+      ],
+      "manual": false,
+      "client_methods": [
+        "deleteWatchlist"
+      ]
+    },
+    {
+      "id": "API-150",
+      "method": "PUT",
+      "fullPath": "/api/v1/watchlist/:id",
+      "file": "routes/watchlist/watchlist.ts",
+      "name": "Rename watchlist",
+      "group": "watchlist",
+      "query": {},
+      "body": {
+        "name": "Renamed Watchlist"
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "renameWatchlist"
+      ]
+    },
+    {
+      "id": "API-151",
+      "method": "POST",
+      "fullPath": "/api/v1/watchlist/:id/symbols",
+      "file": "routes/watchlist/watchlist.ts",
+      "name": "Add symbol to watchlist",
+      "group": "watchlist",
+      "query": {},
+      "body": {
+        "symbol": "AAPL"
+      },
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "addWatchlistSymbol"
+      ]
+    },
+    {
+      "id": "API-152",
+      "method": "DELETE",
+      "fullPath": "/api/v1/watchlist/:id/symbols/:symbol",
+      "file": "routes/watchlist/watchlist.ts",
+      "name": "Remove symbol from watchlist",
+      "group": "watchlist",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "removeWatchlistSymbol"
+      ]
+    },
+    {
+      "id": "API-153",
+      "method": "DELETE",
+      "fullPath": "/api/v1/watchlist/:id/symbols/:symbol/alert",
+      "file": "routes/watchlist/watchlist.ts",
+      "name": "Clear symbol alert",
+      "group": "watchlist",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "clearWatchlistAlert"
+      ]
+    },
+    {
+      "id": "API-154",
+      "method": "PUT",
+      "fullPath": "/api/v1/watchlist/:id/symbols/:symbol/alert",
+      "file": "routes/watchlist/watchlist.ts",
+      "name": "Set symbol alert",
+      "group": "watchlist",
+      "query": {},
+      "body": {
+        "price": 200
+      },
+      "expected_status": [
+        200,
+        404
+      ],
+      "manual": false,
+      "client_methods": [
+        "setWatchlistAlert"
+      ]
+    },
+    {
+      "id": "API-155",
+      "method": "POST",
+      "fullPath": "/api/v1/watchlist/evaluate",
+      "file": "routes/watchlist/watchlist.ts",
+      "name": "Evaluate saved watchlist price alerts",
+      "group": "watchlist",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": true,
+      "client_methods": [
+        "evaluateWatchlistAlerts"
+      ]
+    }
+  ]
+}

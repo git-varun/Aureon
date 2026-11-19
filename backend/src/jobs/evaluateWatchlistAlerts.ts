@@ -25,7 +25,7 @@ async function listActiveAlertsForSymbol(symbol: string): Promise<ActiveAlert[]>
  * Celery task. Takes a bare symbol (no price arg) — re-reads LatestQuote
  * itself, so it must run after the quote write commits. Bails silently if
  * no LatestQuote row or price is null, matching Python. */
-async function evaluateWatchlistAlerts(symbol: string): Promise<{ fired: string[]; price: number | null }> {
+export async function evaluateWatchlistAlerts(symbol: string): Promise<{ fired: string[]; price: number | null }> {
   const quote = await prisma.latestQuote.findUnique({ where: { symbol } });
   if (!quote || quote.price === null) return { fired: [], price: null };
 

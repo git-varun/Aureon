@@ -142,12 +142,8 @@ export default function SignalsTab() {
                 </div>
                 <div style={{flex: 1}}/>
                 <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
-                    {/* TODO: 'sentiment'/'allocation'/'fundamentals'/'macro'/'news' have no
-                        backing data source yet — useAureonData().signals only ever produces
-                        'momentum'/'volatility' (from GET /signals/{symbol}, RSI-based). These
-                        filter options are permanently empty until those kinds are implemented. */}
                     <select value={kind} onChange={e => setKind(e.target.value)} style={selStyle}>
-                        {['all', 'momentum', 'sentiment', 'allocation', 'volatility', 'fundamentals', 'macro', 'news'].map(k => <option key={k} value={k}>{k === 'all' ? 'All kinds' : k}</option>)}
+                        {['all', ...new Set(SIGNALS.map(signal=>signal.kind))].map(k => <option key={k} value={k}>{k === 'all' ? 'All kinds' : k}</option>)}
                     </select>
                     <select value={sev} onChange={e => setSev(e.target.value)} style={selStyle}>
                         {['all', 'high', 'med', 'low'].map(k => <option key={k} value={k}>{k === 'all' ? 'All severities' : k}</option>)}

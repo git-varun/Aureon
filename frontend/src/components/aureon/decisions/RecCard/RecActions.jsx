@@ -12,11 +12,7 @@ export default function RecActions({
   onExplain,
   onStage,
   onSnooze,
-  // TODO(feature): DecisionLineageDrawer (fetches full backend lineage via
-  // apiService.getRecommendationLineage) exists and is wired up elsewhere
-  // (ActivityTab, Decisions.jsx) but is unreachable from here — the Lineage
-  // button below opens DecisionLineageInline instead, not this prop.
-  onViewLineage,   // eslint-disable-line no-unused-vars -- reserved for external lineage navigation (Task 4)
+  onViewLineage,
   showLineage,
   onToggleLineage,
 }) {
@@ -91,7 +87,7 @@ export default function RecActions({
               color:       showLineage ? 'var(--aurum-100)' : undefined,
               borderColor: showLineage ? 'rgba(201,168,106,0.18)' : undefined,
             }}
-            onClick={onToggleLineage}
+            onClick={()=>onViewLineage ? onViewLineage(rec.id) : onToggleLineage?.()}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

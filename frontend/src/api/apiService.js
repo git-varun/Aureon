@@ -51,14 +51,12 @@ export const apiService = {
     updateCurrentUserProfile: (payload) =>
         handleRequest(API.put('/users/me', payload)),
 
-    deleteAccount: () => handleRequest(API.delete('/users/me')),
-
     // ── Portfolios & Transactions (V1) ────────────────────────────────────────
     listPortfolios: (includeArchived = false) =>
         handleRequest(dedupedGet(`/portfolio/portfolios${includeArchived ? '?include_archived=true' : ''}`)),
 
-    createPortfolio: (name) =>
-        handleRequest(API.post('/portfolio/portfolios', {name})),
+    createPortfolio: (name, metadata = {}) =>
+        handleRequest(API.post('/portfolio/portfolios', {name, ...metadata})),
 
     updatePortfolio: (portfolioId, name) =>
         handleRequest(API.put(`/portfolio/portfolios/${portfolioId}`, {name})),
@@ -191,6 +189,8 @@ export const apiService = {
         const q = status ? `?status=${encodeURIComponent(status)}` : '';
         return handleRequest(API.get(`/recommendation/recommendations${q}`));
     },
+
+    getRecommendationLineage: (recId) => handleRequest(API.get(`/recommendation/recommendations/${recId}/lineage`)),
 
     applyRecommendation: (recId, portfolioId = null) => {
         const pid = portfolioId || getPortfolioId();
@@ -348,6 +348,9 @@ export const apiService = {
     refreshMarket: () => handleRequest(API.post('/market/refresh', {}, {timeout: 180000})),
     refreshPrices: () => handleRequest(API.post('/market/refresh', {}, {timeout: 180000})),
     syncBrokers: (broker = 'zerodha') => handleRequest(API.post('/portfolio/sync', {broker})),
+    syncConfiguredBrokers: () => handleRequest(API.post('/portfolio/sync/configured')),
+    evaluateWatchlistAlerts: () => handleRequest(API.post('/watchlist/evaluate')),
+    getGoalProgress: (portfolioId) => handleRequest(API.get('/intelligence/goals',{params:{portfolio_id:portfolioId || getPortfolioId()}})),
     getSyncStatus: () => handleRequest(API.get('/portfolio/sync/status')),
 
     // One-time, resumable full-history Binance Spot trade backfill — separate

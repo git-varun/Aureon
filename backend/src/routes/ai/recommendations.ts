@@ -82,6 +82,25 @@ recommendationRouter.get("/recommendations", async (req, res, next) => {
   }
 });
 
+recommendationRouter.get("/recommendations/:id/lineage", async (req, res) => {
+  requireUuidParam(req.params.id, "recommendation_id");
+  const rec=await prisma.recommendations.findUnique({where:{id:req.params.id}});
+  if(!rec){res.status(404).json({detail:"Recommendation not found"});return;}
+  const saved=await serializeRecommendation(rec);
+  const asset=await prisma.asset.findUnique({where:{id:rec.asset_id}});
+  const outcome=saved.outcome;
+  const transaction=outcome?.ledger_transaction_id?await prisma.transaction.findUnique({where:{id:outcome.ledger_transaction_id}}):null;
+  const symbol=asset?.symbol??saved.symbol??null;
+  res.json({
+    recommendation:{id:rec.id,title:symbol?`${rec.recommendation_state} ${symbol}`:rec.recommendation_state,action:rec.recommendation_state,status:rec.status,scope_kind:"asset",scope_ref:symbol,confidence:Number(rec.confidence_score)*100,created_at:rec.created_at,predicted_impact:outcome?.predicted_impact??null,dismiss_reason:outcome?.dismiss_reason??null,dismissed_at:rec.status==="dismissed"?outcome?.action_taken_at:null},
+    signals:[],saved_evidence:saved.explanation,
+    transaction:transaction?{id:transaction.id,transaction_type:transaction.transactionType,kind:transaction.kind,transaction_date:transaction.transactionDate}:null,
+    outcome:outcome?{predicted_impact:outcome.predicted_impact,realized_impact:outcome.realized_impact,is_success:outcome.realized_impact==null?null:outcome.realized_impact>0,settlement_status:rec.status==="dismissed"?"dismissed":outcome.realized_impact==null?"recorded_no_outcome":"observed"}:null,
+    calibration:null,
+    disclosure:"Saved assessment evidence only. No current signal is substituted for historical evidence; a recorded decision does not prove trade execution.",
+  });
+});
+
 recommendationRouter.get("/recommendations/:id", async (req, res, next) => {
   try {
     requireUuidParam(req.params.id, "recommendation_id");

@@ -1080,7 +1080,49 @@
       "name": "recommendations",
       "item": [
         {
-          "name": "Seed recommendations",
+          "name": "Get saved recommendation lineage",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/recommendation/recommendations/{{recommendationId}}/lineage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "recommendation",
+                "recommendations",
+                "{{recommendationId}}",
+                "lineage"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200, 404];",
+                  "pm.test(\"status is one of [200, 404]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Generate recommendations (legacy alias)",
           "request": {
             "method": "POST",
             "header": [],
@@ -4022,7 +4064,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"{{$randomWord}} Test Portfolio\"\n}",
+              "raw": "{\n  \"name\": \"{{$randomWord}} Test Portfolio\",\n  \"base_currency\": \"INR\",\n  \"portfolio_type\": \"investment\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5108,6 +5150,48 @@
     {
       "name": "sync",
       "item": [
+        {
+          "name": "Queue enabled configured broker syncs",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/portfolio/sync/configured",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "portfolio",
+                "sync",
+                "configured"
+              ]
+            },
+            "description": "MANUAL ONLY — requires live third-party redirect/session, excluded from Newman/curl automation."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200, 202];",
+                  "pm.test(\"status is one of [200, 202]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
         {
           "name": "Backfill Binance spot history",
           "request": {
@@ -6499,6 +6583,47 @@
     {
       "name": "watchlist",
       "item": [
+        {
+          "name": "Evaluate saved watchlist price alerts",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/watchlist/evaluate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "watchlist",
+                "evaluate"
+              ]
+            },
+            "description": "MANUAL ONLY — requires live third-party redirect/session, excluded from Newman/curl automation."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [200];",
+                  "pm.test(\"status is one of [200]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
         {
           "name": "List watchlists",
           "request": {

@@ -650,6 +650,11 @@
     "file": "routes/portfolio/sync.ts"
   },
   {
+    "method": "POST",
+    "fullPath": "/api/v1/portfolio/sync/configured",
+    "file": "routes/portfolio/sync.ts"
+  },
+  {
     "method": "GET",
     "fullPath": "/api/v1/portfolio/sync/status",
     "file": "routes/portfolio/sync.ts"
@@ -672,6 +677,11 @@
   {
     "method": "POST",
     "fullPath": "/api/v1/recommendation/recommendations/:id/dismiss",
+    "file": "routes/ai/recommendations.ts"
+  },
+  {
+    "method": "GET",
+    "fullPath": "/api/v1/recommendation/recommendations/:id/lineage",
     "file": "routes/ai/recommendations.ts"
   },
   {
@@ -757,6 +767,11 @@
   {
     "method": "PUT",
     "fullPath": "/api/v1/watchlist/:id/symbols/:symbol/alert",
+    "file": "routes/watchlist/watchlist.ts"
+  },
+  {
+    "method": "POST",
+    "fullPath": "/api/v1/watchlist/evaluate",
     "file": "routes/watchlist/watchlist.ts"
   }
 ]

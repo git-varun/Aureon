@@ -455,6 +455,8 @@ exports.Prisma.Import_runsScalarFieldEnum = {
 };
 
 exports.Prisma.PortfolioScalarFieldEnum = {
+  baseCurrency: 'baseCurrency',
+  portfolioType: 'portfolioType',
   name: 'name',
   id: 'id',
   createdAt: 'createdAt',

@@ -13,7 +13,7 @@ export default function AssetsIndex() {
     const fmt = useFmtMoney();
     const {fxRates} = useV4();
     const {allRecs, active} = useApp();
-    const {holdings, classLabel, classTarget, netWorth, allocByClass} = useAureonData();
+    const {holdings, classLabel, classTarget, classTargetsUsingDefaults, netWorth, allocByClass} = useAureonData();
 
     const grouped = useMemo(() => {
         const g = {};
@@ -25,7 +25,7 @@ export default function AssetsIndex() {
 
     const recsByAsset = useMemo(() => {
         const m = {};
-        allRecs.filter(r => active.includes(r.id)).forEach(r => {
+        allRecs.filter(r => active.some(item => item.id === r.id)).forEach(r => {
             if (r.scope?.kind === 'asset') m[r.scope.ref] = r;
         });
         return m;
@@ -78,7 +78,7 @@ export default function AssetsIndex() {
                                 }}>{classLabel[cls]}</h3>
                                 <TierChip tier={tier}/>
                                 <span style={{fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink-30)'}}>
-                  {fmt(value, 'INR', {dp: 0})} · {netWorth > 0 ? ((value / netWorth) * 100).toFixed(1) : '0.0'}% · target {((classTarget[cls] || 0) * 100).toFixed(0)}%
+                  {fmt(value, 'INR', {dp: 0})} · {netWorth > 0 ? ((value / netWorth) * 100).toFixed(1) : '0.0'}% · {classTarget[cls] == null ? 'Target unavailable' : `${classTargetsUsingDefaults ? 'Suggested' : 'Target'} ${(classTarget[cls] * 100).toFixed(0)}%`}
                 </span>
                             </div>
                             <div style={{display: 'flex', alignItems: 'center', gap: 14}}>
@@ -159,12 +159,11 @@ export default function AssetsIndex() {
                                                 fontSize: 11,
                                                 color: plOf(h) >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)'
                                             }}>
-                                                {plOf(h) >= 0 ? '+' : '−'}{(Math.abs(plPctOf(h)) * 100).toFixed(1)}%
-                                                all-time
+                                                {h.price != null && h.cost > 0 && !['statement','cost_basis','imported','unavailable','epf_estimated'].includes(h.priceSource) ? <>{plOf(h) >= 0 ? '+' : '−'}{(Math.abs(plPctOf(h)) * 100).toFixed(1)}% all-time</> : 'Return unavailable'}
                                             </div>
                                         </div>
-                                        {h.tier !== 'passive' &&
-                                            <Sparkline data={h.spark?.length ? h.spark : [h.cost, h.price]} w={70}
+                                        {h.tier !== 'passive' && h.spark?.length > 1 &&
+                                            <Sparkline data={h.spark} w={70}
                                                        h={22}/>}
                                     </div>
                                 </button>

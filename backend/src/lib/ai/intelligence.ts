@@ -732,10 +732,10 @@ export async function getInvestorHealthScore(portfolioId: string): Promise<Inves
 
 export interface GoalProgressMetrics {
   wealth_goals: {
-    current_net_worth: number;
+    current_net_worth: number | null;
     target_corpus: number | null;
     target_corpus_available: boolean;
-    monthly_saving: number;
+    monthly_saving: number | null;
     projected_months_to_target: number | null;
     projected_years_to_target: number | null;
     expected_annual_return: number;
@@ -745,8 +745,11 @@ export interface GoalProgressMetrics {
     target_diversification_score: number;
     status: string;
   };
+  ytd_return_pct: null;
+  monthly_saving_actual: null;
+  unavailable_reason: string;
   savings_goals: {
-    monthly_saving_target: number;
+    monthly_saving_target: number | null;
     status: string;
   };
 }
@@ -754,14 +757,11 @@ export interface GoalProgressMetrics {
 /** Port of get_goal_progress_metrics. */
 export async function getGoalProgressMetrics(portfolioId: string, userId: string): Promise<GoalProgressMetrics> {
   const snapshot = await prisma.snapshots.findUnique({ where: { portfolio_id: portfolioId } });
-  const currentNetWorth = snapshot ? Number(snapshot.market_value ?? 0) + Number(snapshot.cash_balance ?? 0) : 10000.0;
+  const currentNetWorth = snapshot ? Number(snapshot.market_value ?? 0) + Number(snapshot.cash_balance ?? 0) : null;
 
-  // monthly_saving lives on user_preferences, matching the 25000.0
-  // default-at-creation convention (see GoalProgress.jsx / Settings UI)
-  // rather than inventing a new unavailable state for a field that already
-  // has a real one.
+  // Saved preferences only; no invented balance or saving amount.
   const pref = await prisma.user_preferences.findUnique({ where: { user_id: userId } });
-  const monthlySaving = pref?.monthly_saving !== null && pref?.monthly_saving !== undefined ? Number(pref.monthly_saving) : 25000.0;
+  const monthlySaving = pref?.monthly_saving !== null && pref?.monthly_saving !== undefined ? Number(pref.monthly_saving) : null;
 
   // No schema field backs a user-set target corpus — surface it as
   // unavailable rather than invent a number, and skip any projection that
@@ -780,7 +780,7 @@ export async function getGoalProgressMetrics(portfolioId: string, userId: string
 
   return {
     wealth_goals: {
-      current_net_worth: round2(currentNetWorth),
+      current_net_worth: currentNetWorth == null ? null : round2(currentNetWorth),
       target_corpus: targetCorpus,
       target_corpus_available: false,
       monthly_saving: monthlySaving,
@@ -793,9 +793,12 @@ export async function getGoalProgressMetrics(portfolioId: string, userId: string
       target_diversification_score: targetDiv,
       status: divScore >= targetDiv ? "Achieved" : "In Progress",
     },
+    ytd_return_pct: null,
+    monthly_saving_actual: null,
+    unavailable_reason: "Cash-flow-aware YTD returns and verified net savings are not available from the recorded ledger. Targets and expected returns are assumptions, not measured results.",
     savings_goals: {
       monthly_saving_target: monthlySaving,
-      status: monthlySaving > 0 ? "Active" : "Inactive",
+      status: monthlySaving == null ? "Not configured" : monthlySaving > 0 ? "Active" : "Inactive",
     },
   };
 }

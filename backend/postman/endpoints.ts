@@ -1,7 +1,7 @@
 // backend/postman/endpoints.ts
 //
 // Declarative inventory of every registered API route (see
-// routes.snapshot.json, 152 entries) as a Postman/curl-friendly Endpoint
+// routes.snapshot.json, 155 entries) as a Postman/curl-friendly Endpoint
 // object. `path` uses {{var}} placeholders instead of Express's :param
 // syntax. body/query shapes were derived by reading each route handler's
 // req.body/req.query usage and RequestValidationError checks — see
@@ -47,7 +47,8 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "GET", path: "/api/v1/intelligence/portfolio-health/trend", folder: "intelligence", name: "Get portfolio health trend", query: { portfolio_id: "{{portfolioId}}", days: "30" }, expectStatus: [200] },
 
   // --- recommendations ---
-  { method: "POST", path: "/api/v1/aureon/recommendations/seed", folder: "recommendations", name: "Seed recommendations", expectStatus: [200] },
+  {method:"GET",path:"/api/v1/recommendation/recommendations/{{recommendationId}}/lineage",folder:"recommendations",name:"Get saved recommendation lineage",expectStatus:[200,404]},
+  { method: "POST", path: "/api/v1/aureon/recommendations/seed", folder: "recommendations", name: "Generate recommendations (legacy alias)", expectStatus: [200] },
   { method: "GET", path: "/api/v1/recommendation/recommendations", folder: "recommendations", name: "List recommendations", query: { status: "active" }, expectStatus: [200] },
   { method: "GET", path: "/api/v1/recommendation/recommendations/{{recommendationId}}", folder: "recommendations", name: "Get recommendation", expectStatus: [200, 404] },
   { method: "POST", path: "/api/v1/recommendation/recommendations/{{recommendationId}}/apply", folder: "recommendations", name: "Apply recommendation", query: { portfolio_id: "{{portfolioId}}" }, expectStatus: [200] },
@@ -135,7 +136,7 @@ export const ENDPOINTS: Endpoint[] = [
 
   // --- portfolios ---
   { method: "GET", path: "/api/v1/portfolio/portfolios", folder: "portfolios", name: "List portfolios", query: { include_archived: "false" }, expectStatus: [200] },
-  { method: "POST", path: "/api/v1/portfolio/portfolios", folder: "portfolios", name: "Create portfolio", body: { name: "{{$randomWord}} Test Portfolio" }, expectStatus: [201] },
+  { method: "POST", path: "/api/v1/portfolio/portfolios", folder: "portfolios", name: "Create portfolio", body: { name: "{{$randomWord}} Test Portfolio", base_currency: "INR", portfolio_type: "investment" }, expectStatus: [201] },
   { method: "DELETE", path: "/api/v1/portfolio/portfolios/{{portfolioId}}", folder: "portfolios", name: "Delete portfolio", expectStatus: [200, 409] },
   { method: "GET", path: "/api/v1/portfolio/portfolios/{{portfolioId}}", folder: "portfolios", name: "Get portfolio", expectStatus: [200, 404] },
   { method: "PUT", path: "/api/v1/portfolio/portfolios/{{portfolioId}}", folder: "portfolios", name: "Rename portfolio", body: { name: "Renamed Test Portfolio" }, expectStatus: [200] },
@@ -167,6 +168,7 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "PUT", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/manual-assets/{{symbol}}/valuation", folder: "imports", name: "Update manual asset valuation", body: { new_value: 5100000 }, expectStatus: [200] },
 
   // --- sync ---
+  {method:"POST",path:"/api/v1/portfolio/sync/configured",folder:"sync",name:"Queue enabled configured broker syncs",expectStatus:[200,202],manual:true},
   { method: "POST", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/sync/binance/backfill", folder: "sync", name: "Backfill Binance spot history", expectStatus: [200, 404] },
   { method: "GET", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/sync/binance/backfill/status", folder: "sync", name: "Get Binance backfill status", expectStatus: [200, 404] },
   { method: "POST", path: "/api/v1/portfolio/sync", folder: "sync", name: "Trigger broker sync", body: { broker: "zerodha" }, expectStatus: [200] },
@@ -208,6 +210,7 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "PUT", path: "/api/v1/users/me", folder: "users", name: "Update current user profile", body: { first_name: "Test", risk_profile: "moderate" }, expectStatus: [200] },
 
   // --- watchlist ---
+  {method:"POST",path:"/api/v1/watchlist/evaluate",folder:"watchlist",name:"Evaluate saved watchlist price alerts",expectStatus:[200],manual:true},
   { method: "GET", path: "/api/v1/watchlist", folder: "watchlist", name: "List watchlists", expectStatus: [200] },
   { method: "POST", path: "/api/v1/watchlist", folder: "watchlist", name: "Create watchlist", body: { name: "{{$randomWord}} Test Watchlist" }, expectStatus: [201] },
   { method: "DELETE", path: "/api/v1/watchlist/{{watchlistId}}", folder: "watchlist", name: "Delete watchlist", expectStatus: [204] },

@@ -209,7 +209,8 @@ export function useAureonData() {
                 // cover (e.g. crypto futures) — backend returns 200 + nulls
                 // instead of 404 for these, so filter them out here explicitly.
                 if (!raw || raw.signal_type == null) return null;
-                const rsi = raw.rsi_14 ?? 50;
+                if (raw.rsi_14 == null || !Number.isFinite(Number(raw.rsi_14))) return null;
+                const rsi = Number(raw.rsi_14);
                 const severity = (rsi > 70 || rsi < 30) ? 'high' : (rsi > 60 || rsi < 40) ? 'med' : 'low';
                 const kind = (rsi > 70 || rsi < 30) ? 'volatility' : 'momentum';
                 // BUY/SELL/HOLD -> bull/bear/neutral: real backend field, not a guess.
