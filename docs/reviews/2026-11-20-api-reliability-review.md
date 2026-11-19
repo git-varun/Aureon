@@ -55,6 +55,7 @@ Additional confirmed limitations: schedule-health monitors four periodic jobs wh
 - Browser: **74 existing tests passed**, plus **2 new reliability tests passed** (76 distinct cases).
 - Backend TypeScript build, frontend production build and changed-source lint checks passed.
 - All **156** route/Postman entries remain covered; endpoint register regenerated with second-pass references and raw SQL table references.
+- Restarted local app: UI/API return 200; all four main queues report one worker. Unknown-route 404 and malformed-pagination 422 return JSON codes with matching X-Request-Id. Health remains degraded because `refresh_tracked_universe` and `refresh_mutual_fund_navs` have never run; database and Redis checks pass. These jobs were not triggered as part of this read-only smoke check.
 - Existing database metadata remains the previous **45 models / 409 checked scalar columns**, with no schema migration in this pass.
 - Real broker accounts, paid AI requests, statement OCR, destructive recovery and provider-entitlement coverage were not exercised. The configured local database was previously empty of holdings/transactions; fixture regression is not a reconciliation of the original account history.
 
