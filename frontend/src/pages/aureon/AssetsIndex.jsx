@@ -1,3 +1,5 @@
+import {useQueryClient} from '@tanstack/react-query';
+import {EmptyState,ErrorState} from '@/components/aureon/ds';
 /* Aureon — Assets index (grouped by class). */
 import React, {useMemo} from 'react';
 import {useNavigate} from 'react-router-dom';
@@ -11,9 +13,10 @@ import {useV4} from '@/contexts/V4Context';
 export default function AssetsIndex() {
     const navigate = useNavigate();
     const fmt = useFmtMoney();
+    const queryClient=useQueryClient();
     const {fxRates} = useV4();
     const {allRecs, active} = useApp();
-    const {holdings, classLabel, classTarget, classTargetsUsingDefaults, netWorth, allocByClass} = useAureonData();
+    const {loading,error,holdings, classLabel, classTarget, classTargetsUsingDefaults, netWorth, allocByClass} = useAureonData();
 
     const grouped = useMemo(() => {
         const g = {};
@@ -33,8 +36,12 @@ export default function AssetsIndex() {
 
     const order = ['stocks', 'crypto', 'funds', 'bonds', 'real_estate', 'retirement', 'insurance'];
 
+    if(loading)return <p role="status">Loading held assets…</p>;
+    if(error)return <ErrorState title="Could not load held assets" body={error.message} actions={<button className="du3-cta" onClick={()=>queryClient.invalidateQueries()}>Retry held assets</button>}/>;
+    if(!holdings.length)return <EmptyState title="No held assets yet" body="Import your holdings or record a transaction. The market catalog is available for research before you invest." actions={<><button className="du3-cta primary" onClick={()=>navigate('/settings#import-data')}>Import holdings</button><button className="du3-cta ghost" onClick={()=>navigate('/markets')}>Explore markets</button></>}/>;
     return (
         <>
+            <h1>Held assets</h1>
             <div style={{padding: '8px 0 18px', borderBottom: '1px solid rgba(255,255,255,0.05)', marginBottom: 18}}>
                 <Eyebrow>Asset classes</Eyebrow>
                 <div style={{
@@ -54,7 +61,7 @@ export default function AssetsIndex() {
                 </div>
             </div>
 
-            {order.map(cls => {
+            {[...new Set([...order,...Object.keys(grouped)])].map(cls => {
                 const items = grouped[cls] || [];
                 if (!items.length) return null;
                 const value = items.reduce((s, h) => s + valueOfBase(h, fxRates), 0);
@@ -75,7 +82,7 @@ export default function AssetsIndex() {
                                     fontWeight: 600,
                                     color: 'var(--ink-00)',
                                     letterSpacing: '-0.01em'
-                                }}>{classLabel[cls]}</h3>
+                                }}>{classLabel[cls] || cls.replaceAll('_',' ')}</h3>
                                 <TierChip tier={tier}/>
                                 <span style={{fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink-30)'}}>
                   {fmt(value, 'INR', {dp: 0})} · {netWorth > 0 ? ((value / netWorth) * 100).toFixed(1) : '0.0'}% · {classTarget[cls] == null ? 'Target unavailable' : `${classTargetsUsingDefaults ? 'Suggested' : 'Target'} ${(classTarget[cls] * 100).toFixed(0)}%`}

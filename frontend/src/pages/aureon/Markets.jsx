@@ -139,6 +139,7 @@ export default function Markets() {
     const [refreshMessage,setRefreshMessage] = useState(null);
     const [refreshTask,setRefreshTask] = useState(null);
     const [marketContext,setMarketContext] = useState(null);
+    const [contextError,setContextError]=useState(null),[statusError,setStatusError]=useState(null),[contextTick,setContextTick]=useState(0);
     const [serviceStatus,setServiceStatus] = useState(null);
 
     const [indices,  setIndices]  = useState(mkLoading());
@@ -192,7 +193,15 @@ export default function Markets() {
 
     useEffect(() => { let cancelled=false; apiService.getMarketMovers(region).then(d=>{if(!cancelled)setMovers(mkSection(d));}).catch(e=>{if(!cancelled)setMovers(mkError(e));}); return ()=>{cancelled=true;}; }, [region]);
 
-    useEffect(()=>{let cancelled=false; Promise.allSettled([apiService.getMarketContext(region),apiService.getMarketStatus()]).then(([context,status])=>{if(!cancelled){if(context.status==='fulfilled')setMarketContext(context.value);if(status.status==='fulfilled')setServiceStatus(status.value);}}).catch(()=>{}); return()=>{cancelled=true;};},[region,refreshTask]);
+    useEffect(()=>{
+        let cancelled=false;
+        Promise.allSettled([apiService.getMarketContext(region),apiService.getMarketStatus()]).then(([context,status])=>{
+            if(cancelled)return;
+            if(context.status==='fulfilled'){setMarketContext(context.value);setContextError(null);}else setContextError(context.reason?.message || 'Market coverage is unavailable.');
+            if(status.status==='fulfilled'){setServiceStatus(status.value);setStatusError(null);}else setStatusError(status.reason?.message || 'Service status is unavailable.');
+        });
+        return()=>{cancelled=true;};
+    },[region,refreshTask,contextTick]);
     useEffect(()=>{if(!refreshTask)return;let cancelled=false;const check=async()=>{try{const r=await apiService.getJobLogs('refresh_market_data',10);const log=(r.logs||r.data||r||[]).find(l=>l.task_id===refreshTask);if(!log||cancelled)return;const p=log.result_summary||{};setRefreshMessage(`${log.status} · ${p.processed||0}/${p.total||'?'} assets · ${p.updated||0} updated · ${p.failed||0} failed`);if(['SUCCESS','FAILED','SKIPPED'].includes(log.status)){setRefreshTask(null);setRefreshing(false);fetchIndices();fetchMovers();fetchSectors();fetchUniverse();}}catch(e){if(!cancelled)setRefreshMessage(e.message);}};check();const timer=setInterval(check,3000);return()=>{cancelled=true;clearInterval(timer);};},[refreshTask,fetchIndices,fetchMovers,fetchSectors,fetchUniverse]);
 
     /* Region change handler — resets filters inline to avoid setState-in-effect */
@@ -252,16 +261,18 @@ export default function Markets() {
             <section className="market-coverage" aria-label="Market data coverage">
                 <div className="market-coverage-summary">
                     <h3>Market context · {REGIONS.find(([code])=>code===region)?.[1] || region}</h3>
+                    {contextError&&<p role="alert">Market coverage unavailable. {contextError} <button className="du3-cta ghost" onClick={()=>setContextTick(t=>t+1)}>Retry coverage</button></p>}
                     {marketContext ? <dl className="market-coverage-stats">
                         <div><dt>Assets with observations</dt><dd>{marketContext.quoted_assets?.toLocaleString() ?? '—'}</dd></div>
                         <div><dt>Within 3 days</dt><dd>{marketContext.recent_quotes?.toLocaleString() ?? '—'}</dd></div>
                         <div><dt>Older than 3 days</dt><dd data-stale={marketContext.stale_quotes > 0}>{marketContext.stale_quotes?.toLocaleString() ?? '—'}</dd></div>
-                    </dl> : <p role="status">Loading stored market coverage…</p>}
+                    </dl> : contextError ? null : <p role="status">Loading stored market coverage…</p>}
                 </div>
                 <details className="market-coverage-details">
                     <summary>Data sources and service status</summary>
                     <p>Last observation: {marketContext?.last_observation ? new Date(marketContext.last_observation).toLocaleString() : 'Unavailable'} · Sources: {marketContext?.sources?.join(', ') || 'None'}</p>
                     <p>{marketContext?.disclosure}</p>
+                    {statusError&&<p role="alert">Could not refresh service status. Last loaded values may be older. <button onClick={()=>setContextTick(t=>t+1)}>Retry service status</button></p>}
                     {serviceStatus && <ul>{serviceStatus.queues?.map(q=><li key={q.name}><strong>{{q_ingestion:'Market data',q_scheduled_jobs:'Background jobs',q_claude_completion:'AI provider',q_ai_analysis:'AI analysis'}[q.name] || 'Background service'}</strong>: {q.workers ? 'Online' : 'Offline'} · {q.active} active · {q.waiting} waiting</li>)}</ul>}
                 </details>
             </section>

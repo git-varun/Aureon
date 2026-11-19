@@ -6,7 +6,7 @@ import {prisma} from '../../prisma';
 import {getCurrentUser} from '../../lib/users';
 import {watchlistRouter} from './watchlist';
 import {errorHandler} from '../../lib/errorHandler';
-const id=randomUUID(),symbol='ALERT-'+randomUUID(),missing='MISSING-'+randomUUID();
+const id=randomUUID(),symbol=('ALERT-'+randomUUID()).toUpperCase(),missing='MISSING-'+randomUUID();
 let server:Server,base:string;
 beforeAll(async()=>{
  const user=await getCurrentUser(),now=new Date();
@@ -25,4 +25,12 @@ describe('explicit watchlist evaluation',()=>{
  it('does not send duplicate alerts while the price remains above the threshold',async()=>{
   const result=await (await fetch(base+'/evaluate',{method:'POST'})).json() as {results:Array<{symbol:string;alerts_fired:number;status:string;price:number|null}>};expect(result.results.find((row:{symbol:string})=>row.symbol===symbol)!.alerts_fired).toBe(0);
  });
+ it('persists explicit alert direction rather than inferring it from a changing quote',async()=>{
+  const response=await fetch(`${base}/${id}/symbols/${symbol}/alert`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({price:120,direction:'lte'})});
+  expect(response.status).toBe(200);
+  const saved=await prisma.watchlistSymbol.findFirstOrThrow({where:{watchlistId:id,symbol}});expect(saved.alertDirection).toBe('lte');
+  const body=await response.json() as {symbols:Array<{symbol:string;alertDirection:string}>};expect(body.symbols.find(row=>row.symbol===symbol)?.alertDirection).toBe('lte');
+  expect((await fetch(`${base}/${id}/symbols/${symbol}/alert`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({price:-1,direction:'lte'})})).status).toBe(422);
+ });
+
 });

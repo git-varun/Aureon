@@ -22,6 +22,8 @@ function serializeWatchlist(wl: WatchlistWithSymbols, info: Map<string, AssetInf
     symbols: wl.watchlistSymbols.map((s) => ({
       symbol: s.symbol,
       alertPrice: s.alertPrice !== null ? Number(s.alertPrice) : null,
+      alertDirection: s.alertDirection,
+      alertTriggered: s.alertTriggered,
       ...(info.get(s.symbol) ?? {}),
     })),
     created_at: wl.created_at ? wl.created_at.toISOString() : null,
@@ -165,13 +167,14 @@ watchlistRouter.put("/:id/symbols/:symbol/alert", async (req, res) => {
   const wl = await getWatchlistOr404(req.params.id, user.id);
   const ws = findSymbolOr404(wl, req.params.symbol);
   const price = req.body?.price;
-  if (typeof price !== "number" || Number.isNaN(price)) {
-    throw new RequestValidationError("price is required and must be a number");
+  if (typeof price !== "number" || !Number.isFinite(price) || price <= 0) {
+    throw new RequestValidationError("price must be a finite positive number");
   }
 
   const quote = await prisma.latestQuote.findUnique({ where: { symbol: ws.symbol } });
   const current = quote?.price !== undefined && quote?.price !== null ? Number(quote.price) : null;
-  const direction = current === null || price >= current ? "gte" : "lte";
+  if(req.body?.direction !== undefined && !["gte","lte"].includes(req.body.direction))throw new RequestValidationError("direction must be gte or lte");
+  const direction = req.body?.direction ?? (current === null || price >= current ? "gte" : "lte");
 
   await prisma.watchlistSymbol.update({
     where: { id: ws.id },

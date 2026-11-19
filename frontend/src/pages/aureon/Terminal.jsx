@@ -663,16 +663,21 @@ export default function Terminal() {
     const [indices,     setIndices]     = useState([]);
     const [watchlists,  setWatchlists]  = useState([]);
     const [loading,     setLoading]     = useState(true);
+    const [bootErrors,setBootErrors]=useState([]),[bootTick,setBootTick]=useState(0);
     const { holdings } = useAureonData();
     const { allRecs, active: activeRecIds } = useApp();
-    const recsActive = useMemo(() => allRecs.filter(r => activeRecIds.includes(r.id)), [allRecs, activeRecIds]);
+    const recsActive = useMemo(() => allRecs.filter(r => activeRecIds.some(item=>item.id===r.id)), [allRecs, activeRecIds]);
 
     useEffect(() => {
+        let cancelled=false;
         Promise.allSettled([
             apiService.getMarketUniverse(),
             apiService.getMarketIndices(),
             apiService.getWatchlists(),
         ]).then(([univR, idxR, wlR]) => {
+            if(cancelled)return;
+            const outcomes=[univR,idxR,wlR],labels=['Asset catalog','Indices','Watchlists'];
+            setBootErrors(outcomes.flatMap((r,i)=>r.status==='rejected'?[`${labels[i]}: ${r.reason?.message || 'unavailable'}`]:[]));
             const payload = univR.status === 'fulfilled' ? univR.value : [];
             const univ = payload.items || payload;
             setUniverse(univ);
@@ -680,8 +685,9 @@ export default function Terminal() {
             if (idxR.status === 'fulfilled') setIndices(idxR.value || []);
             if (wlR.status === 'fulfilled') setWatchlists(wlR.value || []);
 
-        }).finally(() => setLoading(false));
-    }, []);
+        }).finally(() => {if(!cancelled)setLoading(false);});
+        return()=>{cancelled=true;};
+    }, [bootTick]);
 
     const fullUniverse = useMemo(() => {
         const seedSyms = new Set(universe.map(u => u.sym));
@@ -761,6 +767,7 @@ export default function Terminal() {
                         placeholder="Search symbol or company name…"
                         style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--ink-00)', fontSize: 15, fontFamily: 'var(--font-ui)' }}
                     />
+                    {bootErrors.length>0&&<span role="alert" style={{fontSize:11,color:'var(--crimson-500)'}}>{bootErrors.join(' · ')} <button className="du3-cta ghost" onClick={()=>setBootTick(t=>t+1)}>Retry terminal data</button></span>}
                     <span style={{ fontSize: 10.5, color: 'var(--ink-40)' }}>{catalogTotal.toLocaleString()} catalog symbols{query.trim() && ` · ${remote.query!==query.trim()?'Searching…':remote.error?'Search unavailable':results.length+' matches'}`}</span>
                 </div>
                 {results.length > 0 && (

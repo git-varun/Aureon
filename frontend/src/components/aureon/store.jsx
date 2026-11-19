@@ -220,6 +220,11 @@ export const AppProvider = ({children}) => {
         } catch { /* ignore */ }
         return PROFILE_DEFAULT;
     });
+    const [profileError,setProfileError]=useState(null);
+    const [profileLoading,setProfileLoading]=useState(true);
+    const [profileTick,setProfileTick]=useState(0);
+    const [profileDraft,setProfileDraft]=useState(null);
+    const retryProfile=useCallback(()=>{setProfileLoading(true);setProfileTick(t=>t+1);},[]);
     const saveProfile = useCallback(async (next) => {
         const payload = {
             first_name: next.first,
@@ -245,6 +250,7 @@ export const AppProvider = ({children}) => {
     useEffect(() => {
         apiService.getCurrentUserProfile()
             .then(data => {
+                setProfileError(null);
                 if (data) {
                     setProfile(curr => ({
                         email: data.email || curr.email,
@@ -260,8 +266,9 @@ export const AppProvider = ({children}) => {
                     }));
                 }
             })
-            .catch(() => {});
-    }, [hydrated]);
+            .catch(error=>setProfileError(error.message || 'Could not load the saved profile.'))
+            .finally(()=>setProfileLoading(false));
+    }, [hydrated,profileTick]);
 
     useEffect(() => {
         if (!s) return;
@@ -272,6 +279,8 @@ export const AppProvider = ({children}) => {
             ...(recs.applied || []),
             ...(recs.dismissed || []),
         ].map(apiRecToFE);
+        // Synchronize the existing optimistic recommendation state with a fresh API snapshot.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setAllRecs(all);
         setActive((recs.active || []).map(r => r.ext_id));
         setApplied((recs.applied || []).map(r => ({
@@ -451,8 +460,8 @@ export const AppProvider = ({children}) => {
         search, setSearch,
         toast, setToast: _showToast,
         hydrated,
-        profile, saveProfile,
-    }), [allRecs, active, applied, dismissed, activity, drawer, search, toast, hydrated, apply, applyBatch, dismiss, undo, _showToast, profile, saveProfile]);
+        profile, saveProfile, profileError, profileLoading, retryProfile, profileDraft, setProfileDraft,
+    }), [allRecs, active, applied, dismissed, activity, drawer, search, toast, hydrated, apply, applyBatch, dismiss, undo, _showToast, profile, saveProfile, profileError, profileLoading, retryProfile, profileDraft]);
 
     return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 };

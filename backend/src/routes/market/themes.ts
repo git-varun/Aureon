@@ -1,3 +1,4 @@
+import {createResearchBasket} from "../../lib/market/createBasket";
 import {prisma} from "../../prisma";
 import {v4 as uuid} from "uuid";
 import {scheduledJobsQueue} from "../../lib/jobs/queues";
@@ -19,6 +20,7 @@ import {
 } from "../../lib/market/themes";
 
 export const themesRouter = Router();
+themesRouter.post("/themes",async(req,res)=>{const user=await getCurrentUser();res.status(201).json(await createResearchBasket(req.body,user.id));});
 themesRouter.post("/themes/generate", async (req, res) => { const user = await getCurrentUser(); res.json(await generateThematicBaskets(user.id, req.body?.region)); });
 
 // Port of MarketService.list_themes (GET /market/themes).

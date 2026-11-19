@@ -17,7 +17,7 @@ export interface CustomTheme {
   symbols: string[];
   weights: Record<string, number>;
   inception_date: string | null;
-  ret1m: number;
+  ret1m: number | null;
   count: number;
   owner_id: string;
   forked_from: string | null;
@@ -42,7 +42,7 @@ export async function getCustomThemesForUser(userId: string): Promise<Record<str
       symbols,
       weights,
       inception_date: t.inception_date,
-      ret1m: Number(t.ret1m),
+      ret1m: null, // Historical returns are computed by the dated NAV endpoint.
       count: symbols.length,
       owner_id: userId,
       forked_from: t.forked_from,
@@ -297,7 +297,7 @@ export async function getThemeDetail(
   fundamentals.observations = fundRows.map((r, i) => ({symbol: constituents[i].sym, source: r.data.provider, as_of: r.data.updated_at, coverage: r.data.coverage}));
   const related = [...Object.values(SYSTEM_THEMES), ...Object.values(customThemes)].filter(t => t.id !== theme.id).map(t => ({id: t.id, name: t.name, shared_symbols: t.symbols.filter(sym => theme.symbols.includes(sym))})).filter(t => t.shared_symbols.length).sort((a,b) => b.shared_symbols.length - a.shared_symbols.length);
   return {
-    fundamentals, related,
+    fundamentals, related, editable: Object.prototype.hasOwnProperty.call(customThemes,themeId),
     refresh_task_id:(await prisma.jobLog.findFirst({where:{jobName:'refresh_theme_assets',status:{in:['PENDING','RUNNING']},resultSummary:{path:['theme_id'],equals:theme.id},startedAt:{gte:new Date(Date.now()-7200000)}},orderBy:{startedAt:'desc'}}))?.taskId ?? null,
     id: theme.id,
     name: theme.name,

@@ -195,6 +195,7 @@ function JobRow({job, onUpdate, onRun, note}) {
     const [saving, setSaving] = useState(false);
     const [running, setRunning] = useState(false);
     const [showLogs, setShowLogs] = useState(false);
+    const [logsError,setLogsError]=useState('');
     const [logs, setLogs] = useState([]);
     const runTimeoutRef = useRef(null);
 
@@ -224,14 +225,14 @@ function JobRow({job, onUpdate, onRun, note}) {
         }
     };
 
+    const loadLogs=async()=>{
+        setLogsError('');
+        try {const res=await apiService.getJobLogs(job.job_name);setLogs(res.logs || []);}
+        catch(e){setLogsError(e.message || 'Could not load job history.');}
+    };
     const handleToggleLogs = async () => {
-        if (!showLogs) {
-            try {
-                const res = await apiService.getJobLogs(job.job_name);
-                setLogs(res.logs || []);
-            } catch { setLogs([]); }
-        }
-        setShowLogs(v => !v);
+        if(!showLogs)await loadLogs();
+        setShowLogs(v=>!v);
     };
 
     return (
@@ -273,7 +274,7 @@ function JobRow({job, onUpdate, onRun, note}) {
                 >
                     <span style={{width: 14, height: 14, borderRadius: 999, background: enabled ? 'var(--aurum-100)' : 'var(--ink-30)'}}/>
                 </button>
-                <button onClick={handleToggleLogs} className="du3-cta ghost">{showLogs ? '▴' : '▾'}</button>
+                <button aria-label={`${showLogs?'Hide':'Show'} ${job.job_name} history`} aria-expanded={showLogs} onClick={handleToggleLogs} className="du3-cta ghost">{showLogs ? '▴' : '▾'}</button>
             </div>
 
             {dirty && (
@@ -293,7 +294,7 @@ function JobRow({job, onUpdate, onRun, note}) {
                         borderRadius: 6, background: 'rgba(0,0,0,0.30)', border: '1px solid rgba(255,255,255,0.05)',
                         maxHeight: 260, overflowY: 'auto',
                     }}>
-                        {logs.length === 0
+                        {logsError ? <div role="alert" className="flow-notice error">{logsError} <button onClick={loadLogs}>Retry job history</button></div> : logs.length === 0
                             ? <div style={{padding: '10px 12px', fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-40)'}}>No logs yet.</div>
                             : logs.map((l, i) => (
                                 <div key={l.id ?? i} style={{padding: '8px 12px', borderTop: i > 0 ? '1px solid rgba(255,255,255,0.04)' : 'none'}}>

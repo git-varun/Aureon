@@ -49,7 +49,7 @@ export default function DismissReasonModal({ rec, onCancel, onConfirm }) {
           </select>
           {isOther && (
             <textarea
-              autoFocus
+              data-initial-focus
               value={customReason}
               onChange={(e) => setCustomReason(e.target.value)}
               placeholder="Type your reason…"

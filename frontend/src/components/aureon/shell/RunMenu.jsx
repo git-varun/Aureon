@@ -23,8 +23,10 @@ export const RunMenu = ({screen, ticker}) => {
     useEffect(() => {
         if (!open) return;
         const onDoc = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+        const onKey=e=>{if(e.key==='Escape'){setOpen(false);ref.current?.querySelector('button')?.focus();}};
+        document.addEventListener('keydown',onKey);
         document.addEventListener('mousedown', onDoc);
-        return () => document.removeEventListener('mousedown', onDoc);
+        return () => {document.removeEventListener('mousedown',onDoc);document.removeEventListener('keydown',onKey);};
     }, [open]);
 
     if (jobs.length === 0) return null;
@@ -75,7 +77,7 @@ export const RunMenu = ({screen, ticker}) => {
                                     <span className={dotClass}/>
                                     <span className={s.jobName}>{j.name}</span>
                                     <span className={`${s.jobStatus}${status === 'running' ? ' ' + s.jobStatusRunning : ''}`}>
-                                        {status === 'running' ? 'Working…' : (status === 'error' ? `Failed: ${hist.error || 'Check history'}` : hist ? _fmtAgo(hist.last) : 'never')}
+                                        {status === 'running' ? 'Working…' : (status === 'error' ? `Failed: ${hist.error || 'Check history'}` : status==='queued' ? 'Queued · see Automation history' : hist ? _fmtAgo(hist.last) : 'never')}
                                     </span>
                                 </div>
                                 <div className={s.jobDesc}>{j.desc}</div>

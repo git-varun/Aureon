@@ -1,6 +1,13 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import {useOverlayA11y} from '@/hooks/useOverlayA11y';
+import {useConfirmClose} from '@/hooks/useConfirmClose';
+import React, {useCallback, useRef, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {apiService} from '@/api/apiService';
+
+function equalWeights(symbols) {
+    const units=Math.floor(10000/symbols.length),remainder=10000% symbols.length;
+    return Object.fromEntries(symbols.map((symbol,index)=>[symbol,(units+(index<remainder?1:0))/100]));
+}
 
 function clamp(v) {
     return Math.max(0, Math.min(100, v));
@@ -9,24 +16,19 @@ function clamp(v) {
 export function ThemeForkDrawer({theme, isEdit = false, onClose}) {
     const navigate = useNavigate();
     const [name, setName] = useState(isEdit ? theme?.name : `My ${theme?.name || ''}`);
-    const [weights, setWeights] = useState({});
+    const [weights, setWeights] = useState(()=>{const items=theme?.constituents || [];return items.every(c=>c.weight!=null)?Object.fromEntries(items.map(c=>[c.sym,Math.round(c.weight*10000)/100])):equalWeights(items.map(c=>c.sym));});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
 
-    useEffect(() => {
-        if (!theme) return;
-        const constituents = theme.constituents || [];
-        if (constituents.length === 0) return;
-        const initial = {};
-        constituents.forEach(c => {
-            initial[c.sym] = c.weight != null ? Math.round(c.weight * 100 * 100) / 100 : Math.round(10000 / constituents.length) / 100;
-        });
-        setWeights(initial);
-    }, [theme]);
+    const [initialWeights]=useState(()=>JSON.stringify(weights));
+    const [initialName]=useState(name);
+    const panelRef=useRef(null);
+    const {requestClose,discardDialog}=useConfirmClose({dirty:name!==initialName||JSON.stringify(weights)!==initialWeights,busy:saving,onClose});
+    useOverlayA11y(true,requestClose,panelRef);
 
     const total = Object.values(weights).reduce((a, b) => a + b, 0);
     const totalDisplay = Math.round(total * 100) / 100;
-    const canSave = Math.abs(total - 100) < 0.5 && name.trim();
+    const canSave = Math.abs(total - 100) < 0.011 && name.trim();
 
     const handleSlider = useCallback((sym, newVal) => {
         const clamped = clamp(parseFloat(newVal) || 0);
@@ -45,13 +47,7 @@ export function ThemeForkDrawer({theme, isEdit = false, onClose}) {
         });
     }, []);
 
-    const equalize = () => {
-        const syms = Object.keys(weights);
-        const w = Math.round(10000 / syms.length) / 100;
-        const eq = {};
-        syms.forEach(s => { eq[s] = w; });
-        setWeights(eq);
-    };
+    const equalize = () => setWeights(equalWeights(Object.keys(weights)));
 
     const handleSave = async () => {
         if (!canSave) return;
@@ -59,18 +55,18 @@ export function ThemeForkDrawer({theme, isEdit = false, onClose}) {
         setError('');
         try {
             const weightsFraction = {};
-            Object.entries(weights).forEach(([k, v]) => { weightsFraction[k] = Math.round(v * 100) / 10000; });
+            Object.entries(weights).forEach(([k, v]) => { if(v>0)weightsFraction[k] = Math.round(v * 100) / 10000; });
 
             if (isEdit) {
                 await apiService.updateTheme(theme.id, {name: name.trim(), weights: weightsFraction});
                 onClose?.();
             } else {
-                const forked = await apiService.forkTheme(theme.id, name.trim());
-                await apiService.updateTheme(forked.id, {weights: weightsFraction});
+                const forked = await apiService.createResearchBasket({name:name.trim(),description:`Forked from ${theme.name}`,weights:weightsFraction,...(theme.id&&theme.id.length<=40?{source_id:theme.id}:{})});
+                onClose?.();
                 navigate(`/markets/themes/${forked.id}`);
             }
         } catch (e) {
-            setError(e?.response?.data?.detail || 'Save failed');
+            setError(e?.response?.data?.detail || e.message || 'Could not save the basket. Your changes are kept.');
         } finally {
             setSaving(false);
         }
@@ -79,12 +75,12 @@ export function ThemeForkDrawer({theme, isEdit = false, onClose}) {
     if (!theme) return null;
 
     return (
-        <div style={{
+        <><div style={{
             position: 'fixed', inset: 0, zIndex: 1000,
             background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)',
             display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
-        }} onClick={e => e.target === e.currentTarget && onClose?.()}>
-            <div style={{
+        }} onClick={e => e.target === e.currentTarget && requestClose()}>
+            <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isEdit?'Edit basket weights':'Fork basket'} aria-busy={saving} style={{outline:'none',
                 width: '100%', maxWidth: 560,
                 background: 'var(--surface-1, #141414)',
                 borderTop: '1px solid rgba(255,255,255,0.08)',
@@ -97,13 +93,16 @@ export function ThemeForkDrawer({theme, isEdit = false, onClose}) {
                     <div style={{fontFamily: 'var(--font-heading)', fontSize: 15, fontWeight: 600, color: 'var(--ink-00)'}}>
                         {isEdit ? 'Edit Weights' : 'Fork & Customize'}
                     </div>
-                    <button onClick={onClose} style={{background: 'none', border: 'none', color: 'var(--ink-40)', fontSize: 18, cursor: 'pointer', lineHeight: 1}}>✕</button>
+                    <button aria-label="Close basket editor" disabled={saving} onClick={requestClose} style={{background: 'none', border: 'none', color: 'var(--ink-40)', fontSize: 18, cursor: 'pointer', lineHeight: 1}}>✕</button>
                 </div>
 
+                {!Object.keys(weights).length&&<p role="status">No constituent assets are available to copy. Close this editor and refresh the source data first.</p>}
+                <p className="research-note">This saves a research basket. It does not buy assets or create portfolio holdings.</p>
                 {/* Name input */}
                 <div style={{marginBottom: 20}}>
                     <label style={{fontSize: 11, color: 'var(--ink-30)', letterSpacing: '0.10em', textTransform: 'uppercase', fontWeight: 600, display: 'block', marginBottom: 6}}>Name</label>
                     <input
+                        aria-label="Basket name"
                         value={name}
                         onChange={e => setName(e.target.value)}
                         style={{
@@ -154,11 +153,11 @@ export function ThemeForkDrawer({theme, isEdit = false, onClose}) {
                     </div>
                 </div>
 
-                {error && <div style={{color: 'var(--crimson-500)', fontSize: 12, marginBottom: 12}}>{error}</div>}
+                {error && <div role="alert" style={{color: 'var(--crimson-500)', fontSize: 12, marginBottom: 12}}>{error}</div>}
 
                 {/* Actions */}
                 <div style={{display: 'flex', gap: 10, marginTop: 20}}>
-                    <button onClick={onClose} style={{flex: 1, padding: '10px 0', borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)', background: 'none', color: 'var(--ink-30)', fontSize: 13, cursor: 'pointer'}}>
+                    <button onClick={requestClose} style={{flex: 1, padding: '10px 0', borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)', background: 'none', color: 'var(--ink-30)', fontSize: 13, cursor: 'pointer'}}>
                         Cancel
                     </button>
                     <button
@@ -175,6 +174,6 @@ export function ThemeForkDrawer({theme, isEdit = false, onClose}) {
                     </button>
                 </div>
             </div>
-        </div>
+        </div>{discardDialog}</>
     );
 }

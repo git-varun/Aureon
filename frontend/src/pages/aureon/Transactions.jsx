@@ -1,8 +1,10 @@
+import {useConfirmClose} from '@/hooks/useConfirmClose';
+import {useOverlayA11y} from '@/hooks/useOverlayA11y';
 import RetirementReviewHistory from '@/components/aureon/portfolio/RetirementReviewHistory';
 import StatementReviewHistory from '@/components/aureon/portfolio/StatementReviewHistory';
 import AssetIdentity from '@/components/aureon/shared/AssetIdentity';
 /* Aureon — Transactions ledger (prototype-aligned) */
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
@@ -221,18 +223,14 @@ function LedgerRow({ txn, onEdit, onDelete }) {
 
 /* ── delete confirm dialog ──────────────────────────────────────────────── */
 function DeleteConfirmDialog({ txn, deleting, onCancel, onConfirm }) {
-  useEffect(() => {
-    const fn = e => { if (e.key === 'Escape' && !deleting) onCancel(); };
-    window.addEventListener('keydown', fn);
-    return () => window.removeEventListener('keydown', fn);
-  }, [onCancel, deleting]);
-
+  const panelRef=useRef(null);
+  useOverlayA11y(true,()=>{if(!deleting)onCancel();},panelRef);
   const type = displayType(txn.transaction_type);
   const date = txnDate(txn);
 
   return (
     <div onClick={() => { if (!deleting) onCancel(); }} style={{ position:'fixed', inset:0, zIndex:1100, background:'rgba(6,8,11,0.65)', backdropFilter:'blur(8px)', display:'flex', alignItems:'center', justifyContent:'center', padding:20 }}>
-      <div onClick={e => e.stopPropagation()} style={{ width:'min(440px,94vw)', borderRadius:16, overflow:'hidden', background:'rgba(13,15,19,0.98)', border:'1px solid rgba(255,255,255,0.10)', boxShadow:'0 32px 80px rgba(0,0,0,0.60)', backdropFilter:'blur(40px)' }}>
+      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Delete transaction?" aria-busy={deleting} onClick={e => e.stopPropagation()} style={{ width:'min(440px,94vw)', borderRadius:16, overflow:'hidden', background:'rgba(13,15,19,0.98)', border:'1px solid rgba(255,255,255,0.10)', boxShadow:'0 32px 80px rgba(0,0,0,0.60)', backdropFilter:'blur(40px)' }}>
         <div style={{ display:'flex', alignItems:'flex-start', gap:13, padding:'20px 22px 14px' }}>
           <span style={{ width:36, height:36, borderRadius:10, flexShrink:0, background:'rgba(209,107,107,0.14)', color:'var(--crimson-500)', display:'inline-flex', alignItems:'center', justifyContent:'center' }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/></svg>
@@ -314,11 +312,11 @@ function TransactionDrawer({ mode, txn, onClose, onSaved }) {
   const [submitting, setSubmitting] = useState(false);
   const set = (k, v) => setForm(f => ({...f, [k]:v}));
 
-  useEffect(() => {
-    const fn = e => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', fn);
-    return () => window.removeEventListener('keydown', fn);
-  }, [onClose]);
+  const [initialForm]=useState(()=>JSON.stringify(form));
+  const [saveError,setSaveError]=useState('');
+  const panelRef=useRef(null);
+  const {requestClose,discardDialog}=useConfirmClose({dirty:JSON.stringify(form)!==initialForm,busy:submitting,onClose});
+  useOverlayA11y(true,requestClose,panelRef);
 
   useEffect(() => {
     if (isEdit || !query.trim()) return;
@@ -432,6 +430,7 @@ function TransactionDrawer({ mode, txn, onClose, onSaved }) {
       }
       onSaved();
     } catch (e) {
+      setSaveError(e?.message || 'Could not save this transaction.');
       toast.error(e?.message || 'Failed to save transaction');
     } finally {
       setSubmitting(false);
@@ -442,8 +441,9 @@ function TransactionDrawer({ mode, txn, onClose, onSaved }) {
 
   return (
     <>
-      <div onClick={onClose} style={{ position:'fixed', inset:0, zIndex:900, background:'rgba(6,8,11,0.5)', backdropFilter:'blur(4px)' }}/>
-      <div style={{ position:'fixed', top:0, right:0, bottom:0, width:'min(520px,95vw)', zIndex:901, display:'flex', flexDirection:'column', background:'rgba(11,13,17,0.99)', borderLeft:'1px solid rgba(255,255,255,0.09)', boxShadow:'-20px 0 64px rgba(0,0,0,0.55)' }}>
+      <div onClick={requestClose} style={{ position:'fixed', inset:0, zIndex:900, background:'rgba(6,8,11,0.5)', backdropFilter:'blur(4px)' }}/>
+      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isEdit?'Edit transaction':'New transaction'} aria-busy={submitting} style={{ outline:'none',position:'fixed', top:0, right:0, bottom:0, width:'min(520px,95vw)', zIndex:901, display:'flex', flexDirection:'column', background:'rgba(11,13,17,0.99)', borderLeft:'1px solid rgba(255,255,255,0.09)', boxShadow:'-20px 0 64px rgba(0,0,0,0.55)' }}>
+        {saveError&&<div role="alert" className="flow-notice error">{saveError} Your entries are kept. Correct the details and save again.</div>}
         {/* header */}
         <div style={{ padding:'20px 24px 0', borderBottom:'1px solid rgba(255,255,255,0.07)', flexShrink:0 }}>
           <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', paddingBottom:16 }}>
@@ -451,7 +451,7 @@ function TransactionDrawer({ mode, txn, onClose, onSaved }) {
               <div style={{ fontFamily:'var(--font-heading)', fontSize:17, fontWeight:600, color:'var(--ink-00)' }}>{isEdit ? 'Edit transaction' : 'New transaction'}</div>
               <div style={{ fontSize:12, color:'var(--ink-40)', marginTop:3 }}>{isEdit ? `${txn.symbol} · ${displayType(txn.transaction_type)} · ${txnDate(txn)}` : 'Record a trade or contribution'}</div>
             </div>
-            <button onClick={onClose} style={{ width:30, height:30, borderRadius:8, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', cursor:'pointer', color:'var(--ink-30)', display:'inline-flex', alignItems:'center', justifyContent:'center', flexShrink:0, marginLeft:12 }}>
+            <button aria-label="Close transaction" disabled={submitting} onClick={requestClose} style={{ width:30, height:30, borderRadius:8, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', cursor:'pointer', color:'var(--ink-30)', display:'inline-flex', alignItems:'center', justifyContent:'center', flexShrink:0, marginLeft:12 }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
           </div>
@@ -472,7 +472,7 @@ function TransactionDrawer({ mode, txn, onClose, onSaved }) {
             <>
               <FieldLabel label="Ticker / symbol">
                 <div style={{ position:'relative' }}>
-                  <input value={query} onChange={e => { setQuery(e.target.value); set('symbol', e.target.value.toUpperCase()); }} placeholder="e.g. RELIANCE, NVDA, BTC" style={fldS} autoFocus={!isEdit}/>
+                  <input value={query} onChange={e => { setQuery(e.target.value); set('symbol', e.target.value.toUpperCase()); }} placeholder="e.g. RELIANCE, NVDA, BTC" style={fldS} data-initial-focus={!isEdit}/>
                   {visibleResults.length > 0 && (
                     <div style={{ position:'absolute', left:0, right:0, top:'calc(100% + 4px)', zIndex:20, background:'rgba(16,18,22,0.98)', border:'1px solid rgba(255,255,255,0.10)', borderRadius:9, overflow:'hidden', boxShadow:'0 10px 36px rgba(0,0,0,0.45)', maxHeight:210, overflowY:'auto' }}>
                       {visibleResults.map(u => (
@@ -560,12 +560,13 @@ function TransactionDrawer({ mode, txn, onClose, onSaved }) {
 
         {/* footer */}
         <div style={{ padding:'14px 24px 20px', borderTop:'1px solid rgba(255,255,255,0.07)', display:'flex', gap:10, flexShrink:0 }}>
-          <button onClick={onClose} className="du3-cta ghost" style={{ flex:1, height:40 }}>Cancel</button>
+          <button onClick={requestClose} className="du3-cta ghost" style={{ flex:1, height:40 }}>Cancel</button>
           <button onClick={handleSubmit} disabled={!valid || submitting} className="du3-cta" style={{ flex:2, height:40, background:'rgba(201,168,106,0.14)', border:'1px solid rgba(201,168,106,0.35)', color:'var(--aurum-100)', opacity:(!valid||submitting)?0.45:1 }}>
             {submitting ? 'Saving…' : (isEdit ? 'Save changes' : 'Log transaction')}
           </button>
         </div>
       </div>
+      {discardDialog}
     </>
   );
 }

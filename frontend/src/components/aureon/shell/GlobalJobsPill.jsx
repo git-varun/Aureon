@@ -11,8 +11,10 @@ export const GlobalJobsPill = () => {
     useEffect(() => {
         if (!open) return;
         const onDoc = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+        const onKey=e=>{if(e.key==='Escape'){setOpen(false);ref.current?.querySelector('button')?.focus();}};
+        document.addEventListener('keydown',onKey);
         document.addEventListener('mousedown', onDoc);
-        return () => document.removeEventListener('mousedown', onDoc);
+        return()=>{document.removeEventListener('mousedown',onDoc);document.removeEventListener('keydown',onKey);};
     }, [open]);
 
     if (running.length === 0) return null;

@@ -1,5 +1,7 @@
 # Validation — 19 November 2026
 
+> This is the 19 November audit baseline. For the current 20 November follow-up (15 screen types, 156 endpoints and updated validation), see [Screen and interaction review](../reviews/2026-11-20-screen-flow-review.md).
+
 - Full backend/API regression: **337 tests passed in 77 files**, against the isolated test database after applying the additive metadata migration.
 - Full browser regression: **63 passed**, using controlled API fixtures. New tests verify alert/analytics Run-menu calls and saved-evidence lineage. Final focused browser checks: **4 passed**, including onboarding metadata/import retry and missing-target/statement-return handling. The full suite and focused additions cover 65 unique browser tests.
 - Backend TypeScript and frontend production builds passed.

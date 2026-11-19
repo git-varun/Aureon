@@ -1,7 +1,7 @@
 // backend/postman/endpoints.ts
 //
 // Declarative inventory of every registered API route (see
-// routes.snapshot.json, 155 entries) as a Postman/curl-friendly Endpoint
+// routes.snapshot.json, 156 entries) as a Postman/curl-friendly Endpoint
 // object. `path` uses {{var}} placeholders instead of Express's :param
 // syntax. body/query shapes were derived by reading each route handler's
 // req.body/req.query usage and RequestValidationError checks — see
@@ -95,6 +95,7 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "GET", path: "/api/v1/market/sectors/{{sectorName}}", folder: "sectors", name: "Get sector detail", expectStatus: [200] },
 
   // --- themes ---
+  {method:"POST",path:"/api/v1/market/themes",folder:"themes",name:"Save reviewed research basket",body:{name:"Research basket",weights:{AAPL:1}},expectStatus:[201,422],manual:true},
   { method: "GET", path: "/api/v1/market/themes", folder: "themes", name: "List themes", expectStatus: [200] },
   { method: "GET", path: "/api/v1/market/themes-for/{{symbol}}", folder: "themes", name: "Get themes for symbol", expectStatus: [200] },
   { method: "DELETE", path: "/api/v1/market/themes/{{themeId}}", folder: "themes", name: "Delete theme", expectStatus: [200, 403] },

@@ -1,3 +1,4 @@
+import {useConfirmClose} from '@/hooks/useConfirmClose';
 import React, {useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {toast} from 'react-hot-toast';
@@ -19,15 +20,17 @@ const Field = ({label, children, full}) => (
     </label>
 );
 
-export default function UserProfile({form, setForm, setIsDirty}) {
+export default function UserProfile({form, setForm, setIsDirty, isDirty}) {
     const navigate = useNavigate();
-    const {profile, saveProfile} = useApp() || {};
+    const {profile, saveProfile,profileError,profileLoading,retryProfile} = useApp() || {};
     const [saving, setSaving] = useState(false);
     const [savedAt, setSavedAt] = useState(null);
+    const [saveError,setSaveError]=useState('');
+    const {requestClose,discardDialog}=useConfirmClose({dirty:isDirty,busy:saving,onClose:()=>{setIsDirty(false);navigate('/markets');}});
 
     const handleSave = async () => {
-        if (!profile || !saveProfile) return;
-        setSaving(true);
+        if (!profile || !saveProfile || profileLoading || profileError) return;
+        setSaving(true);setSaveError('');
         try {
             const nextProfile = {
                 ...profile,
@@ -46,6 +49,7 @@ export default function UserProfile({form, setForm, setIsDirty}) {
             setIsDirty(false);
             toast.success('Profile saved');
         } catch (e) {
+            setSaveError(e.message || 'Could not save your profile.');
             toast.error(e.message || 'Failed to update profile');
         } finally {
             setSaving(false);
@@ -62,7 +66,10 @@ export default function UserProfile({form, setForm, setIsDirty}) {
     }
 
     return (
-        <section className="layer-1" style={{padding: '22px 24px'}}>
+        <><section className="layer-1" style={{padding: '22px 24px'}}>
+            {profileError&&<div role="alert" className="flow-notice error">Could not load saved preferences. Displayed fields may be cached. <button onClick={retryProfile}>Retry profile</button></div>}
+            {saveError&&<p role="alert" className="flow-notice error">{saveError} Your edits are kept. Try saving again.</p>}
+            {isDirty&&<p role="status" className="research-note">Unsaved profile edits are kept while you navigate this session. Save changes to store them permanently.</p>}
             <div style={{display: 'flex', alignItems: 'flex-start', gap: 14, paddingBottom: 18, marginBottom: 18, borderBottom: '1px solid rgba(255,255,255,0.05)'}}>
                 <div style={{
                     width: 44, height: 44, borderRadius: 10,
@@ -135,13 +142,13 @@ export default function UserProfile({form, setForm, setIsDirty}) {
                         <button onClick={() => navigate('/portfolio')} className="du3-cta ghost" style={{height: 34, padding: '0 16px', fontSize: 12.5}}>
                             → View Portfolio Analysis
                         </button>
-                        <button onClick={() => navigate('/markets')} className="du3-cta ghost" style={{height: 34, padding: '0 16px', fontSize: 12.5}}>
+                        <button onClick={requestClose} className="du3-cta ghost" style={{height: 34, padding: '0 16px', fontSize: 12.5}}>
                             → View Markets
                         </button>
                     </div>
 
                     <div style={{display: 'flex', alignItems: 'center', gap: 14, marginTop: 24}}>
-                        <button onClick={handleSave} disabled={saving} className="du3-cta primary" style={{height: 34, padding: '0 16px'}}>
+                        <button onClick={handleSave} disabled={saving || profileLoading || !!profileError} className="du3-cta primary" style={{height: 34, padding: '0 16px'}}>
                             {saving ? (
                                 <>
                                     <svg width="14" height="14" viewBox="0 0 24 24" style={{animation: 'spin 1s linear infinite'}}>
@@ -165,6 +172,6 @@ export default function UserProfile({form, setForm, setIsDirty}) {
                 </>
             )}
             <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
-        </section>
+        </section>{discardDialog}</>
     );
 }

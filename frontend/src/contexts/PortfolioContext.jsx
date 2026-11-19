@@ -4,6 +4,7 @@ import {apiService} from '../api/apiService';
 
 const PortfolioContext = createContext(null);
 
+// eslint-disable-next-line react-refresh/only-export-components -- Shared context hook.
 export const usePortfolio = () => {
     const context = useContext(PortfolioContext);
     if (!context) {
@@ -12,6 +13,7 @@ export const usePortfolio = () => {
             activePortfolio: null,
             activePortfolioId: null,
             loading: false,
+            error: null,
             switchPortfolio: async () => {},
             refreshPortfolios: async () => {}
         };
@@ -22,11 +24,13 @@ export const usePortfolio = () => {
 export const PortfolioProvider = ({children}) => {
     const [portfolios, setPortfolios] = useState([]);
     const [activePortfolio, setActivePortfolio] = useState(null);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [error,setError]=useState(null);
     const queryClient = useQueryClient();
 
     const fetchPortfolios = useCallback(async () => {
         setLoading(true);
+        setError(null);
         try {
             const portfolioList = await apiService.listPortfolios();
             setPortfolios(portfolioList);
@@ -43,14 +47,14 @@ export const PortfolioProvider = ({children}) => {
                 setActivePortfolio(null);
             }
         } catch (err) {
-            console.error('Failed to load portfolios:', err);
+            setError(err.message || 'Could not load portfolios.');
         } finally {
             setLoading(false);
         }
     }, []);
 
     useEffect(() => {
-        fetchPortfolios();
+        queueMicrotask(fetchPortfolios);
     }, [fetchPortfolios]);
 
     const switchPortfolio = useCallback(async (portfolioId) => {
@@ -72,9 +76,10 @@ export const PortfolioProvider = ({children}) => {
         activePortfolio,
         activePortfolioId,
         loading,
+        error,
         switchPortfolio,
         refreshPortfolios: fetchPortfolios,
-    }), [portfolios, activePortfolio, activePortfolioId, loading, switchPortfolio, fetchPortfolios]);
+    }), [portfolios, activePortfolio, activePortfolioId, loading, error, switchPortfolio, fetchPortfolios]);
 
     return (
         <PortfolioContext.Provider value={value}>

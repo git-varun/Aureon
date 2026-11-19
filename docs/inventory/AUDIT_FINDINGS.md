@@ -1,5 +1,7 @@
 # Screen/API audit findings
 
+> This is the 19 November audit baseline. For the current 20 November follow-up (15 screen types, 156 endpoints and updated validation), see [Screen and interaction review](../reviews/2026-11-20-screen-flow-review.md).
+
 Scope: all 14 routed screen types and first-launch flow, their mounted child components, shared hooks/context, the API client, server mounts and registered route handlers. Parameter variants and legacy redirects are not extra screens. This is source/contract coverage plus focused and regression tests; it is not a claim that every external provider call has been live-verified.
 
 ## Counts and interpretation

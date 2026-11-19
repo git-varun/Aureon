@@ -335,6 +335,11 @@
     "file": "routes/market/themes.ts"
   },
   {
+    "method": "POST",
+    "fullPath": "/api/v1/market/themes",
+    "file": "routes/market/themes.ts"
+  },
+  {
     "method": "GET",
     "fullPath": "/api/v1/market/themes-for/:symbol",
     "file": "routes/market/themes.ts"

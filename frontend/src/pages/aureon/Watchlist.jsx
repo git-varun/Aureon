@@ -1,4 +1,6 @@
 import styles from './Watchlist.module.css';
+import ConfirmActionDialog from '@/components/aureon/shared/ConfirmActionDialog';
+import {useConfirmClose} from '@/hooks/useConfirmClose';
 import {useOverlayA11y} from '@/hooks/useOverlayA11y';
 import {I} from '@/components/aureon/shell/icons';
 import AssetIdentity from '@/components/aureon/shared/AssetIdentity';
@@ -38,67 +40,22 @@ const WLModal = ({title, subtitle, onClose, children, footer, width}) => {
     );
 };
 
-/* ── CreateListModal ─────────────────────────────────────────────── */
-const CreateListModal = ({onClose, onCreate}) => {
-    const [name, setName] = useState('');
-    const ok = name.trim().length > 0;
-    const submit = () => { if (ok) onCreate(name.trim()); };
-    return (
-        <WLModal title="New watchlist" onClose={onClose}
-            footer={<>
-                <button onClick={onClose} className="du3-cta ghost" style={{height: 36, padding: '0 16px'}}>Cancel</button>
-                <button onClick={submit} disabled={!ok} className="du3-cta primary" style={{height: 36, padding: '0 16px', opacity: ok ? 1 : 0.45}}>Create</button>
-            </>}>
-            <div style={{fontSize: 11.5, color: 'var(--ink-20)', fontWeight: 500, marginBottom: 8}}>List name</div>
-            <input aria-label="List name" data-testid="watchlist-name-input" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
-                placeholder="e.g. Dividend picks, Short-term ideas…"
-                style={{width: '100%', height: 42, padding: '0 14px', borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(201,168,106,0.28)', color: 'var(--ink-00)', fontSize: 14, fontFamily: 'var(--font-ui)', outline: 'none'}}/>
-            <div style={{fontSize: 11.5, color: 'var(--ink-50)', marginTop: 8}}>You can add assets right after creating.</div>
-        </WLModal>
-    );
-};
-
-/* ── RenameListModal ─────────────────────────────────────────────── */
-const RenameListModal = ({list, onClose, onRename}) => {
-    const [name, setName] = useState(list.name);
-    const ok = name.trim().length > 0 && name.trim() !== list.name;
-    const submit = () => { if (ok) onRename(name.trim()); };
-    return (
-        <WLModal title="Rename list" subtitle={`Currently: "${list.name}"`} onClose={onClose}
-            footer={<>
-                <button onClick={onClose} className="du3-cta ghost" style={{height: 36, padding: '0 16px'}}>Cancel</button>
-                <button onClick={submit} disabled={!ok} className="du3-cta primary" style={{height: 36, padding: '0 16px', opacity: ok ? 1 : 0.45}}>Save</button>
-            </>}>
-            <div style={{fontSize: 11.5, color: 'var(--ink-20)', fontWeight: 500, marginBottom: 8}}>New name</div>
-            <input aria-label="New name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
-                style={{width: '100%', height: 42, padding: '0 14px', borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(201,168,106,0.28)', color: 'var(--ink-00)', fontSize: 14, fontFamily: 'var(--font-ui)', outline: 'none'}}/>
-        </WLModal>
-    );
-};
-
-/* ── WLConfirmModal ──────────────────────────────────────────────── */
-const WLConfirmModal = ({title, body, confirmLabel, danger, onClose, onConfirm}) => {
-    useEffect(() => {
-        const fn = (e) => { if (e.key === 'Escape') onClose(); if (e.key === 'Enter') onConfirm(); };
-        window.addEventListener('keydown', fn);
-        return () => window.removeEventListener('keydown', fn);
-    }, [onClose, onConfirm]);
-    const btnStyle = {
-        height: 36, padding: '0 16px',
-        background: danger ? 'rgba(209,107,107,0.16)' : 'rgba(201,168,106,0.14)',
-        border: '1px solid ' + (danger ? 'rgba(209,107,107,0.40)' : 'rgba(201,168,106,0.35)'),
-        color: danger ? 'var(--crimson-500)' : 'var(--aurum-100)',
+const NameModal = ({title,initialName='',onClose,onSubmit,submitLabel}) => {
+    const [name,setName]=useState(initialName),[busy,setBusy]=useState(false),[error,setError]=useState('');
+    const {requestClose,discardDialog}=useConfirmClose({dirty:name!==initialName,busy,onClose});
+    const submit=async()=>{
+        if(!name.trim()||busy)return;
+        setBusy(true);setError('');
+        try {await onSubmit(name.trim());onClose();}catch(e){setError(e.message || 'Could not save this watchlist.');}finally{setBusy(false);}
     };
-    return (
-        <WLModal title={title} onClose={onClose}
-            footer={<>
-                <button onClick={onClose} className="du3-cta ghost" style={{height: 36, padding: '0 16px'}}>Cancel</button>
-                <button onClick={onConfirm} className="du3-cta" style={btnStyle}>{confirmLabel || 'Confirm'}</button>
-            </>}>
-            <div style={{fontSize: 13, color: 'var(--ink-30)', lineHeight: 1.6}}>{body}</div>
-        </WLModal>
-    );
+    return <><WLModal title={title} onClose={requestClose} footer={<><button className="du3-cta ghost" disabled={busy} onClick={requestClose}>Cancel</button><button className="du3-cta primary" disabled={!name.trim()||busy} onClick={submit}>{busy?'Saving…':submitLabel}</button></>}>
+        <label style={{display:'grid',gap:8}}>List name<input aria-label="List name" data-testid="watchlist-name-input" value={name} maxLength={120} onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')submit();}} className="research-field" placeholder="e.g. Dividend picks, Short-term ideas…"/></label>
+        {error&&<p role="alert">{error} Your name is kept. Try saving again.</p>}
+    </WLModal>{discardDialog}</>;
 };
+const CreateListModal = ({onClose,onCreate}) => <NameModal title="New watchlist" onClose={onClose} onSubmit={onCreate} submitLabel="Create"/>;
+const RenameListModal = ({list,onClose,onRename}) => <NameModal title="Rename list" initialName={list.name} onClose={onClose} onSubmit={onRename} submitLabel="Save"/>;
+const WLConfirmModal = ({title,body,confirmLabel,danger,onClose,onConfirm}) => <ConfirmActionDialog title={title} confirmLabel={confirmLabel} danger={danger} onClose={onClose} onConfirm={onConfirm}>{body}</ConfirmActionDialog>;
 
 /* ================================================================
    Sidebar
@@ -246,86 +203,34 @@ const WLAlertsSubRow = ({sym, region, alerts, onAdd, onEdit, onRemove, fmt}) => 
 /* ================================================================
    Alert Rule Builder modal
    ================================================================ */
-const WLAlertRuleBuilder = ({sym, price, region, existingRule, onSave, onDelete, onClose, fmt}) => {
-    const [op,  setOp]  = useState(existingRule ? existingRule.op : 'gte');
-    const [val, setVal] = useState(existingRule ? String(existingRule.value) : String(price > 0 ? Math.round(price * 1.05) : ''));
-    const fmtP = (p) => formatAssetPrice(p, {sym, region}, fmt);
-    const cur  = sym.startsWith('^') ? 'pts' : region === 'IN' ? '₹' : '$';
-
-    useEffect(() => {
-        const fn = (e) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', fn);
-        return () => window.removeEventListener('keydown', fn);
-    }, [onClose]);
-
-    const switchOp = (next) => {
-        setOp(next);
-        if (next === 'pct') setVal('5');
-        else if (next === 'gte') setVal(String(price > 0 ? Math.round(price * 1.05) : ''));
-        else setVal(String(price > 0 ? Math.round(price * 0.95) : ''));
+const WLAlertRuleBuilder = ({sym,price,region,existingRule,onSave,onDelete,onClose,fmt}) => {
+    const [op,setOp]=useState(existingRule?.op || 'gte'),[val,setVal]=useState(existingRule ? String(existingRule.value) : '');
+    const [busy,setBusy]=useState(false),[error,setError]=useState(''),[remove,setRemove]=useState(false);
+    const initialValue=existingRule ? String(existingRule.value) : '';
+    const dirty=val!==initialValue || op!==(existingRule?.op || 'gte');
+    const {requestClose,discardDialog}=useConfirmClose({dirty,busy,onClose});
+    const value=Number(val),target=op==='pct'?price*(1+value/100):value;
+    const valid=val.trim()!==''&&Number.isFinite(target)&&target>0&&(op!=='pct'||(price>0&&value!==0));
+    const save=async()=>{
+        if(!valid||busy)return;
+        setBusy(true);setError('');
+        try {await onSave({op:op==='pct'?(value>0?'gte':'lte'):op,value:target},target);onClose();}
+        catch(e){setError(e.message || 'Could not save the alert.');}finally{setBusy(false);}
     };
-
-    const numVal  = parseFloat(val);
-    const valid   = !isNaN(numVal) && (op === 'pct' ? numVal !== 0 : numVal > 0);
-    const pctTgt  = op === 'pct' && price > 0 ? price * (1 + numVal / 100) : null;
-    const preview = !valid ? '—'
-        : op === 'pct'
-            ? `Alert target: ${sym} moves ${numVal >= 0 ? '+' : ''}${numVal}%${pctTgt ? ` (≈ ${fmtP(pctTgt)})` : ''}`
-            : `Alert target: ${sym} ${op === 'gte' ? 'at or above' : 'at or below'} ${fmtP(numVal)}`;
-
-    const save = () => {
-        if (!valid) return;
-        const targetPrice = op === 'pct' ? (price > 0 ? price * (1 + numVal / 100) : numVal) : Math.round(numVal);
-        onSave({op, value: op === 'pct' ? numVal : Math.round(numVal)}, targetPrice);
-    };
-
-    return (
-        <div onClick={onClose} style={{position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20}}>
-            <div onClick={(e) => e.stopPropagation()} style={{width: 'min(420px,94vw)', borderRadius: 16, overflow: 'hidden', background: 'rgba(22,24,28,0.97)', border: '1px solid rgba(255,255,255,0.10)', boxShadow: '0 30px 80px rgba(0,0,0,0.55)', backdropFilter: 'blur(40px)', animation: 'cardEnter 200ms var(--ease-decel)'}}>
-                <div style={{display: 'flex', alignItems: 'center', padding: '18px 22px', borderBottom: '1px solid rgba(255,255,255,0.06)'}}>
-                    <div style={{flex: 1}}>
-                        <div style={{fontFamily: 'var(--font-heading)', fontSize: 15, fontWeight: 600, color: 'var(--ink-00)'}}>
-                            {existingRule ? 'Edit alert' : 'New price alert'} · <span style={{fontFamily: 'var(--font-mono)'}}>{sym}</span>
-                        </div>
-                        {price > 0 && <div style={{fontSize: 11, color: 'var(--ink-40)', marginTop: 2}}>Last {fmtP(price)}</div>}
-                    </div>
-                    <button onClick={onClose} style={{background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-40)', padding: 4, display: 'inline-flex'}}>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                    </button>
-                </div>
-                <div style={{padding: '18px 22px'}}>
-                    <div style={{fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, marginBottom: 8}}>Condition</div>
-                    <div style={{display: 'flex', gap: 6, padding: 4, borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)'}}>
-                        {[['gte', '≥ Price'], ['lte', '≤ Price'], ['pct', 'Δ %']].map(([k, l]) => (
-                            <button key={k} onClick={() => switchOp(k)} style={{flex: 1, height: 34, borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12.5, fontFamily: 'var(--font-ui)', background: op === k ? 'rgba(201,168,106,0.16)' : 'transparent', color: op === k ? 'var(--aurum-100)' : 'var(--ink-30)', fontWeight: op === k ? 500 : 400}}>{l}</button>
-                        ))}
-                    </div>
-                    <div style={{fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-40)', fontWeight: 600, margin: '16px 0 8px'}}>{op === 'pct' ? 'Percent change' : 'Target price'}</div>
-                    <div style={{position: 'relative'}}>
-                        <span style={{position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--ink-30)', fontFamily: 'var(--font-mono)', pointerEvents: 'none'}}>{op === 'pct' ? 'Δ' : cur}</span>
-                        <input autoFocus type="number" value={val} onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }}
-                            style={{width: '100%', height: 42, padding: sym.startsWith('^') ? '0 14px 0 42px' : '0 14px 0 30px', borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(201,168,106,0.30)', color: 'var(--ink-00)', fontSize: 15, fontFamily: 'var(--font-mono)', outline: 'none'}}/>
-                        {op === 'pct' && <span style={{position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 13, color: 'var(--ink-30)', fontFamily: 'var(--font-mono)', pointerEvents: 'none'}}>%</span>}
-                    </div>
-                    <div style={{marginTop: 14, padding: '10px 14px', borderRadius: 8, background: 'rgba(201,168,106,0.06)', border: '1px solid rgba(201,168,106,0.16)', display: 'flex', alignItems: 'center', gap: 10}}>
-                        <span style={{width: 7, height: 7, borderRadius: 999, background: valid ? 'var(--aurum-500)' : 'var(--ink-40)', flexShrink: 0, boxShadow: valid ? '0 0 0 3px rgba(201,168,106,0.16)' : 'none'}}/>
-                        <span style={{fontSize: 12.5, color: valid ? 'var(--ink-10)' : 'var(--ink-40)', lineHeight: 1.45}}>{preview}</span>
-                    </div>
-                </div>
-                <div style={{display: 'flex', gap: 8, padding: '0 22px 18px', alignItems: 'center'}}>
-                    {existingRule && onDelete && <button onClick={onDelete} className="du3-cta ghost" style={{height: 34, padding: '0 14px', color: 'var(--crimson-500)', fontSize: 12.5}}>Delete alert</button>}
-                    <div style={{flex: 1}}/>
-                    <button onClick={onClose} className="du3-cta ghost" style={{height: 34, padding: '0 14px'}}>Cancel</button>
-                    <button onClick={save} disabled={!valid} className="du3-cta primary" style={{height: 34, padding: '0 16px', opacity: valid ? 1 : 0.45}}>{existingRule ? 'Update' : 'Set alert'}</button>
-                </div>
-            </div>
-        </div>
-    );
+    return <><WLModal title={`${existingRule?'Edit alert':'New price alert'} · ${sym}`} onClose={requestClose} footer={<>
+        {onDelete&&<button className="du3-cta ghost" disabled={busy} onClick={()=>setRemove(true)}>Delete alert</button>}
+        <button className="du3-cta ghost" disabled={busy} onClick={requestClose}>Cancel</button>
+        <button className="du3-cta primary" disabled={!valid||busy} onClick={save}>{busy?'Saving…':'Save alert'}</button>
+    </>}>
+        <p>{price>0?`Last displayed price: ${formatAssetPrice(price,{sym,region},fmt)}`:'No quote available. Use an absolute price target.'}</p>
+        <div role="group" aria-label="Alert condition" className="research-tabs">{[['gte','At or above'],['lte','At or below'],['pct','Change %']].map(([key,label])=><button key={key} disabled={busy||(key==='pct'&&!(price>0))} aria-pressed={op===key} onClick={()=>setOp(key)}>{label}</button>)}</div>
+        <label style={{display:'grid',gap:8,marginTop:16}}>{op==='pct'?'Percent change':'Target price'}<input aria-label={op==='pct'?'Percent change':'Target price'} type="number" step="any" className="research-field" value={val} onChange={e=>setVal(e.target.value)}/></label>
+        {op==='pct'&&<p>Percentage is converted to a fixed price using the displayed quote.</p>}
+        <p role="status">{valid?`Fixed alert target: ${formatAssetPrice(target,{sym,region},fmt)}`:'Enter a valid positive target.'}</p>
+        {error&&<p role="alert">{error} Your alert settings are kept. Try saving again.</p>}
+    </WLModal>{discardDialog}{remove&&<ConfirmActionDialog title={`Delete ${sym} alert?`} confirmLabel="Delete alert" danger onClose={()=>setRemove(false)} onConfirm={async()=>{await onDelete();onClose();}}>This removes this saved threshold. The asset stays on your watchlist.</ConfirmActionDialog>}</>;
 };
 
-/* ================================================================
-   Loading skeleton
-   ================================================================ */
 const WLSkeleton = () => (
     <div className="layer-1" style={{overflow: 'hidden'}}>
         <div style={{display: 'grid', gridTemplateColumns: WL_GRID, gap: 12, padding: '10px 18px', borderBottom: '1px solid rgba(255,255,255,0.06)'}}>
@@ -642,6 +547,7 @@ export default function Watchlist() {
             spark:         s.spark || [],
             region:        s.currency === 'INR' ? 'IN' : 'US',
             alertPrice:    s.alertPrice ?? null,
+            alertDirection: s.alertDirection ?? null,
         }));
     }, [activeList]);
 
@@ -649,7 +555,7 @@ export default function Watchlist() {
     const getAlerts = (sym) => {
         const u = enriched.find((x) => x.sym === sym);
         if (!u || u.alertPrice == null) return [];
-        const op = u.alertPrice >= u.price ? 'gte' : 'lte';
+        const op = u.alertDirection || (u.alertPrice >= u.price ? 'gte' : 'lte');
         return [{id: 'alert-' + sym, op, value: u.alertPrice}];
     };
 
@@ -657,24 +563,16 @@ export default function Watchlist() {
 
     /* ── List management ──────────────────────────────────────── */
     const createList = async (name) => {
-        setDialog(null);
-        try {
             const created = await apiService.createWatchlist(name);
             setLists((ls) => [...ls, created]);
             setActiveId(created.id);
-        } catch (err) {
-            setToast({text: err?.response?.data?.detail || err?.message || 'Failed to create watchlist'});
-        }
+
     };
 
     const renameList = async (id, name) => {
-        setDialog(null);
-        try {
             const updated = await apiService.renameWatchlist(id, name);
             setLists((ls) => ls.map((l) => l.id === id ? updated : l));
-        } catch (err) {
-            setToast({text: err?.response?.data?.detail || err?.message || 'Failed to rename watchlist'});
-        }
+
     };
 
     const duplicateList = async (l) => {
@@ -685,10 +583,11 @@ export default function Watchlist() {
         try {
             const created = await apiService.createWatchlist(name);
             let updated = created;
+            const failures=[];
             for (const s of (l.symbols || [])) {
-                try { updated = await apiService.addWatchlistSymbol(created.id, s.symbol); } catch { /* skip */ }
+                try { updated = await apiService.addWatchlistSymbol(created.id, s.symbol); } catch (e) { failures.push(`${s.symbol}: ${e.message}`); }
                 if (s.alertPrice != null) {
-                    try { updated = await apiService.setWatchlistAlert(created.id, s.symbol, s.alertPrice); } catch { /* skip */ }
+                    try { updated = await apiService.setWatchlistAlert(created.id, s.symbol, s.alertPrice, s.alertDirection); } catch (e) { failures.push(`${s.symbol}: ${e.message}`); }
                 }
             }
             setLists((ls) => {
@@ -698,14 +597,13 @@ export default function Watchlist() {
                 return next;
             });
             setActiveId(created.id);
+            if(failures.length)setToast({tone:'error',text:`Watchlist copied partially. ${failures.join('; ')}`});
         } catch (err) {
-            setToast({text: err?.message || 'Failed to duplicate watchlist'});
+            setToast({tone:'error',text: err?.message || 'Failed to duplicate watchlist'});
         }
     };
 
     const deleteList = async (l) => {
-        setDialog(null);
-        try {
             await apiService.deleteWatchlist(l.id);
             setLists((ls) => {
                 const next = ls.filter((x) => x.id !== l.id);
@@ -713,9 +611,7 @@ export default function Watchlist() {
                 if (defaultId === l.id && next.length) setDefaultId(next[0].id);
                 return next;
             });
-        } catch (err) {
-            setToast({text: err?.message || 'Failed to delete watchlist'});
-        }
+
     };
 
     const moveList = (l, dir) => setLists((ls) => {
@@ -738,34 +634,22 @@ export default function Watchlist() {
     };
 
     const removeAsset = async (sym) => {
-        setDialog(null);
-        try {
             const updated = await apiService.removeWatchlistSymbol(activeId, sym);
             setLists((ls) => ls.map((l) => l.id === activeId ? updated : l));
-        } catch (err) {
-            setToast({text: err?.message || 'Failed to remove symbol'});
-        }
+
     };
 
     /* ── Alert management ─────────────────────────────────────── */
-    const saveAlert = async (sym, _rule, targetPrice) => {
-        setDialog(null);
-        try {
-            const updated = await apiService.setWatchlistAlert(activeId, sym, targetPrice);
+    const saveAlert = async (sym, rule, targetPrice) => {
+            const updated = await apiService.setWatchlistAlert(activeId, sym, targetPrice, rule.op);
             setLists((ls) => ls.map((l) => l.id === activeId ? updated : l));
-        } catch (err) {
-            setToast({text: err?.message || 'Failed to set alert'});
-        }
+
     };
 
     const removeAlert = async (sym) => {
-        setDialog(null);
-        try {
             const updated = await apiService.clearWatchlistAlert(activeId, sym);
             setLists((ls) => ls.map((l) => l.id === activeId ? updated : l));
-        } catch (err) {
-            setToast({text: err?.message || 'Failed to remove alert'});
-        }
+
     };
 
     /* ── Render ───────────────────────────────────────────────── */
@@ -852,7 +736,7 @@ export default function Watchlist() {
                                     alerts={getAlerts(u.sym)}
                                     onAddAlert={() => setDialog({type: 'createAlert', payload: {sym: u.sym, price: u.price, region: u.region}})}
                                     onEditAlert={(rule) => setDialog({type: 'editAlert', payload: {sym: u.sym, price: u.price, region: u.region, rule}})}
-                                    onRemoveAlert={() => removeAlert(u.sym)}
+                                    onRemoveAlert={() => setDialog({type:'deleteAlert',payload:u})}
                                     onRemoveAsset={() => setDialog({type: 'removeAsset', payload: u})}
                                 />
                             ))}
@@ -882,7 +766,8 @@ export default function Watchlist() {
                     confirmLabel="Remove" danger
                     onClose={() => setDialog(null)} onConfirm={() => removeAsset(dialog.payload.sym)}/>
             )}
-            {dialog?.type === 'createAlert' && (
+            {dialog?.type === 'deleteAlert' && <WLConfirmModal title={`Delete ${dialog.payload.sym} alert?`} body="This removes the saved threshold; the asset stays on your watchlist." confirmLabel="Delete alert" danger onClose={()=>setDialog(null)} onConfirm={()=>removeAlert(dialog.payload.sym)}/>}
+            {dialog?.type === 'createAlert'  && (
                 <WLAlertRuleBuilder
                     sym={dialog.payload.sym} price={dialog.payload.price} region={dialog.payload.region}
                     existingRule={null} onClose={() => setDialog(null)} fmt={fmt}

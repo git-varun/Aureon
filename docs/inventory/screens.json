@@ -1,6 +1,6 @@
 {
-  "as_of": "2026-11-19",
-  "definition": "Distinct routed page types, plus first-launch onboarding; query tabs, aliases and parameter instances are not extra screens. Shared controls counted separately.",
+  "as_of": "2026-11-20",
+  "definition": "14 functional screen types including first-launch onboarding, plus one unknown-route recovery screen. Tabs, aliases and individual asset instances are not extra screens.",
   "screens": [
     {
       "id": "onboarding",
@@ -1095,10 +1095,10 @@
         {
           "name": "Fork basket",
           "api_methods": [
-            "forkTheme"
+            "createResearchBasket"
           ],
           "implementation": "api",
-          "notes": ""
+          "notes": "Reviewed constituent weights are saved atomically; supports sector sources as well as theme sources. No portfolio trade is created."
         },
         {
           "name": "Edit basket",
@@ -1200,10 +1200,10 @@
         {
           "name": "Fork into editable basket",
           "api_methods": [
-            "forkTheme"
+            "createResearchBasket"
           ],
           "implementation": "api",
-          "notes": ""
+          "notes": "Reviewed constituent weights are saved atomically; supports sector sources as well as theme sources. No portfolio trade is created."
         },
         {
           "name": "Open constituent",
@@ -1594,6 +1594,20 @@
           "notes": "Client-side display filter"
         }
       ]
+    },
+    {
+      "id": "not-found",
+      "name": "Unknown-route recovery",
+      "path": "Unrecognized route",
+      "source": "frontend/src/pages/aureon/NotFound.jsx",
+      "views": [],
+      "features": [
+        {
+          "name": "Explain unknown address and return to Dashboard or Markets",
+          "api_methods": [],
+          "implementation": "local"
+        }
+      ]
     }
   ],
   "shared_features": [
@@ -1655,6 +1669,24 @@
         "getAIJob"
       ],
       "implementation": "api"
+    },
+    {
+      "name": "Confirm consequential changes and retain failed actions",
+      "api_methods": [],
+      "implementation": "local",
+      "notes": "Shared accessible interaction behavior; existing domain APIs perform the requested action."
+    },
+    {
+      "name": "Protect unsaved modal and drawer forms",
+      "api_methods": [],
+      "implementation": "local",
+      "notes": "Shared accessible interaction behavior; existing domain APIs perform the requested action."
+    },
+    {
+      "name": "Announce loading, error and recovery states",
+      "api_methods": [],
+      "implementation": "local",
+      "notes": "Shared accessible interaction behavior; existing domain APIs perform the requested action."
     }
   ]
 }

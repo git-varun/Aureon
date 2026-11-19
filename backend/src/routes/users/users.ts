@@ -45,7 +45,7 @@ async function serializeUserProfile(userId: string) {
       symbols: t.symbols,
       weights: wDict,
       inception_date: t.inception_date,
-      ret1m: Number(t.ret1m),
+      ret1m: null, // The stored legacy cache is not a dated performance observation.
       count: Array.isArray(symbols) ? symbols.length : 0,
       owner_id: userId,
       forked_from: t.forked_from,

@@ -8,6 +8,8 @@ import {Sidebar, TopBar, Toast, BottomNav} from '@/components/aureon/shell';
 import {ErrorBoundary} from '@/components/aureon/ErrorBoundary';
 import {useAureonData} from '@/hooks/useAureonData';
 import {AureonChatProvider, GlobalAureonChat} from '@/components/aureon/AureonChat';
+import {usePortfolio} from '@/contexts/PortfolioContext';
+import NotFound from '@/pages/aureon/NotFound';
 import {ROUTES} from '@/routes';
 
 const Dashboard       = lazy(() => import('@/pages/aureon/Dashboard'));
@@ -32,6 +34,7 @@ const PageSkeleton = () => (
 function AureonShellInner() {
     const {holdings, signals, activity, unreadCount} = useAureonData();
     const location = useLocation();
+    const portfolioState=usePortfolio();
     const contentRef = useRef(null);
     useEffect(() => { contentRef.current?.scrollTo({top:0,left:0}); }, [location.pathname]);
 
@@ -44,6 +47,8 @@ function AureonShellInner() {
             <main style={{flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden'}}>
                 <TopBar unreadCount={unreadCount}/>
                 <div ref={contentRef} className="workspace-content" style={{flex: 1, overflowY: 'auto'}}>
+                    {portfolioState.error && <div role="alert" className="flow-notice error">Could not load portfolios. {portfolioState.error} <button className="du3-cta ghost" onClick={portfolioState.refreshPortfolios}>Retry portfolios</button></div>}
+                    {!portfolioState.loading && !portfolioState.error && !portfolioState.activePortfolioId && <div role="status" className="flow-notice">No active portfolio. <a href="/settings#portfolio-mgmt">Create or restore a portfolio in Settings</a>. Market research and AI remain available.</div>}
                     <div style={{maxWidth: 1280, width: '100%', margin: '0 auto'}}>
                         <ErrorBoundary resetKey={location.pathname}>
                             <Suspense fallback={<PageSkeleton/>}>
@@ -67,7 +72,7 @@ function AureonShellInner() {
                                     <Route path="watchlist" element={<Watchlist/>}/>
                                     <Route path="markets/themes/:themeId" element={<ThemeDetail/>}/>
                                     <Route path="markets/sectors/:sectorName" element={<ThemeDetail/>}/>
-                                    <Route path="*" element={<Navigate to={ROUTES.DASHBOARD} replace/>}/>
+                                    <Route path="*" element={<NotFound/>}/>
                                 </Routes>
                             </Suspense>
                         </ErrorBoundary>

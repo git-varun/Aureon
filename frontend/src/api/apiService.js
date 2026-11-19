@@ -227,8 +227,8 @@ export const apiService = {
     removeWatchlistSymbol: (id, symbol) =>
         handleRequest(API.delete(`/watchlist/${id}/symbols/${encodeURIComponent(symbol)}`)),
 
-    setWatchlistAlert: (id, symbol, price) =>
-        handleRequest(API.put(`/watchlist/${id}/symbols/${encodeURIComponent(symbol)}/alert`, {price})),
+    setWatchlistAlert: (id, symbol, price, direction) =>
+        handleRequest(API.put(`/watchlist/${id}/symbols/${encodeURIComponent(symbol)}/alert`, {price, ...(direction?{direction}:{})})),
 
     clearWatchlistAlert: (id, symbol) =>
         handleRequest(API.delete(`/watchlist/${id}/symbols/${encodeURIComponent(symbol)}/alert`)),
@@ -307,6 +307,7 @@ export const apiService = {
     getMarketSectors: () => handleRequest(API.get('/market/sectors')),
     getMarketMovers: (region = 'ALL') => handleRequest(API.get('/market/movers', {params:{region}})),
     generateThematicBaskets: (region = 'GLOBAL') => handleRequest(API.post('/market/themes/generate', {region}, {timeout: 180000})),
+    createResearchBasket: payload => handleRequest(API.post('/market/themes',payload)),
     getMarketThemes: () => handleRequest(API.get('/market/themes')),
     getMarketContext: (region='ALL') => handleRequest(API.get('/market/context',{params:{region}})),
     getMarketStatus: () => handleRequest(API.get('/market/status')),

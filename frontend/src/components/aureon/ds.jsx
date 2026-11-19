@@ -377,7 +377,7 @@ export const ErrorState = ({title, body, actions}) => (
 );
 
 /* ── ModalShell ─────────────────────────────────────────────── */
-export const ModalShell = ({open, onClose, title, subtitle, width = '640px', footer, children}) => {
+export const ModalShell = ({open, onClose, title, subtitle, width = '640px', footer, children, busy=false}) => {
     const panelRef = useRef(null);
 
     useOverlayA11y(open, onClose, panelRef);
@@ -389,7 +389,7 @@ export const ModalShell = ({open, onClose, title, subtitle, width = '640px', foo
             onClick={onClose}
             style={{
                 position: 'fixed', inset: 0, background: 'rgba(4,6,8,0.72)',
-                backdropFilter: 'blur(8px)', zIndex: 120,
+                backdropFilter: 'blur(8px)', zIndex: 1300,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 animation: 'cardEnter 180ms var(--ease-decel)',
             }}
@@ -399,6 +399,7 @@ export const ModalShell = ({open, onClose, title, subtitle, width = '640px', foo
                 tabIndex={-1}
                 role="dialog"
                 aria-modal="true"
+                aria-busy={busy}
                 aria-label={title}
                 onClick={e => e.stopPropagation()}
                 style={{
@@ -429,6 +430,7 @@ export const ModalShell = ({open, onClose, title, subtitle, width = '640px', foo
                         onClick={onClose}
                         className="du3-cta ghost"
                         aria-label="Close"
+                        disabled={busy}
                         style={{padding: '0 8px', flexShrink: 0}}
                     >
                         ✕

@@ -1,4 +1,5 @@
-import React, {useState, useEffect, useRef} from 'react';
+import {useConfirmClose} from '@/hooks/useConfirmClose';
+import React, {useState, useEffect} from 'react';
 import {toast} from 'react-hot-toast';
 import {apiService} from '../../../api/apiService';
 import {ModalShell} from '../ds';
@@ -25,34 +26,18 @@ const TYPE_STYLES = {
 };
 
 export function LogTradeModal({onClose, transaction}) {
-    const [form, setForm] = useState({
-        ticker: '', type: 'BUY', qty: '', price: '',
-        date: new Date().toISOString().slice(0, 10),
-        broker: 'zerodha', notes: '',
-    });
-    const [query, setQuery] = useState('');
+    const [form, setForm] = useState(()=>({ticker:transaction?.asset || '',type:(transaction?.action || 'BUY').toUpperCase(),qty:transaction?.quantity != null?String(transaction.quantity):'',price:transaction?.price != null?String(transaction.price):'',date:transaction?.transaction_date || transaction?.ts?.split(' ')[0] || new Date().toISOString().slice(0,10),broker:transaction?.broker || 'zerodha',notes:transaction?.notes || ''}));
+    const [initialForm]=useState(()=>JSON.stringify(form));
+    const [query,setQuery]=useState(transaction?.asset || '');
     const [results, setResults] = useState([]);
     const [submitting, setSubmitting] = useState(false);
+    const [saveError,setSaveError]=useState('');
+    const {requestClose,discardDialog}=useConfirmClose({dirty:JSON.stringify(form)!==initialForm,busy:submitting,onClose});
     const set = (k, v) => setForm(f => ({...f, [k]: v}));
 
     useEffect(() => {
-        if (transaction) {
-            setForm({
-                ticker: transaction.asset || '',
-                type: (transaction.action || 'BUY').toUpperCase(),
-                qty: transaction.quantity !== null && transaction.quantity !== undefined ? String(transaction.quantity) : '',
-                price: transaction.price !== null && transaction.price !== undefined ? String(transaction.price) : '',
-                date: transaction.transaction_date || (transaction.ts ? transaction.ts.split(' ')[0] : new Date().toISOString().slice(0, 10)),
-                broker: transaction.broker || 'zerodha',
-                notes: transaction.notes || '',
-            });
-            setQuery(transaction.asset || '');
-        }
-    }, [transaction]);
-
-    useEffect(() => {
         if (transaction) return; // Do not fetch search results while editing an existing transaction
-        if (!query.trim()) { setResults([]); return; }
+        if (!query.trim()) return;
         const tid = setTimeout(async () => {
             try {
                 const res = await apiService.searchAssets(query);
@@ -92,6 +77,7 @@ export function LogTradeModal({onClose, transaction}) {
             }
             onClose(true);
         } catch (e) {
+            setSaveError(e.message || 'Could not save the transaction.');
             toast.error(e?.response?.data?.detail || e.message || 'Failed to save transaction');
         } finally {
             setSubmitting(false);
@@ -100,7 +86,7 @@ export function LogTradeModal({onClose, transaction}) {
 
     const footer = (
         <div style={{display: 'flex', gap: 10}}>
-            <button onClick={onClose} className="du3-cta ghost" style={{flex: 1}}>Cancel</button>
+            <button onClick={requestClose} className="du3-cta ghost" style={{flex: 1}}>Cancel</button>
             <button
                 onClick={submit}
                 disabled={submitting || !form.ticker || !isValidQtyPrice}
@@ -118,9 +104,9 @@ export function LogTradeModal({onClose, transaction}) {
     );
 
     return (
-        <ModalShell
+        <><ModalShell
             open={true}
-            onClose={onClose}
+            onClose={requestClose} busy={submitting}
             title={transaction ? 'Edit transaction' : 'Log a trade'}
             subtitle={transaction ? 'Modify details of this manual transaction' : 'Record a transaction manually'}
             width="520px"
@@ -135,12 +121,12 @@ export function LogTradeModal({onClose, transaction}) {
                                 value={query}
                                 onChange={e => { setQuery(e.target.value); set('ticker', e.target.value.toUpperCase()); }}
                                 placeholder="e.g. NVDA, RELIANCE, BTC"
-                                autoFocus
+                                data-initial-focus
                                 style={fieldStyle}
                                 onFocus={e => e.target.style.borderColor = 'rgba(201,168,106,0.40)'}
                                 onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.07)'}
                             />
-                            {results.length > 0 && (
+                            {query.trim() && results.length > 0 && (
                                 <div style={{
                                     position: 'absolute', left: 0, right: 0, top: 'calc(100% + 4px)', zIndex: 10,
                                     background: 'rgba(18,20,24,0.97)', border: '1px solid rgba(255,255,255,0.10)',
@@ -235,6 +221,7 @@ export function LogTradeModal({onClose, transaction}) {
                         />
                     </div>
             </div>
-        </ModalShell>
+            {saveError&&<p role="alert">{saveError} Your entries are kept.</p>}
+        </ModalShell>{discardDialog}</>
     );
 }

@@ -2758,6 +2758,61 @@
       "name": "themes",
       "item": [
         {
+          "name": "Save reviewed research basket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/themes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "themes"
+              ]
+            },
+            "description": "MANUAL ONLY — requires live third-party redirect/session, excluded from Newman/curl automation.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Research basket\",\n  \"weights\": {\n    \"AAPL\": 1\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expectedStatuses = [201, 422];",
+                  "pm.test(\"status is one of [201, 422]\", function () {",
+                  "  if (expectedStatuses.length === 1) {",
+                  "    pm.response.to.have.status(expectedStatuses[0]);",
+                  "  } else {",
+                  "    pm.expect(expectedStatuses).to.include(pm.response.code);",
+                  "  }",
+                  "});",
+                  "pm.test(\"responds within 5s\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "List themes",
           "request": {
             "method": "GET",

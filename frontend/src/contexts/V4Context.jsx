@@ -137,8 +137,9 @@ export const V4Provider = ({ children }) => {
             });
             return;
         }
-        _jobApiCall(jobId, activePortfolioId).then(() => {
-            setJobHistory(h => ({...h, [jobId]: {last: Date.now(), status: 'ok'}}));
+        _jobApiCall(jobId, activePortfolioId).then(result => {
+            const queued=result?.status==='queued'||result?.queued?.length>0;
+            setJobHistory(h => ({...h, [jobId]: {last: Date.now(), status: queued?'queued':'ok'}}));
             queryClient.invalidateQueries();
         }).catch(err => {
             setJobHistory(h => ({...h, [jobId]: {last: Date.now(), status: 'error', error: err.message}}));

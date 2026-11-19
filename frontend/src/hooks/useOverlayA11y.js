@@ -1,43 +1,57 @@
-import {useEffect} from 'react';
+import {useEffect, useRef} from 'react';
 
-const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const overlays = [];
+let previousOverflow;
 
-/* Escape-to-close, Tab focus trap, body-scroll lock, and focus restore on
-   close — shared by every overlay (ds.jsx's ModalShell/Drawer, CommandPalette,
-   etc.) so a fix here covers all of them instead of being solved per-component. */
+/** Only the top dialog handles Escape/Tab; nested dialogs preserve scroll lock. */
 export const useOverlayA11y = (open, onClose, panelRef) => {
+    const closeRef = useRef(onClose);
+    useEffect(() => { closeRef.current = onClose; }, [onClose]);
     useEffect(() => {
         if (!open) return;
-        const onKey = (e) => {
-            if (e.key === 'Escape') { onClose(); return; }
-            if (e.key !== 'Tab') return;
-            const panel = panelRef.current;
-            if (!panel) return;
-            const focusable = Array.from(panel.querySelectorAll(FOCUSABLE_SELECTOR));
-            if (focusable.length === 0) { e.preventDefault(); return; }
-            const first = focusable[0];
-            const last = focusable[focusable.length - 1];
-            if (e.shiftKey && document.activeElement === first) {
-                e.preventDefault();
-                last.focus();
-            } else if (!e.shiftKey && document.activeElement === last) {
-                e.preventDefault();
-                first.focus();
+        const panel=panelRef.current;
+        const entry = {panelRef, returnFocus: document.activeElement};
+        if (!overlays.length) {
+            previousOverflow = document.body.style.overflow;
+            document.body.style.overflow = 'hidden';
+        }
+        overlays.push(entry);
+        const focusable = () => Array.from(panelRef.current?.querySelectorAll(FOCUSABLE) || [])
+            .filter(el => el.getClientRects().length && !el.closest('[hidden],[inert]'));
+        (panelRef.current?.querySelector('[data-initial-focus]') || panelRef.current)?.focus();
+        const onKey = event => {
+            if (overlays.at(-1) !== entry) return;
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                closeRef.current?.();
+            }
+            if (event.key !== 'Tab') return;
+            const items = focusable(), first = items[0], last = items.at(-1);
+            if (!items.length) {event.preventDefault(); panelRef.current?.focus(); return;}
+            const active = document.activeElement;
+            if (!items.includes(active) || (event.shiftKey && active === first) || (!event.shiftKey && active === last)) {
+                event.preventDefault();
+                (event.shiftKey ? last : first).focus();
             }
         };
-        document.addEventListener('keydown', onKey);
-        return () => document.removeEventListener('keydown', onKey);
-    }, [open, onClose, panelRef]);
-
-    useEffect(() => {
-        if (!open) return;
-        const prevOverflow = document.body.style.overflow;
-        const prevFocused = document.activeElement;
-        document.body.style.overflow = 'hidden';
-        panelRef.current?.focus();
+        document.addEventListener('keydown', onKey, true);
         return () => {
-            document.body.style.overflow = prevOverflow;
-            if (prevFocused instanceof HTMLElement) prevFocused.focus();
+            document.removeEventListener('keydown', onKey, true);
+            const wasTop = overlays.at(-1) === entry;
+            const index = overlays.indexOf(entry);
+            if (index !== -1) {
+                for(const child of overlays.slice(index+1))if(panel?.contains(child.returnFocus))child.returnFocus=entry.returnFocus;
+                overlays.splice(index, 1);
+            }
+            if (!overlays.length) document.body.style.overflow = previousOverflow;
+            if (wasTop) {
+                const parent = overlays.at(-1)?.panelRef.current;
+                const target = entry.returnFocus;
+                if (target instanceof HTMLElement && target.isConnected && (!parent || parent.contains(target))) target.focus();
+                else parent?.focus();
+            }
         };
-    }, [open]);
+    }, [open, panelRef]);
 };

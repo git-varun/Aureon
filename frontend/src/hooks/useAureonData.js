@@ -8,7 +8,7 @@ import {CLASS_LABEL, CLASS_TARGET, valueOfBase, costOfBase, plOfBase} from '@/co
 export const AUREON_STATE_KEY = ['aureon-state']; // Kept for backward compatibility references
 
 export function useAureonData() {
-    const {activePortfolioId} = usePortfolio();
+    const {activePortfolioId,loading:portfolioLoading,error:portfolioError} = usePortfolio();
     const {fxRates} = useV4();
 
     // 1. Positions Query
@@ -287,9 +287,9 @@ export function useAureonData() {
     // for a genuinely empty portfolio it never enables and isPending would stay
     // true forever, so it's only added to the composite while there's something
     // for it to fetch.
-    const loading = positionsQuery.isPending || snapshotQuery.isPending || recommendationsQuery.isPending || transactionsQuery.isPending
+    const loading = portfolioLoading || (!!activePortfolioId && (positionsQuery.isPending || snapshotQuery.isPending || transactionsQuery.isPending)) || recommendationsQuery.isPending
         || (batchSymbols.length > 0 && assetsBatchQuery.isPending);
-    const error = positionsQuery.error || snapshotQuery.error || recommendationsQuery.error || transactionsQuery.error || assetsBatchQuery.error;
+    const error = portfolioError || positionsQuery.error || snapshotQuery.error || recommendationsQuery.error || transactionsQuery.error || assetsBatchQuery.error;
 
     const valuationCoverage = useMemo(()=>({total:holdings.length,missing:holdings.filter(h=>h.price == null).length,costBasis:holdings.filter(h=>['cost_basis','imported'].includes(h.priceSource)).length}),[holdings]);
 

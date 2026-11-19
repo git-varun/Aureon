@@ -1,3 +1,4 @@
+import ConfirmActionDialog from '@/components/aureon/shared/ConfirmActionDialog';
 import {Link} from 'react-router-dom';
 import React, {useEffect, useState, useCallback, useRef} from 'react';
 import {useQuery} from '@tanstack/react-query';
@@ -124,6 +125,7 @@ function ProviderSummaryChip({provider}) {
    above. Saves through the same generic PUT /config/providers/{name} the
    enable/disable toggle uses, just with a `config` body instead of `enabled`. */
 export function EpfRateEditor({provider, onSaveConfig}) {
+    const [removeYear,setRemoveYear]=useState(null);
     const rates = provider.config?.rates || {};
     const entries = Object.entries(rates).sort((a, b) => b[0].localeCompare(a[0]));
     const [fy, setFy] = useState('');
@@ -161,13 +163,14 @@ export function EpfRateEditor({provider, onSaveConfig}) {
         try {
             await onSaveConfig({rates: next});
             toast.success(`FY ${yr} rate removed.`);
-        } catch {
+        } catch(e) {
             toast.error('Failed to remove rate.');
+            throw e;
         }
     };
 
     return (
-        <div style={{padding: '4px 18px 18px', borderTop: '1px dashed rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', gap: 12}}>
+        <><div style={{padding: '4px 18px 18px', borderTop: '1px dashed rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', gap: 12}}>
             <div style={{fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-30)', fontWeight: 600}}>
                 Financial year → rate %
             </div>
@@ -179,7 +182,7 @@ export function EpfRateEditor({provider, onSaveConfig}) {
                         <div key={yr} style={{display: 'flex', alignItems: 'center', gap: 10}}>
                             <span style={{fontFamily: 'var(--font-mono)', fontSize: 12.5, color: 'var(--ink-10)', width: 100}}>{yr}</span>
                             <span style={{fontFamily: 'var(--font-mono)', fontSize: 12.5, color: 'var(--ink-00)'}}>{r}%</span>
-                            <button onClick={() => handleRemove(yr)} className="du3-cta ghost" style={{marginLeft: 'auto', height: 26, padding: '0 10px', fontSize: 11}}>Remove</button>
+                            <button onClick={() => setRemoveYear(yr)} className="du3-cta ghost" style={{marginLeft: 'auto', height: 26, padding: '0 10px', fontSize: 11}}>Remove</button>
                         </div>
                     ))}
                 </div>
@@ -199,7 +202,7 @@ export function EpfRateEditor({provider, onSaveConfig}) {
                     {saving ? '…' : 'Add / update'}
                 </button>
             </div>
-        </div>
+        </div>{removeYear&&<ConfirmActionDialog title={`Remove FY ${removeYear} rate?`} confirmLabel="Remove rate" danger onClose={()=>setRemoveYear(null)} onConfirm={()=>handleRemove(removeYear)}>EPF estimates for this year may become unavailable. Dated statement balances and imported transactions are kept.</ConfirmActionDialog>}</>
     );
 }
 
@@ -211,6 +214,8 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
     const [keyFeedback,setKeyFeedback]=useState({});
     const [showValues, setShowValues] = useState({});
     const [checking, setChecking] = useState(false);
+    const [removeKey,setRemoveKey]=useState(null);
+    const [rowError,setRowError]=useState('');
 
     const keyNames = parseKeyNames(provider.key_names);
     const keysStatus = provider.keys_status || {};
@@ -220,7 +225,9 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
 
     const handleToggle = async () => {
         setToggling(true);
+        setRowError('');
         try { await onToggle(provider.provider_name, !provider.enabled); }
+        catch(e){setRowError(e.message || 'Could not update the connection.');}
         finally { setToggling(false); }
     };
 
@@ -255,8 +262,9 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
             await onRemoveKey(provider.provider_name, keyName);
             setKeyDrafts(d => ({...d, [keyName]: ''}));
             toast.success(`${KEY_LABELS[keyName] || keyName} removed.`);
-        } catch {
+        } catch(e) {
             toast.error('Failed to remove key.');
+            throw e;
         } finally {
             setSaving(s => ({...s, [keyName]: false}));
         }
@@ -267,7 +275,7 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
     const expandable = keyNames.length > 0 || isEpfRates;
 
     return (
-        <div data-testid={`provider-row-${provider.provider_name}`} style={{borderBottom: '1px solid rgba(255,255,255,0.04)'}}>
+        <><div data-testid={`provider-row-${provider.provider_name}`} style={{borderBottom: '1px solid rgba(255,255,255,0.04)'}}>
             <div className="provider-row-summary" style={{display: 'grid', gridTemplateColumns: 'auto 1fr auto auto auto auto', gap: 14, padding: '14px 18px', alignItems: 'center'}}>
                 <div style={{
                     width: 36, height: 36, borderRadius: 8,
@@ -372,7 +380,7 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
                                     >
                                         {saving[keyName] ? 'Saving…' : 'Save'}
                                     </button>
-                                    {isSet && <button className="du3-cta ghost" disabled={saving[keyName]} onClick={()=>handleRemoveKey(keyName)} aria-label={`Remove ${displayProvider(provider)} ${KEY_LABELS[keyName] || keyName}`}>Remove</button>}
+                                    {isSet && <button className="du3-cta ghost" disabled={saving[keyName]} onClick={()=>setRemoveKey(keyName)} aria-label={`Remove ${displayProvider(provider)} ${KEY_LABELS[keyName] || keyName}`}>Remove</button>}
                                 </div>
                                 {keyFeedback[keyName] && <p role={keyFeedback[keyName].ok?'status':'alert'} style={{fontSize:12,lineHeight:1.5,color:keyFeedback[keyName].ok?'var(--sage-500)':'var(--crimson-500)'}}>{keyFeedback[keyName].message}</p>}
                                 {provider.provider_name === 'polygon' && <p style={{fontSize:11,color:'var(--ink-40)',lineHeight:1.5}}>Massive accepts existing Polygon keys. Check verifies reference access; quote availability depends on your plan.</p>}
@@ -381,7 +389,10 @@ function ProviderRow({provider, onToggle, onSetKey, onRemoveKey, onSaveConfig, h
                     })}
                 </div>
             )}
+            {rowError&&<p role="alert" className="flow-notice error">{rowError} Try updating the connection again.</p>}
         </div>
+        {removeKey&&<ConfirmActionDialog title={`Remove ${displayProvider(provider)} credential?`} confirmLabel="Remove credential" danger onClose={()=>setRemoveKey(null)} onConfirm={()=>handleRemoveKey(removeKey)}>This removes the saved {KEY_LABELS[removeKey] || removeKey}. The connector may stop working until you enter it again. Your imported records stay in the database.</ConfirmActionDialog>}
+        </>
     );
 }
 
@@ -701,6 +712,7 @@ export default function ProviderConfig({onNavigate}) {
             setProviders(res.providers);
         } catch (e) {
             toast.error(e.message || 'Failed to update provider.');
+            throw e;
         }
     };
 

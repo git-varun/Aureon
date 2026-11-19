@@ -1,10 +1,12 @@
+import {useOverlayA11y} from '@/hooks/useOverlayA11y';
+import {useConfirmClose} from '@/hooks/useConfirmClose';
 import AssetIdentity from '@/components/aureon/shared/AssetIdentity';
 import ConciseAnalysis from '@/components/aureon/ConciseAnalysis';
 import {useChatContextLabel, openResearchChat} from '@/components/aureon/shared/ChatContext';
 /* Aureon — Theme Detail Page (Production)
    Full tab-based layout, UI parity with frozen prototype.
    Connects to real backend endpoints; never fabricates chart or metric data. */
-import React, {useState, useEffect, useCallback} from 'react';
+import React, {useState, useEffect, useCallback, useRef} from 'react';
 import {useNavigate, useParams} from 'react-router-dom';
 import {Eyebrow, Empty} from '@/components/aureon/ui';
 import {apiService} from '@/api/apiService';
@@ -68,6 +70,7 @@ function normalizeTheme(raw, isSector) {
         name:         raw.name || raw.sector || raw.sector_name || raw.theme_name || '',
         desc:         raw.description || raw.desc || '',
         aiDetails:    raw.ai_details,
+        editable:     !!raw.editable,
         region:       raw.region || raw.country || raw.ai_details?.content?.region || null,
         count:        raw.constituent_count ?? raw.instrument_count ?? constituents.length,
         ret1m:        raw.ret_1m ?? raw.ret1m ?? raw.return_1m ?? null,
@@ -548,12 +551,10 @@ const ThemeEditDrawer = ({theme, onClose, onSaved}) => {
     const [name, setName] = useState(theme.name);
     const [desc, setDesc] = useState(theme.desc||'');
     const [saving, setSaving] = useState(false);
-
-    useEffect(()=>{
-        const fn = e=>{if(e.key==='Escape')onClose();};
-        window.addEventListener('keydown',fn);
-        return ()=>window.removeEventListener('keydown',fn);
-    },[onClose]);
+    const [error,setError]=useState('');
+    const panelRef=useRef(null);
+    const {requestClose,discardDialog}=useConfirmClose({dirty:name!==theme.name||desc!==(theme.desc||''),busy:saving,onClose});
+    useOverlayA11y(true,requestClose,panelRef);
 
     const save = async () => {
         if (!name.trim()) return;
@@ -562,32 +563,32 @@ const ThemeEditDrawer = ({theme, onClose, onSaved}) => {
             await apiService.updateTheme(theme.id, {name:name.trim(), description:desc.trim()});
             onSaved(name.trim());
         } catch (err) {
-            toast.error(err.message||'Failed to save');
+            setError(err.message || 'Could not save the basket. Your changes are kept.');
         } finally {
             setSaving(false);
         }
     };
 
     return (
-        <div onClick={onClose} style={{position:'fixed',inset:0,zIndex:1100,background:'rgba(0,0,0,0.55)',backdropFilter:'blur(6px)',display:'flex',justifyContent:'flex-end'}}>
-            <div onClick={e=>e.stopPropagation()} style={{width:'min(480px,96vw)',height:'100%',display:'flex',flexDirection:'column',background:'rgba(18,20,24,0.98)',borderLeft:'1px solid rgba(255,255,255,0.10)',boxShadow:'-30px 0 80px rgba(0,0,0,0.55)',backdropFilter:'blur(40px)',animation:'drawerIn 240ms var(--ease-decel)'}}>
+        <><div onClick={requestClose} style={{position:'fixed',inset:0,zIndex:1100,background:'rgba(0,0,0,0.55)',backdropFilter:'blur(6px)',display:'flex',justifyContent:'flex-end'}}>
+            <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Edit basket" aria-busy={saving} onClick={e=>e.stopPropagation()} style={{width:'min(480px,96vw)',height:'100%',display:'flex',flexDirection:'column',background:'rgba(18,20,24,0.98)',borderLeft:'1px solid rgba(255,255,255,0.10)',boxShadow:'-30px 0 80px rgba(0,0,0,0.55)',backdropFilter:'blur(40px)',animation:'drawerIn 240ms var(--ease-decel)'}}>
                 <div style={{display:'flex',alignItems:'center',gap:12,padding:'18px 22px',borderBottom:'1px solid rgba(255,255,255,0.06)',flexShrink:0}}>
                     <div style={{flex:1}}>
                         <div style={{fontSize:10,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--aurum-500)',fontWeight:600}}>Edit theme</div>
                         <div style={{fontFamily:'var(--font-heading)',fontSize:17,fontWeight:600,color:'var(--ink-00)',marginTop:2}}>{theme.name}</div>
                     </div>
-                    <button onClick={onClose} style={{background:'none',border:'none',cursor:'pointer',color:'var(--ink-40)',padding:4,display:'inline-flex'}}>
+                    <button onClick={requestClose} style={{background:'none',border:'none',cursor:'pointer',color:'var(--ink-40)',padding:4,display:'inline-flex'}}>
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
                     </button>
                 </div>
                 <div style={{flex:1,overflowY:'auto',padding:'20px 22px',display:'flex',flexDirection:'column',gap:20}}>
                     <div>
                         <label style={{fontSize:10,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--ink-40)',fontWeight:600,display:'block',marginBottom:8}}>Theme name</label>
-                        <input value={name} onChange={e=>setName(e.target.value)} style={{width:'100%',height:40,padding:'0 14px',borderRadius:8,background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.10)',color:'var(--ink-00)',fontSize:14,fontFamily:'var(--font-ui)',outline:'none',boxSizing:'border-box'}}/>
+                        <input aria-label="Theme name" value={name} onChange={e=>setName(e.target.value)} style={{width:'100%',height:40,padding:'0 14px',borderRadius:8,background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.10)',color:'var(--ink-00)',fontSize:14,fontFamily:'var(--font-ui)',outline:'none',boxSizing:'border-box'}}/>
                     </div>
                     <div>
                         <label style={{fontSize:10,letterSpacing:'0.12em',textTransform:'uppercase',color:'var(--ink-40)',fontWeight:600,display:'block',marginBottom:8}}>Description</label>
-                        <textarea value={desc} onChange={e=>setDesc(e.target.value)} rows={3} style={{width:'100%',padding:'10px 14px',borderRadius:8,resize:'vertical',background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.10)',color:'var(--ink-00)',fontSize:13,fontFamily:'var(--font-ui)',outline:'none',lineHeight:1.55,boxSizing:'border-box'}}/>
+                        <textarea aria-label="Description" value={desc} onChange={e=>setDesc(e.target.value)} rows={3} style={{width:'100%',padding:'10px 14px',borderRadius:8,resize:'vertical',background:'rgba(255,255,255,0.05)',border:'1px solid rgba(255,255,255,0.10)',color:'var(--ink-00)',fontSize:13,fontFamily:'var(--font-ui)',outline:'none',lineHeight:1.55,boxSizing:'border-box'}}/>
                     </div>
                     {theme.tags?.length > 0 && (
                         <div>
@@ -600,14 +601,15 @@ const ThemeEditDrawer = ({theme, onClose, onSaved}) => {
                         </div>
                     )}
                 </div>
+                {error&&<p role="alert" className="flow-notice error">{error}</p>}
                 <div style={{flexShrink:0,borderTop:'1px solid rgba(255,255,255,0.06)',padding:'14px 22px',display:'flex',gap:8}}>
-                    <button onClick={onClose} className="du3-cta ghost" style={{flex:1,height:40}}>Cancel</button>
+                    <button onClick={requestClose} className="du3-cta ghost" style={{flex:1,height:40}}>Cancel</button>
                     <button onClick={save} disabled={!name.trim()||saving} className="du3-cta primary" style={{flex:2,height:40,opacity:(!name.trim()||saving)?0.5:1,display:'flex',alignItems:'center',justifyContent:'center',gap:7}}>
                         {saving ? <><CSpinner s={14}/>Saving…</> : 'Save changes'}
                     </button>
                 </div>
             </div>
-        </div>
+        </div>{discardDialog}</>
     );
 };
 
@@ -825,7 +827,7 @@ export default function ThemeDetail() {
                 actions={[
                     ...(!isSector ? [{label:refreshTask?'Refreshing basket…':'Refresh basket data',onClick:async()=>{if(refreshTask)return;try{const r=await apiService.refreshThemeData(theme.id);setRefreshTask(r.task_id);setRefreshMessage('Queued · quotes, history, fundamentals and evaluation');}catch(e){setRefreshMessage(e.message);}}}] : []),
                     {label:'Fork basket', icon:CIcon.fork, onClick:()=>setForkOpen(true)},
-                    {label:'Edit theme',  icon:CIcon.edit,  onClick:()=>setEditOpen(true)},
+                    ...(theme.editable?[{label:'Edit theme',icon:CIcon.edit,onClick:()=>setEditOpen(true)}]:[]),
                     {label:'Ask Aureon →', icon:CIcon.chat, onClick:()=>switchTab('ai')},
                 ]}
                 ai={null}

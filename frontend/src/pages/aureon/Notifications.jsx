@@ -1,3 +1,4 @@
+import {useQueryClient} from '@tanstack/react-query';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiService } from '@/api/apiService';
@@ -239,7 +240,7 @@ const NotifGroupHeader = ({ label, total, unread }) => (
 );
 
 /* ── Notification card ────────────────────────────────────── */
-const NotificationCard = ({ n, onMarkRead, onNavigate }) => {
+const NotificationCard = ({ n, onMarkRead, onNavigate, busy }) => {
     const tone   = NOTIF_KIND_TONE[n.kind] || NOTIF_KIND_TONE.system;
     const unread = !n.read;
     const target = notifTarget(n);
@@ -341,7 +342,7 @@ const NotificationCard = ({ n, onMarkRead, onNavigate }) => {
                 </span>
                 {unread && (
                     <button
-                        onClick={(e) => { e.stopPropagation(); onMarkRead(n.id); }}
+                        disabled={busy} onClick={(e) => { e.stopPropagation(); onMarkRead(n.id); }}
                         className="du3-cta ghost"
                         style={{ padding: '2px 9px', height: 24, fontSize: 11, borderRadius: 5, whiteSpace: 'nowrap' }}>
                         Mark read
@@ -357,6 +358,9 @@ const NotificationCard = ({ n, onMarkRead, onNavigate }) => {
    ════════════════════════════════════════════════════════════ */
 export default function Notifications() {
     const navigate = useNavigate();
+    const queryClient=useQueryClient();
+    const [reading,setReading]=useState(null);
+    const [actionError,setActionError]=useState(null);
 
     const [notifications, setNotifications] = useState([]);
     const [loading, setLoading]             = useState(true);
@@ -394,7 +398,8 @@ export default function Notifications() {
                 const raw = await apiService.getNotifications();
                 if (!active) return;
                 setNotifications((Array.isArray(raw) ? raw : (raw?.items ?? [])).map(normalize));
-            } catch { /* polling failure is silent */ }
+                setError(null);
+            } catch(e) {if(active)setError(e.message || 'Notification refresh failed.');}
         }, 30000);
 
         return () => { active = false; clearInterval(interval); };
@@ -407,19 +412,25 @@ export default function Notifications() {
     };
 
     const markRead = async (id) => {
+        if(reading)return;
+        setReading(id);setActionError(null);
         try {
             await apiService.markNotificationRead(id);
-            setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
-        } catch { /* non-fatal */ }
+            setNotifications(prev=>prev.map(n=>n.id===id?{...n,read:true}:n));
+            queryClient.invalidateQueries({queryKey:['notifications']});
+        } catch(e) {setActionError({message:e.message || 'Could not mark this notification read.',retry:()=>markRead(id)});}
+        finally {setReading(null);}
     };
-
     const markAllRead = async () => {
-        const unreadIds = notifications.filter(n => !n.read).map(n => n.id);
-        if (!unreadIds.length) return;
+        const ids=notifications.filter(n=>!n.read).map(n=>n.id);
+        if(!ids.length||reading)return;
+        setReading('all');setActionError(null);
         try {
-            await apiService.markAllNotificationsRead(unreadIds);
-            setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-        } catch { /* non-fatal */ }
+            await apiService.markAllNotificationsRead(ids);
+            setNotifications(prev=>prev.map(n=>({...n,read:true})));
+            queryClient.invalidateQueries({queryKey:['notifications']});
+        } catch(e) {setActionError({message:e.message || 'Could not mark notifications read.',retry:markAllRead});}
+        finally {setReading(null);}
     };
 
     /* Derived */
@@ -439,11 +450,11 @@ export default function Notifications() {
             <PageHeader
                 eyebrow="Inbox"
                 title="Notifications"
-                meta={unreadAll.length > 0
+                meta={loading ? 'Loading notifications…' : error ? 'Notification refresh unavailable' : unreadAll.length > 0
                     ? <><b style={{ fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--aurum-100)' }}>{unreadAll.length}</b> unread · auto-poll 30s</>
                     : 'All caught up · auto-poll 30s'}
                 actions={unreadAll.length > 0 && (
-                    <button onClick={markAllRead} className="du3-cta" style={{ height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
+                    <button disabled={!!reading} onClick={markAllRead} className="du3-cta" style={{ height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M20 6L9 17l-5-5"/>
                         </svg>
@@ -452,6 +463,8 @@ export default function Notifications() {
                 )}
             />
 
+            {actionError&&<div role="alert" className="flow-notice error">{actionError.message} Unread state is unchanged. <button className="du3-cta ghost" disabled={!!reading} onClick={actionError.retry}>Retry update</button></div>}
+            {error&&notifications.length>0&&<div role="alert" className="flow-notice error">Could not refresh notifications. Showing the last loaded inbox. <button className="du3-cta ghost" onClick={retry}>Retry inbox</button></div>}
             {/* Filter tabs */}
             <div style={{
                 display: 'flex', gap: 0,
@@ -463,7 +476,7 @@ export default function Notifications() {
                 {FILTER_TABS.map(ft => {
                     const active = filter === ft.k;
                     return (
-                        <button key={ft.k} onClick={() => setFilter(ft.k)} style={{
+                        <button key={ft.k} aria-pressed={active} onClick={() => setFilter(ft.k)} style={{
                             padding: '7px 14px',
                             fontSize: 11.5, fontFamily: 'var(--font-ui)',
                             background: 'none', border: 'none', cursor: 'pointer',
@@ -496,11 +509,11 @@ export default function Notifications() {
 
                 {loading && <NotifSkeleton rows={6}/>}
 
-                {!loading && error && <NotifErrorState msg={error} onRetry={retry}/>}
+                {!loading && error && !notifications.length && <NotifErrorState msg={error} onRetry={retry}/>}
 
                 {isEmpty && <NotifEmptyState isFiltered={filter !== 'all'} filter={filter}/>}
 
-                {!loading && !error && !isEmpty && (
+                {!loading && filtered.length>0 && (
                     GROUP_DEFS.map(({ k, label }) => {
                         const items = groups[k];
                         if (!items.length) return null;
@@ -512,6 +525,7 @@ export default function Notifications() {
                                     <NotificationCard
                                         key={n.id}
                                         n={n}
+                                        busy={!!reading}
                                         onMarkRead={markRead}
                                         onNavigate={navigate}
                                     />

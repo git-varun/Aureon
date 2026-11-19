@@ -1,3 +1,4 @@
+import {useConfirmClose} from '@/hooks/useConfirmClose';
 import React, { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { apiService } from '../../../api/apiService';
@@ -17,12 +18,15 @@ export function ManualAssetModal({ onClose, existing, defaultCls }) {
     date:  new Date().toISOString().slice(0, 10),
     notes: '',
   });
+  const [initialForm]=useState(()=>JSON.stringify(form));
+  const [saveError,setSaveError]=useState('');
+  const {requestClose,discardDialog}=useConfirmClose({dirty:JSON.stringify(form)!==initialForm,busy:submitting,onClose});
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const valid = form.name && Number(form.value) > 0;
 
   const handleSubmit = async () => {
     if (!valid || submitting) return;
-    setSubmitting(true);
+    setSubmitting(true);setSaveError('');
     try {
       // The backend always stores/interprets manual-asset values as INR — convert
       // from the currently displayed currency before sending, since the modal
@@ -44,6 +48,7 @@ export function ManualAssetModal({ onClose, existing, defaultCls }) {
       }
       onClose(true);
     } catch (e) {
+      setSaveError(e.message || 'Could not save the asset.');
       toast.error(e?.response?.data?.detail || e?.message || 'Failed to save asset');
     } finally {
       setSubmitting(false);
@@ -53,7 +58,7 @@ export function ManualAssetModal({ onClose, existing, defaultCls }) {
   const fld = (k, ph, type = 'text', pre) => (
     <div style={{ position:'relative' }}>
       {pre && <span style={{ position:'absolute', left:10, top:'50%', transform:'translateY(-50%)', fontSize:13, color:'var(--ink-40)', fontFamily:'var(--font-mono)', pointerEvents:'none' }}>{pre}</span>}
-      <input type={type} value={form[k]} onChange={e => set(k, e.target.value)} placeholder={ph}
+      <input aria-label={{name:'Asset name',value:'Current valuation',cost:'Cost basis',date:'Valuation date',notes:'Notes'}[k] || k} type={type} value={form[k]} onChange={e => set(k, e.target.value)} placeholder={ph}
         style={{ width:'100%', height:36, borderRadius:8, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.08)', color:'var(--ink-10)', fontSize:13, padding:pre?'0 12px 0 22px':'0 12px', outline:'none', fontFamily:type==='number'?'var(--font-mono)':'var(--font-ui)' }}/>
     </div>
   );
@@ -63,7 +68,7 @@ export function ManualAssetModal({ onClose, existing, defaultCls }) {
 
   const footer = (
     <div style={{ display:'flex', gap:8 }}>
-      <button onClick={onClose} className="du3-cta ghost" style={{ flex:1 }}>Cancel</button>
+      <button onClick={requestClose} className="du3-cta ghost" style={{ flex:1 }}>Cancel</button>
       <button onClick={handleSubmit} disabled={!valid || submitting} className="du3-cta" style={{ flex:2, background:valid?'rgba(201,168,106,0.14)':'rgba(255,255,255,0.04)', border:valid?'1px solid rgba(201,168,106,0.35)':'1px solid rgba(255,255,255,0.06)', color:valid?'var(--aurum-100)':'var(--ink-40)' }}>
         {submitting ? 'Saving…' : existing ? 'Update valuation' : 'Add to portfolio'}
       </button>
@@ -71,9 +76,9 @@ export function ManualAssetModal({ onClose, existing, defaultCls }) {
   );
 
   return (
-    <ModalShell
+    <><ModalShell
       open
-      onClose={onClose}
+      onClose={requestClose} busy={submitting}
       title={existing ? 'Update valuation' : 'Add manual asset'}
       subtitle="Assets not tracked by any broker · contributes to net worth"
       width="500px"
@@ -108,6 +113,7 @@ export function ManualAssetModal({ onClose, existing, defaultCls }) {
           </div>
         )}
       </div>
-    </ModalShell>
+      {saveError&&<p role="alert">{saveError} Your entries are kept.</p>}
+    </ModalShell>{discardDialog}</>
   );
 }

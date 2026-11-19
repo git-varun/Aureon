@@ -922,6 +922,12 @@ test('Watchlist empty state opens a labelled creation dialog and Escape restores
     await page.getByRole('textbox',{name:'List name'}).fill('Research ideas');
     await expect(page.getByRole('button',{name:'Create',exact:true})).toBeEnabled();
     await page.getByRole('textbox',{name:'List name'}).press('Escape');
+    await expect(page.getByRole('dialog',{name:'Discard unsaved changes?'})).toBeVisible();
+    await page.getByRole('button',{name:'Keep editing',exact:true}).press('Escape');
+    await expect(page.getByRole('dialog',{name:'New watchlist'})).toBeVisible();
+    await expect(page.getByRole('textbox',{name:'List name'})).toHaveValue('Research ideas');
+    await page.getByRole('textbox',{name:'List name'}).press('Escape');
+    await page.getByRole('button',{name:'Discard changes',exact:true}).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Create watchlist',exact:true})).toBeFocused();
 });
@@ -1041,4 +1047,100 @@ test('Held asset cards keep missing targets and statement returns unknown',async
     await expect(page.getByText('Return unavailable',{exact:true})).toBeVisible();
     await expect(page.getByText(/Target unavailable/)).toBeVisible();
     await expect(page.getByText(/0.0% all-time/)).toHaveCount(0);
+});
+
+test('Flow review keeps a failed watchlist save and its name for retry',async({page})=>{
+    await fixture(page);let writes=0;
+    await page.route('**/api/v1/watchlist/',r=>r.request().method()==='POST'?(writes++,r.fulfill({status:503,json:{detail:'Watchlist service unavailable'}})):r.fulfill({json:[]}));
+    await page.goto('/watchlist');await page.getByRole('button',{name:'Create watchlist',exact:true}).click();
+    await page.getByRole('textbox',{name:'List name'}).fill('Research retry');await page.getByRole('button',{name:'Create',exact:true}).click();
+    await expect(page.getByRole('alert').filter({hasText:'Watchlist service unavailable'})).toBeVisible();
+    await expect(page.getByRole('textbox',{name:'List name'})).toHaveValue('Research retry');
+    await page.getByRole('button',{name:'Create',exact:true}).click();await expect.poll(()=>writes).toBe(2);
+});
+
+test('Flow review preserves unread notifications when an update fails and offers retry',async({page})=>{
+    await fixture(page);let fail=true;
+    await page.route('**/api/v1/notifications/',r=>r.fulfill({json:[{id:'n1',title:'Saved alert',message:'A recorded price alert',read:false,type:'info',created_at:'2026-11-19T08:00:00Z'}]}));
+    await page.route('**/api/v1/notifications/n1/read',r=>fail?r.fulfill({status:503,json:{detail:'Update unavailable'}}):r.fulfill({json:{success:true}}));
+    await page.goto('/notifications');await page.getByRole('button',{name:'Mark read',exact:true}).click();
+    await expect(page.getByRole('alert').filter({hasText:'Unread state is unchanged'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Mark read',exact:true})).toBeVisible();
+    fail=false;await page.getByRole('button',{name:'Retry update',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Mark read',exact:true})).toHaveCount(0);
+});
+
+test('Flow review recovers portfolio loading and shows an honest unknown-route screen',async({page})=>{
+    await fixture(page);let fail=true;
+    await page.route('**/api/v1/portfolio/portfolios',r=>fail?r.fulfill({status:503,json:{detail:'Database temporarily unavailable'}}):r.fulfill({json:[{id:portfolioId,name:'Restored test context'}]}));
+    await page.goto('/dashboard');await expect(page.getByRole('button',{name:'Retry portfolios',exact:true})).toBeVisible();
+    fail=false;await page.getByRole('button',{name:'Retry portfolios',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Start your portfolio',exact:true})).toBeVisible();
+    await page.goto('/missing-screen');await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
+    await page.getByRole('link',{name:'Explore markets',exact:true}).click();await expect(page).toHaveURL(/markets$/);
+});
+
+test('Flow review shows failed market coverage with retry instead of endless loading',async({page})=>{
+    await fixture(page);let fail=true;
+    await page.route('**/api/v1/market/context*',r=>fail?r.fulfill({status:503,json:{detail:'Coverage offline'}}):r.fulfill({json:{quoted_assets:2,recent_quotes:2,stale_quotes:0}}));
+    await page.goto('/markets');await expect(page.getByRole('button',{name:'Retry coverage',exact:true})).toBeVisible();
+    fail=false;await page.getByRole('button',{name:'Retry coverage',exact:true}).click();
+    await expect(page.getByText('Assets with observations',{exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Retry coverage',exact:true})).toHaveCount(0);
+});
+
+test('Flow review protects a filled transaction drawer and keeps focus inside the top confirmation',async({page})=>{
+    await fixture(page);await page.goto('/transactions');await page.getByRole('button',{name:'New transaction',exact:true}).click();
+    const drawer=page.getByRole('dialog',{name:'New transaction',exact:true});await expect(drawer).toBeVisible();
+    await page.getByPlaceholder('e.g. RELIANCE, NVDA, BTC',{exact:true}).fill('AAPL');
+    await drawer.press('Escape');const confirmation=page.getByRole('dialog',{name:'Discard unsaved changes?',exact:true});await expect(confirmation).toBeVisible();
+    await page.getByRole('button',{name:'Keep editing',exact:true}).press('Shift+Tab');await expect(confirmation.getByRole('button',{name:'Close',exact:true})).toBeFocused();
+    await confirmation.getByRole('button',{name:'Close',exact:true}).press('Shift+Tab');await expect(page.getByRole('button',{name:'Discard changes',exact:true})).toBeFocused();
+    await confirmation.press('Escape');await expect(confirmation).toHaveCount(0);
+    await expect(page.getByPlaceholder('e.g. RELIANCE, NVDA, BTC',{exact:true})).toHaveValue('AAPL');
+});
+
+test('Flow review confirms credential removal and keeps failures recoverable',async({page})=>{
+    await fixture(page);let removes=0;
+    await page.route('**/api/v1/config/providers',r=>r.fulfill({json:{providers:[{provider_name:'polygon',display_name:'Massive',provider_type:'price',enabled:true,key_names:['api_key'],keys_status:{api_key:true},keys_health:{api_key:'healthy'},config:{},capabilities:['PRICE'],status:'ACTIVE'}]}}));
+    await page.route('**/api/v1/config/providers/polygon/keys/api_key',r=>{removes++;return r.fulfill({status:503,json:{detail:'Credential store unavailable'}});});
+    await page.goto('/settings#provider-list');const row=page.getByTestId('provider-row-polygon');
+    await row.getByRole('button',{name:'Manage connection',exact:true}).click();
+    await row.getByRole('button',{name:'Remove Massive API Key',exact:true}).click();
+    const dialog=page.getByRole('dialog',{name:'Remove Massive credential?',exact:true});await expect(dialog).toBeVisible();expect(removes).toBe(0);
+    await dialog.getByRole('button',{name:'Cancel',exact:true}).click();expect(removes).toBe(0);
+    await row.getByRole('button',{name:'Remove Massive API Key',exact:true}).click();
+    await dialog.getByRole('button',{name:'Remove credential',exact:true}).click();
+    await expect(dialog.getByRole('alert')).toContainText('Credential store unavailable');expect(removes).toBe(1);
+});
+
+test('Flow review copies reviewed sector constituents through one atomic basket API',async({page})=>{
+    await fixture(page);let saved,legacy=0;
+    await page.route('**/api/v1/market/sectors/Technology',r=>r.fulfill({json:{id:'technology-sector',name:'Technology',constituents:[{sym:'AAPL',name:'Apple',weight:1}],fundamentals:{}}}));
+    await page.route('**/api/v1/market/themes',r=>{saved=r.request().postDataJSON();return r.fulfill({status:201,json:{id:'custom-flow-test'}});});
+    await page.route('**/api/v1/market/themes/*/fork',r=>{legacy++;return r.fulfill({status:404,json:{detail:'Missing theme identity'}});});
+    await page.goto('/markets/sectors/Technology');await page.getByText('More',{exact:true}).click();
+    await page.getByRole('button',{name:'Fork basket',exact:true}).click();await expect(page.getByRole('dialog',{name:'Fork basket',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Save Fork',exact:true}).click();
+    await expect(page).toHaveURL(/markets\/themes\/custom-flow-test$/);expect(saved.weights).toEqual({AAPL:1});expect(legacy).toBe(0);
+});
+
+ test('Flow review retains profile edits across navigation and confirms explicit discard',async({page})=>{
+    await fixture(page);await page.goto('/settings#profile');
+    const first=page.getByRole('textbox',{name:'First name',exact:true});await first.fill('Retained draft');
+    await page.getByRole('navigation',{name:'Settings sections'}).getByRole('button',{name:'Connections',exact:true}).click();
+    const dialog=page.getByRole('dialog',{name:'Discard unsaved profile changes?',exact:true});await expect(dialog).toBeVisible();
+    await dialog.getByRole('button',{name:'Keep editing',exact:true}).click();await expect(first).toHaveValue('Retained draft');
+    await page.getByRole('button',{name:'Markets',exact:true}).click();await page.getByRole('button',{name:'Settings',exact:true}).click();
+    await expect(page.getByRole('textbox',{name:'First name',exact:true})).toHaveValue('Retained draft');
+ });
+
+test('Basket equalization keeps seven constituents at exactly 100 percent',async({page})=>{
+    await fixture(page);let saved;
+    const symbols=['AAPL','MSFT','NVDA','GOOGL','META','AMZN','TSLA'];
+    await page.route('**/api/v1/market/sectors/Technology',r=>r.fulfill({json:{id:'technology-sector',name:'Technology',constituents:symbols.map(sym=>({sym,name:sym})),fundamentals:{}}}));
+    await page.route('**/api/v1/market/themes',r=>{saved=r.request().postDataJSON();return r.fulfill({status:201,json:{id:'custom-rounded-test'}});});
+    await page.goto('/markets/sectors/Technology');await page.getByText('More',{exact:true}).click();await page.getByRole('button',{name:'Fork basket',exact:true}).click();
+    await page.getByRole('button',{name:'Equalize',exact:true}).click();await page.getByRole('button',{name:'Save Fork',exact:true}).click();
+    await expect(page).toHaveURL(/markets\/themes\/custom-rounded-test$/);expect(Object.values(saved.weights).reduce((a,b)=>a+b,0)).toBeCloseTo(1,10);expect(Object.keys(saved.weights)).toHaveLength(7);
 });

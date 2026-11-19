@@ -1,9 +1,10 @@
+import ConfirmActionDialog from '@/components/aureon/shared/ConfirmActionDialog';
 import {formatDuration} from '@/components/aureon/shared/format';
 import {useInfiniteQuery, useQuery, useQueryClient} from '@tanstack/react-query';
 import React, {useState, useRef, useCallback, useEffect, useMemo} from 'react';
 import {useNavigate, useLocation} from 'react-router-dom';
 import {toast} from 'react-hot-toast';
-import {PageHeader} from '../../components/aureon/ds';
+import {PageHeader,ModalShell} from '../../components/aureon/ds';
 import UserProfile from '@/components/aureon/profile/UserProfile';
 import ProviderConfig, {EpfRateEditor} from '@/components/aureon/profile/ProviderConfig';
 import JobConfig, {JOB_LABELS, JobErrorDetail} from '@/components/aureon/profile/JobConfig';
@@ -111,10 +112,12 @@ const ALL_SECTION_IDS = SETTINGS_NAV.flatMap(g => g.items.map(i => i.id));
 
 // ── Section: Profile ──────────────────────────────────────────────────────────
 // UserProfile renders its own layer-1 card; ProfileSection manages form state.
-function ProfileSection() {
-    const {profile} = useApp() || {};
-    const [form, setForm] = useState(null);
-    const [dirty, setDirty] = useState(false);
+function ProfileSection({onDirtyChange}) {
+    const {profile,profileDraft,setProfileDraft} = useApp() || {};
+    const [form,setForm]=useState(profileDraft || null);
+    const [dirty,setDirty]=useState(!!profileDraft);
+    const updateForm=updater=>{const next=typeof updater==='function'?updater(form):updater;setForm(next);setProfileDraft(next);};
+    const updateDirty=value=>{setDirty(value);onDirtyChange?.(value);if(!value)setProfileDraft(null);};
 
     useEffect(() => {
         // Re-sync from the store's profile whenever it changes (e.g. once the
@@ -137,7 +140,7 @@ function ProfileSection() {
         }
     }, [profile, dirty]);
 
-    return <UserProfile form={form} setForm={setForm} isDirty={dirty} setIsDirty={setDirty}/>;
+    return <UserProfile form={form} setForm={updateForm} isDirty={dirty} setIsDirty={updateDirty}/>;
 }
 
 function RetirementRatesSection() {
@@ -476,8 +479,7 @@ function RestoreSection() {
                     const valid = confirmText === required && confirmAck;
                     const closeModal = () => { setConfirmOpen(false); setConfirmText(''); setConfirmAck(false); };
                     return (
-                        <div onClick={closeModal} style={{position: 'fixed', inset: 0, zIndex: 900, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
-                            <div onClick={e => e.stopPropagation()} style={{width: 'min(420px,92vw)', borderRadius: 14, background: 'rgba(18,20,24,0.97)', border: '1px solid rgba(255,255,255,0.10)', padding: 24, boxShadow: '0 30px 80px rgba(0,0,0,0.55)'}}>
+                        <ModalShell open title="Restore from backup?" onClose={closeModal} width="440px">
                                 <div style={{fontFamily: 'var(--font-heading)', fontSize: 17, fontWeight: 600, color: 'var(--ink-00)', marginBottom: 8}}>Restore from backup?</div>
                                 <div style={{fontSize: 13, color: 'var(--ink-30)', marginBottom: 16, lineHeight: 1.5}}>
                                     {summary.existingTransactionsToDelete > 0
@@ -485,7 +487,7 @@ function RestoreSection() {
                                         : `Transactions & positions from this file will be added. Recommendations, AI history, watchlists, and theme data will be added on top too.`}
                                     {' '}Type <span style={{fontFamily: 'var(--font-mono)', color: 'var(--crimson-500)'}}>{required}</span> to confirm.
                                 </div>
-                                <input value={confirmText} onChange={e => setConfirmText(e.target.value)} placeholder={required}
+                                <input aria-label="Restore confirmation phrase" value={confirmText} onChange={e => setConfirmText(e.target.value)} placeholder={required}
                                     style={{...settingInputStyle, marginBottom: 12, fontFamily: 'var(--font-mono)'}}/>
                                 <label style={{display: 'flex', alignItems: 'flex-start', gap: 9, marginBottom: 16, cursor: 'pointer'}}>
                                     <input type="checkbox" checked={confirmAck} onChange={e => setConfirmAck(e.target.checked)} style={{marginTop: 2, accentColor: 'var(--crimson-500)'}}/>
@@ -501,8 +503,7 @@ function RestoreSection() {
                                         Restore now
                                     </button>
                                 </div>
-                            </div>
-                        </div>
+                        </ModalShell>
                     );
                 })()}
             </div>
@@ -1332,6 +1333,8 @@ function AllocationTargetsSection() {
 export default function Settings() {
     const navigate = useNavigate();
     const location = useLocation();
+    const {profileDraft,setProfileDraft}=useApp();
+    const [profileDirty,setProfileDirty]=useState(false),[pendingSection,setPendingSection]=useState(null);
 
     const initSection = useMemo(() => {
         const hash = location.hash.replace('#', '');
@@ -1344,11 +1347,11 @@ export default function Settings() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     useEffect(() => { setSection(initSection); }, [initSection]);
 
-    const handleNav = (id) => { navigate(`/settings#${id}`, {replace: true}); };
+    const handleNav = id=>{if(section==='profile'&&(profileDirty||!!profileDraft)&&id!==section)setPendingSection(id);else navigate(`/settings#${id}`,{replace:true});};
 
     const renderSection = () => {
         switch (section) {
-            case 'profile':        return <ProfileSection/>;
+            case 'profile':        return <ProfileSection onDirtyChange={setProfileDirty}/>;
             case 'import-data':    return <ImportDataSection/>;
             case 'portfolio-mgmt': return <PortfolioManagementSection/>;
             case 'retirement-rates': return <RetirementRatesSection/>;
@@ -1360,13 +1363,14 @@ export default function Settings() {
             case 'restore':        return <RestoreSection/>;
             case 'monitoring':     return <MonitoringSection/>;
             case 'danger-zone':    return <DangerZoneSection/>;
-            default:               return <ProfileSection/>;
+            default:               return <ProfileSection onDirtyChange={setProfileDirty}/>;
         }
     };
 
     return (
         <div style={{paddingBottom: 40}}>
             <PageHeader title="Settings" border={false}/>
+                {pendingSection&&<ConfirmActionDialog title="Discard unsaved profile changes?" confirmLabel="Discard changes" cancelLabel="Keep editing" danger onClose={()=>setPendingSection(null)} onConfirm={()=>{setProfileDirty(false);setProfileDraft(null);navigate(`/settings#${pendingSection}`,{replace:true});}}>Your unsaved profile edits will be discarded. Saved preferences are kept.</ConfirmActionDialog>}
             <label className={s.mobileNavigation}>
                 <span>Settings section</span>
                 <select aria-label="Settings section" value={section} onChange={e=>handleNav(e.target.value)}>

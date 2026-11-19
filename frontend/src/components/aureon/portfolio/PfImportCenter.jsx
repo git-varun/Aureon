@@ -193,7 +193,7 @@ export function PfImportCenter({ initialTab = 'csv' } = {}) {
               {casFile && (
                 <input
                   type="password"
-                  autoFocus
+                  data-initial-focus
                   aria-label="CAS PDF password" autoComplete="off" disabled={ocrRunning}
                   placeholder="CAS PDF password"
                   value={casPassword}
