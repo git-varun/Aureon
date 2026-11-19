@@ -4,6 +4,7 @@ import type {Server} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {prisma} from '../../prisma';
 import {getCurrentUser} from '../../lib/users';
+import {evaluateWatchlistAlerts} from '../../jobs/evaluateWatchlistAlerts';
 import {watchlistRouter} from './watchlist';
 import {errorHandler} from '../../lib/errorHandler';
 const id=randomUUID(),symbol=('ALERT-'+randomUUID()).toUpperCase(),missing='MISSING-'+randomUUID();
@@ -31,6 +32,13 @@ describe('explicit watchlist evaluation',()=>{
   const saved=await prisma.watchlistSymbol.findFirstOrThrow({where:{watchlistId:id,symbol}});expect(saved.alertDirection).toBe('lte');
   const body=await response.json() as {symbols:Array<{symbol:string;alertDirection:string}>};expect(body.symbols.find(row=>row.symbol===symbol)?.alertDirection).toBe('lte');
   expect((await fetch(`${base}/${id}/symbols/${symbol}/alert`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({price:-1,direction:'lte'})})).status).toBe(422);
+ });
+
+ it('serializes concurrent evaluations and creates exactly one crossing notification',async()=>{
+  await prisma.web_notifications.deleteMany({where:{title:`${symbol} alert triggered`}});
+  await prisma.watchlistSymbol.updateMany({where:{watchlistId:id,symbol},data:{alertPrice:100,alertDirection:'gte',alertTriggered:false}});
+  const results=await Promise.all([evaluateWatchlistAlerts(symbol),evaluateWatchlistAlerts(symbol)]);
+  expect(results.reduce((n,r)=>n+r.fired.length,0)).toBe(1);expect(await prisma.web_notifications.count({where:{title:`${symbol} alert triggered`}})).toBe(1);
  });
 
 });

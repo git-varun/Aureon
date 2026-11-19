@@ -1,3 +1,4 @@
+import {RequestValidationError} from '../errors';
 import {inferCurrency} from "../currency";
 import { Prisma } from '../../generated/prisma';
 import { prisma } from '../../prisma';
@@ -16,6 +17,7 @@ const base = Prisma.sql`SELECT a.*, q.price AS quote_price, q.updated_at AS quot
   COALESCE(NULLIF(a.metadata->>'sector',''),'Unclassified') AS sector
   FROM market.assets a LEFT JOIN market.latest_quotes q ON q.symbol = a.symbol LEFT JOIN market.asset_fundamentals f ON f.asset_id=a.id`;
 export async function getCatalogPage(f: CatalogFilters = {}) {
+  if([f.page,f.pageSize].some(n=>n!==undefined && (!Number.isFinite(n)||!Number.isInteger(n)||n<1)))throw new RequestValidationError("page and page_size must be finite positive integers");
   const page = Math.max(1, Math.min(1000000, Math.floor(f.page || 1)));
   const pageSize = Math.max(1, Math.min(50, Math.floor(f.pageSize || 10)));
   const search = (f.search || '').trim().replace(/\.BS$/i, '.BO').replace(/^([A-Z]{1,5})\.([ABC])$/i, '$1-$2');

@@ -18,6 +18,8 @@
     "postman:curl": "bash postman/tests/run-all.sh",
     "postman:newman": "newman run postman/aureon.postman_collection.automated.json -e postman/aureon.local.postman_environment.json",
     "worker:ai": "bun scripts/startAiWorker.ts",
+    "audit:apis": "bun postman/generateApiAudit.ts",
+    "audit:schema": "bun scripts/auditSchema.ts",
     "inventory:generate": "bun postman/generateScreenInventory.ts"
   },
   "keywords": [],

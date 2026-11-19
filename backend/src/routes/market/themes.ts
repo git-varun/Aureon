@@ -1,3 +1,4 @@
+import {objectBody} from "../../lib/validation";
 import {createResearchBasket} from "../../lib/market/createBasket";
 import {prisma} from "../../prisma";
 import {v4 as uuid} from "uuid";
@@ -86,7 +87,7 @@ themesRouter.get("/themes/:themeId/nav", async (req, res, next) => {
 themesRouter.post("/themes/:themeId/fork", async (req, res) => {
   const user = await getCurrentUser();
   const customThemes = await getCustomThemesForUser(user.id);
-  const newId = await forkTheme(req.params.themeId, req.body.name, user.id, customThemes);
+  const newId = await forkTheme(req.params.themeId, objectBody(req.body).name as string, user.id, customThemes);
   const refreshed = await getCustomThemesForUser(user.id);
   res.json(refreshed[newId]);
 });
@@ -98,7 +99,7 @@ themesRouter.post("/themes/:themeId/fork", async (req, res) => {
 themesRouter.put("/themes/:themeId", async (req, res, next) => {
   try {
     const user = await getCurrentUser();
-    await updateTheme(req.params.themeId, req.body.name, req.body.weights, user.id, req.body.description);
+    await updateTheme(req.params.themeId, objectBody(req.body).name as string, objectBody(req.body).weights as Record<string,number>, user.id, objectBody(req.body).description as string);
     const refreshed = await getCustomThemesForUser(user.id);
     res.json(refreshed[req.params.themeId]);
   } catch (e) {

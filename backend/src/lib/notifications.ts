@@ -1,3 +1,4 @@
+import type {Prisma} from "../generated/prisma";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../prisma";
 
@@ -13,9 +14,9 @@ export interface NotificationInput {
  * exists yet for the rest of NotificationService (list/mark-read/etc.) —
  * out of scope for this phase, this is greenfield just to unblock
  * evaluate_watchlist_alerts's "fire" side. */
-export async function createNotification(input: NotificationInput): Promise<void> {
+export async function createNotification(input: NotificationInput,db:Pick<Prisma.TransactionClient,"web_notifications">=prisma): Promise<void> {
   const now = new Date();
-  await prisma.web_notifications.create({
+  await db.web_notifications.create({
     data: {
       id: uuidv4(),
       user_id: input.userId,

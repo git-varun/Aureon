@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireUuidParam } from "../../lib/validation";
+import {integerQuery,dateQuery, requireUuidParam } from "../../lib/validation";
 import {
   getAssetHealth,
   getProviderHealth,
@@ -37,8 +37,8 @@ monitoringRouter.get("/providers", async (_req, res, next) => {
 
 monitoringRouter.get("/failed-ingestions", async (req, res, next) => {
   try {
-    const limit = req.query.limit ? Number(req.query.limit) : 50;
-    const offset = req.query.offset ? Number(req.query.offset) : 0;
+    const limit = integerQuery(req.query.limit,"limit",50,1,100);
+    const offset = integerQuery(req.query.offset,"offset",0);
     res.json(await getFailedIngestions(limit, offset));
   } catch (e) {
     next(e);
@@ -85,10 +85,10 @@ monitoringRouter.get("/observability", async (req, res, next) => {
         taskName: typeof q.task_name === "string" ? q.task_name : undefined,
         status: typeof q.status === "string" ? q.status : undefined,
         action: typeof q.action === "string" ? q.action : undefined,
-        since: typeof q.since === "string" ? new Date(q.since) : undefined,
-        until: typeof q.until === "string" ? new Date(q.until) : undefined,
-        limit: q.limit ? Number(q.limit) : undefined,
-        offset: q.offset ? Number(q.offset) : undefined,
+        since: dateQuery(q.since,"since"),
+        until: dateQuery(q.until,"until"),
+        limit: integerQuery(q.limit,"limit",50,1,100),
+        offset: integerQuery(q.offset,"offset",0),
       }),
     );
   } catch (e) {

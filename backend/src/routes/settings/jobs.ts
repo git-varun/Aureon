@@ -1,3 +1,5 @@
+import {integerQuery,objectBody} from "../../lib/validation";
+import {RequestValidationError} from "../../lib/errors";
 import { Router } from "express";
 import { getJob, updateJob, getJobLogs, countJobLogs } from "../../lib/jobs/config";
 import { dispatchJob } from "../../lib/settings/jobDispatch";
@@ -49,9 +51,10 @@ jobsRouter.get("/jobs", async (_req, res) => {
 // Registered before /jobs/:job_name — a static "/jobs/logs" path must come
 // first or Express matches job_name="logs" against the dynamic route below.
 jobsRouter.get("/jobs/logs", async (req, res) => {
-  const limit = Number(req.query.limit ?? 50);
-  const offset = Number(req.query.offset ?? 0);
+  const limit = integerQuery(req.query.limit,"limit",50,1,100);
+  const offset = integerQuery(req.query.offset,"offset",0);
   const status = typeof req.query.status === "string" ? req.query.status.toUpperCase() : undefined;
+  if(status && !["PENDING","RUNNING","SUCCESS","FAILED","SKIPPED"].includes(status)) throw new RequestValidationError("Invalid job status");
   const logs = await getJobLogs(null, Math.min(100, Math.max(1, limit)), Math.max(0, offset), status);
   res.json({ logs: logs.map(jobLogToDict), total: await countJobLogs(null, status) });
 });
@@ -59,7 +62,9 @@ jobsRouter.get("/jobs/logs", async (req, res) => {
 jobsRouter.put("/jobs/:name", async (req, res) => {
   const job = await getJob(req.params.name);
   if (!job) throw new NotFoundError(`Job ${req.params.name} not found`);
-  if (req.body?.enabled !== undefined) await updateJob(req.params.name, req.body.enabled);
+  const body=objectBody(req.body);
+  if(typeof body.enabled !== "boolean")throw new RequestValidationError("enabled must be a boolean");
+  await updateJob(req.params.name, body.enabled);
   const jobs = await prisma.jobConfig.findMany();
   res.json({ jobs: await Promise.all(jobs.map((j) => jobToDict(j.jobName, j.enabled, j.jobTier, j.lastRunAt))) });
 });
@@ -72,8 +77,8 @@ jobsRouter.post("/jobs/:name/run", async (req, res) => {
 });
 
 jobsRouter.get("/jobs/:name/logs", async (req, res) => {
-  const limit = Number(req.query.limit ?? 50);
-  const offset = Number(req.query.offset ?? 0);
+  const limit = integerQuery(req.query.limit,"limit",50,1,100);
+  const offset = integerQuery(req.query.offset,"offset",0);
   const logs = await getJobLogs(req.params.name, limit, offset);
   res.json({ job_name: req.params.name, logs: logs.map(jobLogToDict) });
 });

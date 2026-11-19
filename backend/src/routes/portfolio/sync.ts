@@ -1,3 +1,4 @@
+import {requireUuidParam} from "../../lib/validation";
 import { Router } from "express";
 import { prisma } from "../../prisma";
 import { dispatchJob, dispatchPortfolioJob } from "../../lib/settings/jobDispatch";
@@ -105,6 +106,7 @@ syncRouter.get("/sync/status", async (_req, res) => {
 // Resumable: an interrupted run continues from its per-symbol checkpoint on
 // the next call. Spot only.
 syncRouter.post("/portfolios/:id/sync/binance/backfill", async (req, res) => {
+  requireUuidParam(req.params.id,"portfolio_id");
   const portfolio = await prisma.portfolio.findUnique({ where: { id: req.params.id } });
   if (!portfolio) throw new NotFoundError("Portfolio not found");
 
@@ -119,6 +121,7 @@ syncRouter.post("/portfolios/:id/sync/binance/backfill", async (req, res) => {
 });
 
 syncRouter.get("/portfolios/:id/sync/binance/backfill/status", async (req, res) => {
+  requireUuidParam(req.params.id,"portfolio_id");
   const portfolio = await prisma.portfolio.findUnique({ where: { id: req.params.id } });
   if (!portfolio) throw new NotFoundError("Portfolio not found");
 

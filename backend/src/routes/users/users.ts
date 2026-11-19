@@ -1,34 +1,19 @@
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
-import { z } from "zod";
+import * as z from "zod";
 import { RequestValidationError } from "../../lib/errors";
 import { getCurrentUser } from "../../lib/users";
 
 export const usersRouter = Router();
 
-// Port of app/api/dependencies.py serialize_user_profile — creates a default
-// UserPreference (risk_profile="moderate", target_profit_pct=12.0,
-// monthly_saving=25000.0, swing_trading_enabled=true) if none exists yet.
+// New profiles keep financial objectives unknown until explicitly supplied.
+// Existing saved preferences are preserved.
 // Note: the Prisma model for `user_preferences` (snake_case table name in
 // schema.prisma) generates as `prisma.user_preferences`, not the camelCase
 // `prisma.userPreference` — confirmed against prisma/schema.prisma.
 async function serializeUserProfile(userId: string) {
-  let pref = await prisma.user_preferences.findUnique({ where: { user_id: userId } });
-  if (!pref) {
-    pref = await prisma.user_preferences.create({
-      data: {
-        id: uuidv4(),
-        user_id: userId,
-        risk_profile: "moderate",
-        target_profit_pct: 12.0,
-        monthly_saving: 25000.0,
-        swing_trading_enabled: true,
-        created_at: new Date(),
-        updated_at: new Date(),
-      },
-    });
-  }
+  const pref = await prisma.user_preferences.upsert({where:{user_id:userId},update:{},create:{id:uuidv4(),user_id:userId,risk_profile:"moderate",target_profit_pct:null,monthly_saving:null,swing_trading_enabled:false,created_at:new Date(),updated_at:new Date()}});
 
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   const themes = await prisma.market_themes.findMany({ where: { owner_id: userId } });
@@ -92,17 +77,6 @@ usersRouter.put("/me", async (req, res) => {
   for (const [jsonKey, prismaKey] of Object.entries(userFieldMap)) {
     if (body[jsonKey] !== undefined && body[jsonKey] !== null) userUpdates[prismaKey] = body[jsonKey];
   }
-  if (Object.keys(userUpdates).length > 0) {
-    await prisma.user.update({ where: { id: user.id }, data: { ...userUpdates, updatedAt: new Date() } });
-  }
-
-  let pref = await prisma.user_preferences.findUnique({ where: { user_id: user.id } });
-  if (!pref) {
-    pref = await prisma.user_preferences.create({
-      data: { id: uuidv4(), user_id: user.id, swing_trading_enabled: true, created_at: new Date(), updated_at: new Date() },
-    });
-  }
-
   const prefFields = ["bio", "risk_profile", "working_area", "swing_trading_enabled"] as const;
   const prefUpdates: Record<string, unknown> = {};
   for (const field of prefFields) {
@@ -118,9 +92,10 @@ usersRouter.put("/me", async (req, res) => {
     if (field in body) prefUpdates[field] = body[field];
   }
 
-  if (Object.keys(prefUpdates).length > 0) {
-    await prisma.user_preferences.update({ where: { user_id: user.id }, data: { ...prefUpdates, updated_at: new Date() } });
-  }
+  await prisma.$transaction(async tx=>{
+    if(Object.keys(userUpdates).length)await tx.user.update({where:{id:user.id},data:{...userUpdates,updatedAt:new Date()}});
+    await tx.user_preferences.upsert({where:{user_id:user.id},create:{id:uuidv4(),user_id:user.id,swing_trading_enabled:false,created_at:new Date(),updated_at:new Date(),...prefUpdates},update:{...prefUpdates,updated_at:new Date()}});
+  });
 
   res.json(await serializeUserProfile(user.id));
 });

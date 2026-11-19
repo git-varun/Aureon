@@ -1,0 +1,58 @@
+{
+  "checked_at": "2026-11-19T20:41:25.428Z",
+  "models": 45,
+  "scalar_columns_checked": 409,
+  "column_contract_issues": [],
+  "migrations": [
+    {
+      "migration_name": "0_init",
+      "finished": true,
+      "rolled_back": false
+    },
+    {
+      "migration_name": "20260822082502_add_binance_income_transfer_dust_dividend_wallet_balance_fx_history",
+      "finished": true,
+      "rolled_back": false
+    },
+    {
+      "migration_name": "20260823215148_extend_asset_fundamentals_with_ratios_eps_beta_52w_range_crypto_supply",
+      "finished": true,
+      "rolled_back": false
+    },
+    {
+      "migration_name": "20260906012844_drop_orphan_provider_configs",
+      "finished": true,
+      "rolled_back": false
+    },
+    {
+      "migration_name": "20260907115701_drop_orphan_sync_portfolio_job_config",
+      "finished": true,
+      "rolled_back": false
+    },
+    {
+      "migration_name": "20260912150030_add_snapshot_history_table",
+      "finished": true,
+      "rolled_back": false
+    },
+    {
+      "migration_name": "20261116070000_asset_fundamentals_identity",
+      "finished": true,
+      "rolled_back": false
+    },
+    {
+      "migration_name": "20261116100000_job_skipped",
+      "finished": true,
+      "rolled_back": false
+    },
+    {
+      "migration_name": "20261119000000_statement_import_review",
+      "finished": true,
+      "rolled_back": false
+    },
+    {
+      "migration_name": "20261119190000_portfolio_setup_metadata",
+      "finished": true,
+      "rolled_back": false
+    }
+  ]
+}

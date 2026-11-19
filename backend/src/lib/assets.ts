@@ -17,7 +17,7 @@ export async function ensureAssetExists(
   tier?: number,
 ): Promise<string> {
   const symbol = symbolRaw.toUpperCase().trim();
-  const assetId = uuidv5(symbol, UUID_NAMESPACE_DNS);
+  let assetId = uuidv5(symbol, UUID_NAMESPACE_DNS);
 
   {
     const asset = await tx.asset.findUnique({ where: { symbol } });
@@ -34,6 +34,7 @@ export async function ensureAssetExists(
         },
       });
     } else {
+      assetId = asset.id;
       const data: Record<string, unknown> = {};
       if (!asset.name || asset.name === symbol) data.name = name;
       if (tier !== undefined && asset.tier !== tier) data.tier = tier;

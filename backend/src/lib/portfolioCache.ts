@@ -12,7 +12,7 @@ redis.on("error", (err) => logger.error({ err }, "portfolioCache: redis connecti
 // since Node's writes need to invalidate the SAME keys Python's read path
 // (get_cached_portfolio_snapshot / get_cached_intelligence_*) checks.
 function getPortfolioSnapshotKey(portfolioId: string): string {
-  return `portfolio:snapshot:${portfolioId}`;
+  return `portfolio:snapshot:v2:${portfolioId}`;
 }
 
 function getIntelligencePortfolioKey(portfolioId: string): string {

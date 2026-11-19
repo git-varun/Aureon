@@ -134,7 +134,7 @@ export async function getMovers(region = "ALL"): Promise<{ gainers: MoverOut[]; 
   });
   const snapshot=region==="US"||region==="ALL"?await getUSMovers():null;
   const merged=new Map(scored.map(a=>[a.sym,a as MoverOut]));
-  for(const row of snapshot?.rows||[])merged.set(row.sym,row);
+  for(const row of snapshot?.rows||[])if(!merged.has(row.sym))merged.set(row.sym,row);
   const ranked=[...merged.values()];
   return {
     gainers: ranked.filter(a => a.dayPct != null && a.dayPct > 0).sort((a,b)=>b.dayPct!-a.dayPct!).slice(0,5),

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
 import { getCurrentUser } from "../../lib/users";
+import {objectBody,requireUuidParam} from "../../lib/validation";
 import { RequestValidationError } from "../../lib/errors";
 import type { web_notifications } from "../../generated/prisma";
 
@@ -38,9 +39,10 @@ interface NotificationCreateBody {
 
 // Port of NotificationService.create_notification.
 notificationsRouter.post("/", async (req, res) => {
-  const body = req.body as NotificationCreateBody;
-  if (typeof body.title !== "string" || !body.title) throw new RequestValidationError("title is required");
-  if (typeof body.message !== "string" || !body.message) throw new RequestValidationError("message is required");
+  const body = objectBody(req.body) as NotificationCreateBody;
+  if (typeof body.title !== "string" || (!body.title.trim() || body.title.length>200)) throw new RequestValidationError("title is required");
+  if (typeof body.message !== "string" || (!body.message.trim() || body.message.length>10000)) throw new RequestValidationError("message is required");
+  if(body.type !== undefined && (typeof body.type !== "string" || body.type.length>40 || !body.type.trim())) throw new RequestValidationError("type must be non-empty text up to 40 characters");
   const type = typeof body.type === "string" ? body.type : "info";
 
   const user = await getCurrentUser();
@@ -64,6 +66,7 @@ async function markAsRead(notificationId: string, userId: string): Promise<boole
 }
 
 notificationsRouter.put("/:id/read", async (req, res) => {
+  requireUuidParam(req.params.id,"notification_id");
   const user = await getCurrentUser();
   const found = await markAsRead(req.params.id, user.id);
   if (!found) {
@@ -78,10 +81,9 @@ notificationsRouter.put("/:id/read", async (req, res) => {
 // NotFoundError: pass`), never fails the whole batch.
 notificationsRouter.put("/mark-all-read", async (req, res) => {
   const ids = req.body as unknown;
-  if (!Array.isArray(ids)) throw new RequestValidationError("body must be a list of notification ids");
+  if (!Array.isArray(ids) || ids.length>500 || ids.some(id=>typeof id!=="string")) throw new RequestValidationError("body must be a list of up to 500 notification UUIDs");
+  for(const id of ids)requireUuidParam(id,"notification_id");
   const user = await getCurrentUser();
-  for (const id of ids) {
-    if (typeof id === "string") await markAsRead(id, user.id);
-  }
-  res.json({ message: `${ids.length} notifications marked as read` });
+  const updated=await prisma.web_notifications.updateMany({where:{id:{in:[...new Set(ids)]},read:false,OR:[{user_id:user.id},{user_id:null}]},data:{read:true,updated_at:new Date()}});
+  res.json({ message: `${updated.count} notifications marked as read`, updated:updated.count });
 });

@@ -3,7 +3,7 @@ import {dispatchJob} from "../../lib/settings/jobDispatch";
 import {getMarketCoverage,getMarketServiceStatus} from "../../lib/market/marketStatus";
 import {getCatalogPage} from "../../lib/market/catalog";
 import {Router} from "express";
-import {requireQueryParam, requireUuidParam} from "../../lib/validation";
+import {integerQuery, requireQueryParam, requireUuidParam} from "../../lib/validation";
 import {
   getAssetFeatures,
   getAssetSnapshot,
@@ -58,7 +58,7 @@ marketRouter.get("/search", async (req, res) => {
 // — same no-op here, not implemented differently.
 marketRouter.get("/universe", async (req, res) => {
   const search = typeof req.query.search === "string" ? req.query.search : undefined;
-  res.json(await getCatalogPage({search,region:typeof req.query.region === "string" ? req.query.region : "ALL",exchange:typeof req.query.exchange === "string" ? req.query.exchange : undefined,category:typeof req.query.category === "string" ? req.query.category : undefined,sector:typeof req.query.sector === "string" ? req.query.sector : undefined,page:Number(req.query.page)||1,pageSize:Number(req.query.page_size)||10,sort:String(req.query.sort || "sym"),direction:String(req.query.direction || "asc")}));
+  res.json(await getCatalogPage({search,region:typeof req.query.region === "string" ? req.query.region : "ALL",exchange:typeof req.query.exchange === "string" ? req.query.exchange : undefined,category:typeof req.query.category === "string" ? req.query.category : undefined,sector:typeof req.query.sector === "string" ? req.query.sector : undefined,page:integerQuery(req.query.page,"page",1,1,1000000),pageSize:integerQuery(req.query.page_size,"page_size",10,1,50),sort:String(req.query.sort || "sym"),direction:String(req.query.direction || "asc")}));
 });
 
 marketRouter.get("/context", async (req,res) => {res.json(await getMarketCoverage(String(req.query.region || "ALL")));});

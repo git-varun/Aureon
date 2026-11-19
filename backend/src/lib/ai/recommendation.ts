@@ -59,12 +59,13 @@ export interface SerializedRecommendation {
 export async function serializeRecommendation(rec: Recommendation): Promise<SerializedRecommendation> {
   const expl = await prisma.recommendation_explanations.findUnique({ where: { recommendation_id: rec.id } });
   const out = await prisma.recommendation_outcomes.findUnique({ where: { recommendation_id: rec.id } });
+  const asset = await prisma.asset.findUnique({where:{id:rec.asset_id}});
   const quote = await prisma.latestQuote.findFirst({ where: { assetId: rec.asset_id } });
 
   return {
     id: rec.id,
     asset_id: rec.asset_id,
-    symbol: quote?.symbol ?? null,
+    symbol: asset?.symbol ?? quote?.symbol ?? null,
     recommendation_state: rec.recommendation_state,
     confidence_score: Number(rec.confidence_score),
     status: rec.status,

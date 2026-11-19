@@ -2,7 +2,7 @@ import { v4 as uuidv4, v5 as uuidv5 } from "uuid";
 import type { Prisma } from "../../generated/prisma";
 import { ensureAssetExists } from "../assets";
 import { recalculatePosition } from "../positions";
-import { RequestValidationError, NotFoundError } from "../errors";
+import { RequestValidationError, NotFoundError, ConflictError } from "../errors";
 
 type Tx = Prisma.TransactionClient;
 
@@ -30,6 +30,8 @@ export async function createManualAsset(
   portfolioId: string,
   input: ManualAssetInput,
 ): Promise<{ symbol: string }> {
+  if(!input.name.trim() || !input.assetClass.trim())throw new RequestValidationError("name and asset_class are required");
+  for(const [label,value] of Object.entries({quantity:input.quantity,price:input.price,current_value:input.currentValue}))if(value!==undefined && (!Number.isFinite(value)||value<0 || (label==='quantity'&&value===0)))throw new RequestValidationError(`${label} must be finite and non-negative; quantity must be positive`);
   const isTradeable = input.symbol !== undefined && input.quantity !== undefined && input.price !== undefined;
   if (!isTradeable && input.currentValue === undefined) {
     throw new RequestValidationError("current_value (or symbol, quantity, and price) is required");
@@ -42,7 +44,7 @@ export async function createManualAsset(
   const price = isTradeable ? input.price! : input.currentValue!;
   const currency = isTradeable ? null : "INR";
 
-  const assetId = uuidv5(symbol, UUID_NAMESPACE_DNS);
+  let assetId = uuidv5(symbol, UUID_NAMESPACE_DNS);
   const existing = await tx.asset.findUnique({ where: { symbol } });
   if (!existing) {
     const metadata: Record<string, unknown> = { sector: "Manual" };
@@ -59,8 +61,12 @@ export async function createManualAsset(
         updatedAt: new Date(),
       },
     });
-  } else if (input.tier !== undefined && existing.tier !== input.tier) {
-    await tx.asset.update({ where: { symbol }, data: { tier: input.tier } });
+  } else {
+    assetId=existing.id;
+    if(!isTradeable && (!existing.metadata || (existing.metadata as Record<string,unknown>).sector!=="Manual"))throw new ConflictError("An existing market asset cannot be reused for a manual lump-sum valuation");
+    if (input.tier !== undefined && existing.tier !== input.tier) {
+      await tx.asset.update({ where: { symbol }, data: { tier: input.tier } });
+    }
   }
 
   // No `name` argument, matching Python's ensure_asset_exists(session, symbol_clean)
@@ -108,6 +114,9 @@ export async function updateManualValuation(
 ): Promise<number> {
   const symbol = symbolRaw.toUpperCase().trim();
 
+  if(!Number.isFinite(newValue)||newValue<0)throw new RequestValidationError("new_value must be finite and non-negative");
+  const asset=await tx.asset.findUnique({where:{symbol}});
+  if(!asset?.metadata || (asset.metadata as Record<string,unknown>).sector!=="Manual")throw new ConflictError("Only a manual asset can be revalued; market and statement observations cannot be overwritten");
   const pos = await tx.position.findFirst({ where: { portfolioId, symbol } });
   if (!pos) throw new NotFoundError("Manual position not found");
 

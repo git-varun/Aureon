@@ -79,8 +79,8 @@ watchlistRouter.post("/evaluate", async (_req, res) => {
 
 // Port of WatchlistService.create_watchlist.
 watchlistRouter.post("/", async (req, res) => {
-  const name = req.body?.name;
-  if (typeof name !== "string" || name.length < 1) {
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : req.body?.name;
+  if (typeof name !== "string" || !name.trim() || name.length > 120) {
     throw new RequestValidationError("name is required");
   }
   const user = await getCurrentUser();
@@ -99,8 +99,8 @@ watchlistRouter.post("/", async (req, res) => {
 watchlistRouter.put("/:id", async (req, res) => {
   const user = await getCurrentUser();
   const wl = await getWatchlistOr404(req.params.id, user.id);
-  const name = req.body?.name;
-  if (typeof name !== "string" || name.length < 1) {
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : req.body?.name;
+  if (typeof name !== "string" || !name.trim() || name.length > 120) {
     throw new RequestValidationError("name is required");
   }
 
@@ -131,7 +131,7 @@ watchlistRouter.post("/:id/symbols", async (req, res) => {
   const user = await getCurrentUser();
   const wl = await getWatchlistOr404(req.params.id, user.id);
   const symbol = req.body?.symbol;
-  if (typeof symbol !== "string" || symbol.trim().length === 0) {
+  if (typeof symbol !== "string" || (symbol.trim().length === 0 || symbol.length > 100)) {
     throw new RequestValidationError("symbol is required");
   }
   const symUpper = symbol.toUpperCase().trim();

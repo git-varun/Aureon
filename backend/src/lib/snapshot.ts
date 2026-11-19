@@ -5,12 +5,13 @@ import { clampTrendDates, getPortfolioStateAtDate, indexPriceHistoryByAsset } fr
 
 export interface SnapshotResult {
   portfolio_id: string;
-  market_value: number;
+  market_value: number | null;
   cash_balance: number | null;
   daily_return: number | null;
-  total_return: number;
+  total_return: number | null;
   realized_pnl: number | null;
   updated_at: string;
+  coverage?: {positions:number;unpriced_symbols:string[];cost_basis_complete:boolean;known_market_value:number};
 }
 
 /** Port of PortfolioService.generate_portfolio_snapshot. Computes market
@@ -30,10 +31,13 @@ export async function generatePortfolioSnapshot(portfolioId: string): Promise<Sn
   const convertToInr = (amount:number,currency:string) => convertWithFx(amount,currency,fxRates);
   let marketValue = 0;
   let totalInvested = 0;
+  const unpriced=new Set<string>();let costComplete=true;
 
   for (const pos of positions) {
     const pp = prices.get(pos.id)!;
     const price = pp.price;
+    if(!pos.wallet.startsWith("futures_") && (price==null || !Number.isFinite(price) || pp.price_source==="cost_basis")){unpriced.add(pos.symbol);costComplete=false;continue;}
+    if(["statement","epf_estimated","imported"].includes(pp.price_source) || Number(pos.avgBuyPrice)<=0)costComplete=false;
     const qty = Number(pos.quantity);
     let val: number;
     let cost: number;
@@ -74,7 +78,8 @@ export async function generatePortfolioSnapshot(portfolioId: string): Promise<Sn
   const realizedPnlUsd = Number(incomeAgg._sum.quantity ?? 0);
   const realizedPnlInr = convertToInr(realizedPnlUsd, "USD");
 
-  const totalReturn = marketValue - totalInvested + realizedPnlInr;
+  const totalValue = unpriced.size ? null : marketValue;
+  const totalReturn = unpriced.size || !costComplete ? null : marketValue - totalInvested + realizedPnlInr;
   const dailyReturn = null; // Daily performance is unavailable without a cash-flow-aware return series.
   const now = new Date();
 
@@ -82,7 +87,7 @@ export async function generatePortfolioSnapshot(portfolioId: string): Promise<Sn
     where: { portfolio_id: portfolioId },
     create: {
       portfolio_id: portfolioId,
-      market_value: marketValue,
+      market_value: totalValue,
       cash_balance: null,
       daily_return: dailyReturn,
       total_return: totalReturn,
@@ -91,7 +96,7 @@ export async function generatePortfolioSnapshot(portfolioId: string): Promise<Sn
       updated_at: now,
     },
     update: {
-      market_value: marketValue,
+      market_value: totalValue,
       cash_balance: null,
       daily_return: dailyReturn,
       total_return: totalReturn,
@@ -113,13 +118,13 @@ export async function generatePortfolioSnapshot(portfolioId: string): Promise<Sn
     create: {
       portfolio_id: portfolioId,
       captured_on: capturedOn,
-      market_value: marketValue,
+      market_value: totalValue,
       cash_balance: null,
       total_return: totalReturn,
       realized_pnl: realizedPnlInr,
     },
     update: {
-      market_value: marketValue,
+      market_value: totalValue,
       cash_balance: null,
       total_return: totalReturn,
       realized_pnl: realizedPnlInr,
@@ -128,12 +133,13 @@ export async function generatePortfolioSnapshot(portfolioId: string): Promise<Sn
 
   return {
     portfolio_id: saved.portfolio_id,
-    market_value: Number(saved.market_value),
+    market_value: saved.market_value==null?null:Number(saved.market_value),
     cash_balance: saved.cash_balance !== null ? Number(saved.cash_balance) : null,
     daily_return: saved.daily_return == null ? null : Number(saved.daily_return),
-    total_return: Number(saved.total_return),
+    total_return: saved.total_return==null?null:Number(saved.total_return),
     realized_pnl: saved.realized_pnl !== null ? Number(saved.realized_pnl) : null,
     updated_at: saved.updated_at.toISOString(),
+    coverage:{positions:positions.length,unpriced_symbols:[...unpriced],cost_basis_complete:costComplete,known_market_value:marketValue},
   };
 }
 
@@ -147,6 +153,7 @@ export function serializeSnapshotForCache(snapshot: SnapshotResult): Record<stri
     total_return: snapshot.total_return,
     realized_pnl: snapshot.realized_pnl,
     updated_at: snapshot.updated_at,
+    coverage:snapshot.coverage,
   };
 }
 

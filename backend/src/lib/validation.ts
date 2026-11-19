@@ -25,3 +25,23 @@ export function requireQueryParam(value: unknown, paramName: string): string {
   }
   return String(value);
 }
+
+/** Reject malformed query shapes before they become Prisma pagination/date inputs. */
+export function integerQuery(value: unknown, name: string, fallback: number, min = 0, max = 1000000): number {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) throw new RequestValidationError(`${name} must be an integer between ${min} and ${max}`);
+  const number=Number(value);
+  if (!Number.isSafeInteger(number) || number<min || number>max) throw new RequestValidationError(`${name} must be an integer between ${min} and ${max}`);
+  return number;
+}
+
+export function objectBody(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new RequestValidationError('Request body must be a JSON object');
+  return value as Record<string, unknown>;
+}
+
+export function dateQuery(value: unknown, name: string): Date | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !value.trim() || Number.isNaN(Date.parse(value))) throw new RequestValidationError(`${name} must be a valid date`);
+  return new Date(value);
+}

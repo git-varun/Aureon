@@ -39,7 +39,7 @@ async function getPortfolioOr404(portfolioId: string): Promise<Portfolio> {
 
 // Port of PortfolioService.create_portfolio.
 portfoliosRouter.post("/", async (req, res) => {
-  const name = req.body?.name;
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : req.body?.name;
   const metadata=portfolioMetadata(req.body ?? {});
   if (typeof name !== "string" || name.length < 1 || name.length > 100) {
     throw new RequestValidationError("name must be a string between 1 and 100 characters");
@@ -73,7 +73,7 @@ portfoliosRouter.get("/:id", async (req, res) => {
 // Port of PortfolioService.update_portfolio.
 portfoliosRouter.put("/:id", async (req, res) => {
   requireUuidParam(req.params.id, "portfolio_id");
-  const name = req.body?.name;
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : req.body?.name;
   const metadata=portfolioMetadata(req.body ?? {});
   if (typeof name !== "string" || name.length < 1 || name.length > 100) {
     throw new RequestValidationError("name must be a string between 1 and 100 characters");

@@ -18,6 +18,7 @@ export async function recalculatePosition(tx: Tx, portfolioId: string, symbolRaw
     where: {
       portfolioId,
       symbol,
+      wallet,
       transactionType: { in: [...RECALC_TRANSACTION_TYPES] },
       kind: "trade",
     },
@@ -119,10 +120,10 @@ export async function applyTradeCostBasis(tx: Tx, portfolioId: string, symbolRaw
 
   const [trades, transfers] = await Promise.all([
     tx.transaction.findMany({
-      where: { portfolioId, symbol, kind: "broker_trade", transactionType: { in: ["BUY", "SELL"] } },
+      where: { portfolioId, symbol, wallet, kind: "broker_trade", transactionType: { in: ["BUY", "SELL"] } },
     }),
     tx.transaction.findMany({
-      where: { portfolioId, symbol, kind: "broker_transfer", transactionType: { in: ["DEPOSIT", "WITHDRAWAL"] } },
+      where: { portfolioId, symbol, wallet, kind: "broker_transfer", transactionType: { in: ["DEPOSIT", "WITHDRAWAL"] } },
     }),
   ]);
   const ledger = [...trades, ...transfers].sort(

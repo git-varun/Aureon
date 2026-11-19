@@ -5,7 +5,7 @@ import {saveQuote} from "../../lib/jobs/ingestionRepo";
 import {Router} from "express";
 import {resolveAssetIdentity} from "../../lib/market/assetIdentity";
 import {prisma} from "../../prisma";
-import {ValidationError} from "../../lib/errors";
+import {ValidationError,RequestValidationError} from "../../lib/errors";
 import {skipQuoteIngestion, yahooCanServeCryptoSymbol} from "../../lib/marketProviders/routing";
 import {getChart} from "../../lib/marketProviders/chart";
 import {evaluateStoredAsset} from "../../lib/market/evaluateAsset";
@@ -35,6 +35,7 @@ assetsRouter.get("/assets", async (req, res) => {
 assetsRouter.get("/assets/batch", async (req, res) => {
   const symbolsParam = requireQueryParam(req.query.symbols, "symbols");
   const symbolList = symbolsParam.split(",").filter((s) => s.trim());
+  if(symbolList.length>100 || symbolList.some(s=>s.length>100))throw new RequestValidationError("Use at most 100 symbols of up to 100 characters");
   res.json({ data: await getBatch(symbolList) });
 });
 

@@ -5,7 +5,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
 import { NotFoundError, ValidationError, RequestValidationError } from "../../lib/errors";
-import { requireUuidParam } from "../../lib/validation";
+import { objectBody, requireUuidParam } from "../../lib/validation";
 import { ensureAssetExists } from "../../lib/assets";
 import { recalculatePosition } from "../../lib/positions";
 import { invalidatePortfolioCaches } from "../../lib/portfolioCache";
@@ -397,7 +397,7 @@ interface ManualAssetBody {
 importsRouter.post("/:id/manual-assets", async (req, res) => {
   requireUuidParam(req.params.id, "portfolio_id");
   const portfolio = await findPortfolioOrThrow(req.params.id);
-  const body = req.body as ManualAssetBody;
+  const body = objectBody(req.body) as ManualAssetBody;
 
   if (typeof body.name !== "string" || !body.name) throw new RequestValidationError("name is required");
   if (typeof body.asset_class !== "string" || !body.asset_class) throw new RequestValidationError("asset_class is required");
@@ -436,7 +436,7 @@ interface UpdateManualValuationBody {
 importsRouter.put("/:id/manual-assets/:symbol/valuation", async (req, res) => {
   requireUuidParam(req.params.id, "portfolio_id");
   const portfolio = await findPortfolioOrThrow(req.params.id);
-  const body = req.body as UpdateManualValuationBody;
+  const body = objectBody(req.body) as UpdateManualValuationBody;
   if (typeof body.new_value !== "number") throw new RequestValidationError("new_value must be a number");
 
   const newPrice = await prisma.$transaction((tx) =>

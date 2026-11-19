@@ -1,3 +1,4 @@
+import type {Prisma} from "../generated/prisma";
 import { prisma } from "../prisma";
 import { evaluateAlerts, type ActiveAlert } from "../lib/watchlist/alerts";
 import { createNotification } from "../lib/notifications";
@@ -7,8 +8,8 @@ import { logger } from "../lib/logger";
 /** Port of WatchlistsRepository.list_active_alerts_for_symbol — WatchlistSymbol
  * rows with a live alertPrice for this symbol, paired with their owning
  * watchlist's user_id (needed to address the notification). */
-async function listActiveAlertsForSymbol(symbol: string): Promise<ActiveAlert[]> {
-  const rows = await prisma.watchlistSymbol.findMany({
+async function listActiveAlertsForSymbol(symbol: string,tx:Prisma.TransactionClient): Promise<ActiveAlert[]> {
+  const rows = await tx.watchlistSymbol.findMany({
     where: { symbol, alertPrice: { not: null } },
     include: { watchlist: true },
   });
@@ -26,25 +27,17 @@ async function listActiveAlertsForSymbol(symbol: string): Promise<ActiveAlert[]>
  * itself, so it must run after the quote write commits. Bails silently if
  * no LatestQuote row or price is null, matching Python. */
 export async function evaluateWatchlistAlerts(symbol: string): Promise<{ fired: string[]; price: number | null }> {
-  const quote = await prisma.latestQuote.findUnique({ where: { symbol } });
-  if (!quote || quote.price === null) return { fired: [], price: null };
-
-  const price = Number(quote.price);
-  const alerts = await listActiveAlertsForSymbol(symbol);
-  const { fired, updates } = evaluateAlerts(alerts, symbol, price);
-
-  if (updates.length > 0) {
-    await prisma.$transaction(
-      updates.map((u) => prisma.watchlistSymbol.update({ where: { id: u.id }, data: { alertTriggered: u.alertTriggered } })),
-    );
-  }
-  for (const notification of fired) {
-    await createNotification(notification);
-  }
-  if (fired.length > 0) {
-    logger.info({ job: "evaluate_watchlist_alerts", symbol, fired: fired.length }, "watchlist alert(s) fired");
-  }
-  return { fired: fired.map((f) => f.message), price };
+  return prisma.$transaction(async tx=>{
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('watchlist_alerts'),hashtext(${symbol}))`;
+    const quote=await tx.latestQuote.findUnique({where:{symbol}});
+    const price=quote?Number(quote.price):null;
+    if(price==null||!Number.isFinite(price)||price<=0)return {fired:[],price:null};
+    const {fired,updates}=evaluateAlerts(await listActiveAlertsForSymbol(symbol,tx),symbol,price);
+    for(const update of updates)await tx.watchlistSymbol.update({where:{id:update.id},data:{alertTriggered:update.alertTriggered}});
+    for(const notification of fired)await createNotification(notification,tx);
+    if(fired.length)logger.info({job:"evaluate_watchlist_alerts",symbol,fired:fired.length},"watchlist alert(s) fired");
+    return {fired:fired.map(item=>item.message),price};
+  });
 }
 
 /** Job entrypoint. BUG-M: this job is enqueued once per symbol per quote

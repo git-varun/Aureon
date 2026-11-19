@@ -113,7 +113,7 @@ export async function getTechnicalsFromHistory(symbolRaw: string): Promise<Techn
     // Select trading observations, not an arbitrary row budget consumed by intraday polls.
     const daily = await prisma.$queryRaw<Array<{price:Prisma.Decimal;timestamp:Date}>>`
       SELECT DISTINCT ON (timestamp::date) price,timestamp FROM market.price_history
-      WHERE asset_id=${identity.id}::uuid AND price>0 AND price< 'Infinity'::numeric AND price<> 'NaN'::numeric
+      WHERE asset_id=${identity.id}::uuid AND timestamp <= NOW() AND price>0 AND price< 'Infinity'::numeric AND price<> 'NaN'::numeric
       ORDER BY timestamp::date DESC,timestamp DESC LIMIT 250`;
     const history = [...daily].reverse();
 
@@ -144,15 +144,15 @@ export interface BatchResult {
 /** Port of AssetsService.get_batch — batched asset-detail + signal lookup
  * for N symbols in one round trip. */
 export async function getBatch(symbolsRaw: string[]): Promise<Record<string, BatchResult>> {
-  const symbols = [...new Set(symbolsRaw.map((s) => s.toUpperCase().trim()).filter((s) => s))].sort();
+  const symbols = [...new Set(symbolsRaw.map((s) => s.trim()).filter((s) => s))].sort();
   if (symbols.length === 0) return {};
 
   const [assets, quotes] = await Promise.all([
-    prisma.asset.findMany({ where: { symbol: { in: symbols } } }),
-    prisma.latestQuote.findMany({ where: { symbol: { in: symbols } } }),
+    prisma.asset.findMany({ where: { symbol: { in: [...new Set([...symbols,...symbols.map(s=>s.toUpperCase())])] } } }),
+    prisma.latestQuote.findMany({ where: { symbol: { in: [...new Set([...symbols,...symbols.map(s=>s.toUpperCase())])] } } }),
   ]);
-  const assetsBySymbol = new Map(assets.map((a) => [a.symbol, a]));
-  const quotesBySymbol = new Map(quotes.map((q) => [q.symbol, q]));
+  const assetsBySymbol = new Map(assets.flatMap(a=>[[a.symbol,a],[a.symbol.toUpperCase(),a]] as const));
+  const quotesBySymbol = new Map(quotes.flatMap(q=>[[q.symbol,q],[q.symbol.toUpperCase(),q]] as const));
 
   const assetIds = assets.map((a) => a.id);
   const snapshots = assetIds.length
@@ -162,8 +162,8 @@ export async function getBatch(symbolsRaw: string[]): Promise<Record<string, Bat
 
   const results: Record<string, BatchResult> = {};
   for (const symbol of symbols) {
-    const assetRow = assetsBySymbol.get(symbol) ?? null;
-    const quote = quotesBySymbol.get(symbol) ?? null;
+    const assetRow = assetsBySymbol.get(symbol) ?? assetsBySymbol.get(symbol.toUpperCase()) ?? null;
+    const quote = quotesBySymbol.get(symbol) ?? quotesBySymbol.get(symbol.toUpperCase()) ?? null;
     const price = quote && quote.price !== null && Number(quote.price) !== 0 ? Number(quote.price) : null;
 
     let assetOut: BatchAssetOut | null = null;
@@ -200,11 +200,9 @@ export async function getBatch(symbolsRaw: string[]): Promise<Record<string, Bat
  * portfolioId, the asset's market data still resolves, just without a held
  * position qty/cost. */
 export async function getAureonAsset(tickerRaw: string, portfolioId: string | null): Promise<Record<string, unknown>> {
-  const ticker = tickerRaw.toUpperCase().trim();
-  const quote = await prisma.latestQuote.findUnique({ where: { symbol: ticker } });
-  if (!quote) throw new NotFoundError("Asset not found");
-
-  const asset = await prisma.asset.findUnique({ where: { symbol: ticker } });
+  const asset=await resolveAssetIdentity(tickerRaw);
+  const ticker=asset.symbol;
+  const quote=await prisma.latestQuote.findUnique({where:{symbol:ticker}});
   const name = asset ? asset.name : ticker;
   const assetClass = asset ? asset.assetClass : "equity";
   // Port of Python's `metadata.get("sector") if isinstance(metadata, dict)
@@ -218,8 +216,8 @@ export async function getAureonAsset(tickerRaw: string, portfolioId: string | nu
     ? ((rawMetadata.sector as string | undefined) ?? null)
     : "General";
 
-  const snap = quote.assetId ? await prisma.assetSnapshot.findUnique({ where: { assetId: quote.assetId } }) : null;
-  const price = quote.price !== null ? Number(quote.price) : null;
+  const snap = await prisma.assetSnapshot.findUnique({where:{assetId:asset.id}});
+  const price = quote?.price != null ? Number(quote.price) : null;
 
   // Combined view across a symbol's Position rows (e.g. Binance
   // wallet="spot" + wallet="earn" sharing one symbol) — weighted-average
@@ -239,9 +237,9 @@ export async function getAureonAsset(tickerRaw: string, portfolioId: string | nu
     }
   }
 
-  const history = quote.assetId
+  const history = asset.id
     ? await prisma.priceHistory.findMany({
-        where: { assetId: quote.assetId },
+        where: { assetId: asset.id },
         orderBy: { timestamp: "desc" },
         take: 30,
       })

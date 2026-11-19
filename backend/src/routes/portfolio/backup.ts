@@ -176,7 +176,17 @@ backupRouter.post("/restore", upload.single("file"), async (req, res) => {
   const user = await getCurrentUser();
   const confirm = req.query.confirm === "true";
   if (!req.file) throw new RequestValidationError("file is required");
-  const data = JSON.parse(req.file.buffer.toString("utf-8"));
+  let data;
+  try{data=JSON.parse(req.file.buffer.toString("utf-8"));}catch{throw new RequestValidationError("Backup must contain valid JSON");}
+  if(!data || typeof data!=="object" || Array.isArray(data))throw new RequestValidationError("Backup must be a JSON object");
+  for(const key of ["portfolios","watchlists","ai_generations","ai_evaluations","ai_feedback","ai_briefings","recommendations","recommendation_explanations","recommendation_outcomes","market_themes","theme_weights"])if(data[key]!==undefined && (!Array.isArray(data[key]) || data[key].some((item:unknown)=>!item || typeof item!=="object" || Array.isArray(item))))throw new RequestValidationError(`${key} must be a list of records`);
+  const names=new Set<string>();
+  for(const entry of data.portfolios??[]){
+    if(typeof entry.name!=="string" || !entry.name.trim() || names.has(entry.name))throw new RequestValidationError("Backup portfolio names must be non-empty and distinct");names.add(entry.name);
+    if(entry.transactions!==undefined && !Array.isArray(entry.transactions))throw new RequestValidationError("Backup transactions must be a list");
+    portfolioMetadata(entry);
+    for(const t of entry.transactions??[])if(!t || typeof t.symbol!=="string" || !t.symbol.trim() || typeof t.type!=="string" || !t.type.trim() || typeof t.qty!=="number" || !Number.isFinite(t.qty) || typeof t.price!=="number" || !Number.isFinite(t.price) || typeof t.date!=="string" || Number.isNaN(parseBackupDate(t.date).getTime()))throw new RequestValidationError("Backup contains an invalid transaction");
+  }
 
   const portfolioEntries: BackupPortfolioEntry[] = data.portfolios ?? [];
 

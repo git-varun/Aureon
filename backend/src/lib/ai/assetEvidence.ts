@@ -15,7 +15,7 @@ export async function buildAssetEvidence(symbolRaw: string, portfolioId: string 
   const [quote, fundamentals, history, positions, links, preferences] = await Promise.all([
     prisma.latestQuote.findUnique({ where: { symbol } }),
     getFundamentals(symbol),
-    prisma.priceHistory.findMany({ where: { assetId: asset.id }, orderBy: { timestamp: "desc" }, take: 900 }),
+    prisma.priceHistory.findMany({ where: { assetId: asset.id,timestamp:{lte:new Date()} }, orderBy: { timestamp: "desc" }, take: 900 }),
     prisma.position.findMany({ where: { assetId: asset.id, portfolio: { isArchived: false }, ...(portfolioId ? { portfolioId } : {}) }, include: { portfolio: true } }),
     prisma.news_assets.findMany({ where: { asset_id: asset.id }, include: { news: true }, orderBy: { news: { published_at: "desc" } }, take: 10 }),
     prisma.user_preferences.findFirst(),

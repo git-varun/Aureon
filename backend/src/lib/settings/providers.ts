@@ -1,5 +1,5 @@
 import { prisma } from "../../prisma";
-import { NotFoundError, ValidationError } from "../errors";
+import { NotFoundError, ValidationError, RequestValidationError } from "../errors";
 import { logAuditAction } from "../audit";
 import { encryptFernet, decryptFernet, decryptFernetHealth } from "../crypto/fernet";
 import { DEFAULT_PROVIDERS } from "./providerDefaults";
@@ -141,6 +141,8 @@ export async function updateProvider(
   opts: { enabled?: boolean; config?: Record<string, unknown> },
   actorId: string,
 ) {
+  if(opts.enabled!==undefined && typeof opts.enabled!=="boolean")throw new RequestValidationError("enabled must be a boolean");
+  if(opts.config!==undefined && (!opts.config || typeof opts.config!=="object" || Array.isArray(opts.config)))throw new RequestValidationError("config must be an object");
   const existing = await prisma.providerConfig.findUnique({ where: { providerName } });
 
   if (!existing) throw new NotFoundError(`Provider ${providerName} not found`);
@@ -175,6 +177,7 @@ async function requireAllowedKey(providerName: string, keyName: string): Promise
 }
 
 export async function setProviderKey(providerName: string, keyName: string, value: string, actorId?: string | null): Promise<void> {
+  if(typeof keyName!=="string" || typeof value!=="string" || value.length>16384)throw new RequestValidationError("key_name and value must be strings; credential length is limited to 16384 characters");
   const p = await requireAllowedKey(providerName, keyName);
   const keys = safeJsonLoad<Record<string, string>>(p.encryptedKeys, {});
   keys[keyName] = value ? encryptFernet(value, secret()) : "";

@@ -1,0 +1,13 @@
+{
+  "checked_at": "2026-11-19T20:46:07.889Z",
+  "counts": [
+    {
+      "positions": 0,
+      "transactions": 0,
+      "position_identity_mismatches": 0,
+      "transaction_identity_mismatches": 0,
+      "invalid_quotes": 0,
+      "repeated_broker_reference_groups": 0
+    }
+  ]
+}

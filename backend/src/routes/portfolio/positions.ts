@@ -45,25 +45,7 @@ positionsRouter.get("/:id/positions", async (req, res) => {
   res.json(positionsList.map((p) => serializePosition(p, prices.get(p.id)!)));
 });
 
-function serializeSnapshotResponse(s: {
-    portfolio_id: string;
-    market_value: number | null;
-    cash_balance: number | null;
-    daily_return: number | null;
-    total_return: number | null;
-    realized_pnl: number | null;
-    updated_at: string
-}) {
-  return {
-    portfolio_id: s.portfolio_id,
-    market_value: s.market_value,
-    cash_balance: s.cash_balance,
-    daily_return: s.daily_return,
-    total_return: s.total_return,
-      realized_pnl: s.realized_pnl,
-    updated_at: s.updated_at,
-  };
-}
+function serializeSnapshotResponse(s: Awaited<ReturnType<typeof generatePortfolioSnapshot>>) {return s;}
 
 // Port of GET /portfolios/{portfolio_id}/snapshot. Cache-first (900s TTL,
 // same key Python reads/writes); on a miss, regenerates fresh rather than

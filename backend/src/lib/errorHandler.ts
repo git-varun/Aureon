@@ -20,6 +20,7 @@ import { logger } from "./logger";
 // Express only recognizes error middleware with this exact 4-argument arity.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  if(err?.name==='MulterError'){res.status(err.code==='LIMIT_FILE_SIZE'?413:422).json({detail:err.code==='LIMIT_FILE_SIZE'?'File exceeds the 25 MB limit':'Invalid multipart upload; check the file field and form limits'});return;}
   if(err?.type==='entity.too.large'){res.status(413).json({detail:'Request body exceeds the 1 MB limit'});return;}
   if(err?.type==='entity.parse.failed'){res.status(400).json({detail:'Malformed JSON request body'});return;}
   logger.warn({event:'request.error',err},'API operation failed');

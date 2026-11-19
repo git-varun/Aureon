@@ -92,8 +92,7 @@ async function tryAcquireJobLock(jobName: string, token: string, ttlSeconds: num
 }
 
 async function releaseJobLock(jobName: string, token: string): Promise<void> {
-  const current = await redis.get(jobLockKey(jobName));
-  if (current === token) await redis.del(jobLockKey(jobName));
+  await redis.eval("if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end",1,jobLockKey(jobName),token);
 }
 
 // Shared dispatch plumbing: job-lock acquire (for PROVIDER_REQUIRED_JOBS),
@@ -136,7 +135,7 @@ async function dispatchWithRunner(jobName: string, runner: (logId: number) => Pr
   void runner(log.id)
     .catch(() => {})
     .finally(() => {
-      void releaseJobLock(jobName, taskId);
+      void releaseJobLock(jobName, taskId).catch(err=>logger.error({event:"job.lock_release_failed",job:jobName,err},"Could not release job lock; TTL will expire it"));
     });
 
   return taskId;

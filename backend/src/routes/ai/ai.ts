@@ -3,7 +3,7 @@ import { prisma } from "../../prisma";
 import { getDecisionMetrics } from "../../lib/ai/decisionMetrics";
 import { Router } from "express";
 import { getCurrentUser } from "../../lib/users";
-import { requireUuidParam } from "../../lib/validation";
+import { integerQuery, requireUuidParam } from "../../lib/validation";
 import { RequestValidationError } from "../../lib/errors";
 import {
   generateBriefing,
@@ -81,6 +81,7 @@ aiRouter.post("/ai/feedback", async (req, res, next) => {
   try {
     const { generation_id: generationId, rating, comment } = req.body ?? {};
     requireUuidParam(generationId, "generation_id");
+    if(typeof comment !== "undefined" && comment !== null && (typeof comment !== "string" || comment.length>4000)) throw new RequestValidationError("comment must be text up to 4000 characters");
     const user = await getCurrentUser();
     const feedback = await submitFeedback(generationId, Number(rating), comment ?? null, user.id);
     res.json(feedback);
@@ -101,7 +102,7 @@ aiRouter.post("/ai/recommendations/:id/explain", async (req, res, next) => {
 
 aiRouter.get("/analytics/ai/briefings", async (req, res, next) => {
   try {
-    const limit = req.query.limit ? Number(req.query.limit) : 30;
+    const limit = integerQuery(req.query.limit,"limit",30,1,100);
     const briefingType = typeof req.query.type === "string" ? req.query.type : "global";
     res.json(await getBriefingHistory(limit, briefingType));
   } catch (e) {

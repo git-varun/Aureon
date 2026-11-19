@@ -1,3 +1,4 @@
+import {evaluateWindow,isImmutableRecommendationVersion} from "./decisionMetrics";
 import { prisma } from "../../prisma";
 import { resolvePositionsPriceMap, positionMarketValueInr } from "../prices";
 import { getHistoricalFxToInr, toInr } from "../fx";
@@ -114,27 +115,8 @@ function classKey(assetClass: string): string {
  * exists from any source — callers must handle absence explicitly rather
  * than assume a number is always returned. */
 export async function getAssetPriceAtTime(assetId: string, dt: Date): Promise<number | null> {
-  const priceHistory = await prisma.priceHistory.findMany({ where: { assetId } });
-  if (priceHistory.length > 0) {
-    let best = priceHistory[0];
-    let bestDiff = Math.abs(best.timestamp.getTime() - dt.getTime());
-    for (const p of priceHistory) {
-      const diff = Math.abs(p.timestamp.getTime() - dt.getTime());
-      if (diff < bestDiff) {
-        best = p;
-        bestDiff = diff;
-      }
-    }
-    return Number(best.price);
-  }
-
-  const snapshot = await prisma.assetSnapshot.findUnique({ where: { assetId } });
-  if (snapshot && snapshot.price !== null) return Number(snapshot.price);
-
-  const quote = await prisma.latestQuote.findFirst({ where: { assetId } });
-  if (quote && quote.price !== null) return Number(quote.price);
-
-  return null;
+  const row=await prisma.priceHistory.findFirst({where:{assetId,timestamp:{lte:dt,gte:new Date(dt.getTime()-7*86400000)},price:{gt:0}},orderBy:{timestamp:"desc"}});
+  return row && Number.isFinite(Number(row.price))?Number(row.price):null;
 }
 
 // ── Recommendation Quality / Performance ────────────────────────────────────
@@ -198,70 +180,27 @@ export interface RecommendationPerformanceEntry {
 
 /** Port of get_recommendation_performance. */
 export async function getRecommendationPerformance(): Promise<RecommendationPerformanceEntry[]> {
-  const recs = await prisma.recommendations.findMany();
-  const config = await getIntelConfig();
-  const benchRate = 1.0 + config.benchmark_annual_return;
-
-  const performanceList: RecommendationPerformanceEntry[] = [];
-  for (const r of recs) {
-    const assetId = r.asset_id;
-    const createdAt = r.created_at;
-
-    const p0 = await getAssetPriceAtTime(assetId, createdAt);
-
-    const perf: RecommendationPerformanceEntry = {
-      recommendation_id: r.id,
-      symbol: "",
-      state: r.recommendation_state,
-      performance_available: false,
-    };
-
-    const quote = await prisma.latestQuote.findFirst({ where: { assetId } });
-    if (quote) perf.symbol = quote.symbol;
-
-    if (p0 === null) {
-      perf.performance_available = false;
-      perf.unavailable_reason = "insufficient price history";
-      performanceList.push(perf);
-      continue;
+  const recs=await prisma.recommendations.findMany();
+  const ids=[...new Set(recs.map(r=>r.asset_id))];
+  const [assets,prices,config]=await Promise.all([prisma.asset.findMany({where:{id:{in:ids}},select:{id:true,symbol:true}}),prisma.priceHistory.findMany({where:{assetId:{in:ids}},orderBy:{timestamp:"asc"}}),getIntelConfig()]);
+  const symbols=new Map(assets.map(a=>[a.id,a.symbol]));
+  const series=new Map<string,typeof prices>();for(const row of prices){const rows=series.get(row.assetId)||[];rows.push(row);series.set(row.assetId,rows);}
+  return recs.map(r=>{
+    const perf:RecommendationPerformanceEntry={recommendation_id:r.id,symbol:symbols.get(r.asset_id)||"",state:r.recommendation_state,performance_available:false,methodology:"Hypothetical directional price return, not executed P&L. Only elapsed immutable windows and dated prices on/before cutoffs (maximum age 7 days). Benchmark is a configured assumption."};
+    for(const days of [30,90,180]){
+      const window=isImmutableRecommendationVersion(r.version)?evaluateWindow(series.get(r.asset_id)||[],r.created_at,days,r.recommendation_state,new Date()):{status:"legacy_record",directional_return:null};
+      const value=window.directional_return;
+      const benchmark=value==null?null:Math.pow(1+config.benchmark_annual_return,days/365)-1;
+      perf[`realized_return_${days}d`]=value==null?null:round4(value);
+      perf[`benchmark_return_${days}d`]=benchmark==null?null:round4(benchmark);
+      perf[`excess_return_${days}d`]=value==null||benchmark==null?null:round4(value-benchmark);
+      perf[`elapsed_${days}d`]=r.created_at.getTime()+days*86400000<=Date.now();
+      perf[`status_${days}d`]=window.status;
+      if(value!=null)perf.performance_available=true;
     }
-
-    perf.performance_available = true;
-    const intervals = [30, 90, 180];
-    const now = new Date();
-    for (const days of intervals) {
-      const targetDate = new Date(createdAt.getTime() + days * 24 * 60 * 60 * 1000);
-      const pTarget = targetDate > now ? await getAssetPriceAtTime(assetId, now) : await getAssetPriceAtTime(assetId, targetDate);
-
-      if (pTarget === null) {
-        perf[`realized_return_${days}d`] = null;
-        perf[`benchmark_return_${days}d`] = null;
-        perf[`excess_return_${days}d`] = null;
-        perf[`elapsed_${days}d`] = targetDate <= now;
-        continue;
-      }
-
-      const rawReturn = p0 > 0 ? (pTarget - p0) / p0 : 0.0;
-      const realizedReturn = ["REDUCE", "AVOID"].includes(r.recommendation_state) ? -rawReturn : rawReturn;
-      const benchmarkReturn = Math.pow(benchRate, days / 365.0) - 1.0;
-      const excessReturn = realizedReturn - benchmarkReturn;
-
-      perf[`realized_return_${days}d`] = round4(realizedReturn);
-      perf[`benchmark_return_${days}d`] = round4(benchmarkReturn);
-      perf[`excess_return_${days}d`] = round4(excessReturn);
-      // targetDate > now means this window hasn't actually elapsed — the
-      // return above is today's unrealized mark-to-now, not the real
-      // period-close figure. Surfaced so callers don't present it as a
-      // distinct realized 30d/90d/180d number (it's identical across every
-      // not-yet-elapsed period by construction, since pTarget is always
-      // today's price until the window closes).
-      perf[`elapsed_${days}d`] = targetDate <= now;
-    }
-
-    performanceList.push(perf);
-  }
-
-  return performanceList;
+    if(!perf.performance_available)perf.unavailable_reason="No mature, immutable directional window with sufficient dated history";
+    return perf;
+  });
 }
 
 // ── Portfolio Concentration / Diversification / Risk / Cash ────────────────
@@ -757,7 +696,7 @@ export interface GoalProgressMetrics {
 /** Port of get_goal_progress_metrics. */
 export async function getGoalProgressMetrics(portfolioId: string, userId: string): Promise<GoalProgressMetrics> {
   const snapshot = await prisma.snapshots.findUnique({ where: { portfolio_id: portfolioId } });
-  const currentNetWorth = snapshot ? Number(snapshot.market_value ?? 0) + Number(snapshot.cash_balance ?? 0) : null;
+  const currentNetWorth = snapshot?.market_value != null ? Number(snapshot.market_value) + Number(snapshot.cash_balance ?? 0) : null;
 
   // Saved preferences only; no invented balance or saving amount.
   const pref = await prisma.user_preferences.findUnique({ where: { user_id: userId } });
@@ -886,13 +825,13 @@ export async function getPortfolioStateAtDate(
   assetsBySymbol: Map<string, Asset>,
   strictHistory = false,
 ): Promise<PortfolioState> {
-  const fxRateCache = new Map<string, number>();
-  async function rateToInr(currency: string): Promise<number> {
+  const fxRateCache = new Map<string, number | null>();
+  async function rateToInr(currency: string): Promise<number | null> {
     if (currency === "INR") return 1.0;
     const cached = fxRateCache.get(currency);
     if (cached !== undefined) return cached;
     const historical = await getHistoricalFxToInr(currency, dt);
-    const rate = historical ?? (await toInr(1, currency));
+    const rate = historical ?? (strictHistory ? null : await toInr(1, currency));
     fxRateCache.set(currency, rate);
     return rate;
   }
@@ -967,7 +906,9 @@ export async function getPortfolioStateAtDate(
     if (price === null) { missingPrices.push(sym); continue; }
 
     const currency = inferCurrency(asset?.assetClass ?? null, sym, asset?.metadata ?? null);
-    const val = pos.quantity * price * (await rateToInr(currency));
+    const rate=await rateToInr(currency);
+    if(rate==null){missingPrices.push(`${sym} (historical ${currency}/INR unavailable)`);continue;}
+    const val = pos.quantity * price * rate;
     totalVal += val;
     stockValues[sym] = val;
     weights.push(val);

@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
 import { NotFoundError, RequestValidationError, ConflictError } from "../../lib/errors";
 import {isAuthoritativeTransaction, hasUnvaluedIncome} from "../../lib/transactionPolicy";
-import { requireUuidParam } from "../../lib/validation";
+import { integerQuery, objectBody, requireUuidParam } from "../../lib/validation";
 import { ensureAssetExists } from "../../lib/assets";
 import { recalculatePosition } from "../../lib/positions";
 import { inferCurrency } from "../../lib/currency";
@@ -55,7 +55,7 @@ interface TransactionCreateBody {
 }
 
 function validateCreateBody(body: TransactionCreateBody): string | null {
-  if (typeof body.symbol !== "string" || body.symbol.length < 1) return "symbol is required";
+  if (typeof body.symbol !== "string" || !body.symbol.trim() || body.symbol.length > 100) return "symbol is required";
   if (typeof body.transaction_type !== "string" || !MANUAL_TRANSACTION_TYPES.has(body.transaction_type.trim().toUpperCase())) return "Unsupported transaction_type";
   if (typeof body.quantity !== "number" || !Number.isFinite(body.quantity) || !(body.quantity > 0)) return "quantity must be > 0";
   if (typeof body.price !== "number" || !Number.isFinite(body.price) || !(body.price >= 0)) return "price must be >= 0";
@@ -72,7 +72,7 @@ function validateCreateBody(body: TransactionCreateBody): string | null {
 // computes it via infer_currency).
 transactionsRouter.post("/:id/transactions", async (req, res) => {
   requireUuidParam(req.params.id, "portfolio_id");
-  const body = req.body as TransactionCreateBody;
+  const body = objectBody(req.body) as TransactionCreateBody;
   const validationError = validateCreateBody(body);
   if (validationError) {
     throw new RequestValidationError(validationError);
@@ -121,8 +121,7 @@ transactionsRouter.get("/:id/transactions", async (req, res) => {
   const portfolio = await prisma.portfolio.findUnique({ where: { id: req.params.id } });
   if (!portfolio) throw new NotFoundError("Portfolio not found");
 
-  const limit = req.query.limit ? Number(req.query.limit) : undefined;
-  const take = limit && Number.isFinite(limit) ? limit : undefined;
+  const take = req.query.limit === undefined ? undefined : integerQuery(req.query.limit,"limit",100,1,10000);
 
   const txns = await prisma.transaction.findMany({
     where: { portfolioId: portfolio.id, ...(req.query.exclude_snapshots === 'true' ? {kind:{not:'broker_snapshot'}} : {}) },
@@ -206,7 +205,7 @@ interface TransactionUpdateBody {
 }
 
 function validateUpdateBody(body: TransactionUpdateBody): string | null {
-  if (body.symbol !== undefined && (typeof body.symbol !== "string" || body.symbol.length < 1)) return "symbol must be a non-empty string";
+  if (body.symbol !== undefined && (typeof body.symbol !== "string" || !body.symbol.trim() || body.symbol.length > 100)) return "symbol must be a non-empty string";
   if (body.transaction_type !== undefined && (typeof body.transaction_type !== "string" || !MANUAL_TRANSACTION_TYPES.has(body.transaction_type.trim().toUpperCase()))) return "Unsupported transaction_type";
   if (body.quantity !== undefined && (typeof body.quantity !== "number" || !Number.isFinite(body.quantity) || !(body.quantity > 0))) return "quantity must be > 0";
   if (body.price !== undefined && (typeof body.price !== "number" || !Number.isFinite(body.price) || !(body.price >= 0))) return "price must be >= 0";
@@ -220,7 +219,7 @@ function validateUpdateBody(body: TransactionUpdateBody): string | null {
 transactionsRouter.put("/:id/transactions/:txnId", async (req, res) => {
   requireUuidParam(req.params.id, "portfolio_id");
   requireUuidParam(req.params.txnId, "txn_id");
-  const body = req.body as TransactionUpdateBody;
+  const body = objectBody(req.body) as TransactionUpdateBody;
   const validationError = validateUpdateBody(body);
   if (validationError) throw new RequestValidationError(validationError);
 

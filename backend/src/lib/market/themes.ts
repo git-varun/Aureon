@@ -1,3 +1,4 @@
+import {createResearchBasket,validateResearchBasket} from "./createBasket";
 import {datedReturnCorrelation} from "./correlation";
 import {inferExchangeRegion} from "../currency";
 import { v4 as uuidv4 } from "uuid";
@@ -84,6 +85,7 @@ export async function getThemeNav(
   const theme = resolveTheme(themeId, customThemes);
   if (!theme) throw new NotFoundError("Theme not found");
 
+  if(!Number.isInteger(days)||days<1||days>1825)throw new ValidationError("days must be an integer between 1 and 1825");
   const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   const weights = theme.weights ?? {};
   const perSymbolSeries: Record<string, Record<string, number>> = {};
@@ -340,42 +342,7 @@ export async function forkTheme(
   const theme = resolveTheme(themeId, customThemes);
   if (!theme) throw new NotFoundError("Theme not found");
 
-  const newId = `fork-${uuidv4().replace(/-/g, "").slice(0, 8)}`;
-  const ret1m = (await computeRet1m(themeId, customThemes)) ?? 0.0;
-  const inceptionDate = new Date().toISOString().slice(0, 10);
-  const now = new Date();
-
-  await prisma.market_themes.create({
-    data: {
-      id: uuidv4(),
-      theme_id: newId,
-      name: newName,
-      desc: `Forked from ${theme.name}`,
-      symbols: [...theme.symbols],
-      ret1m,
-      owner_id: userId,
-      forked_from: themeId,
-      inception_date: inceptionDate,
-      is_public: false,
-      created_at: now,
-      updated_at: now,
-    },
-  });
-
-  for (const [sym, wt] of Object.entries(theme.weights)) {
-    await prisma.theme_weights.create({
-      data: {
-        id: uuidv4(),
-        theme_id: newId,
-        symbol: sym,
-        weight: wt,
-        effective_date: inceptionDate,
-        created_at: now,
-      },
-    });
-  }
-
-  return newId;
+  return (await createResearchBasket({name:newName,description:`Forked from ${theme.name}`,source_id:themeId,weights:theme.weights},userId)).id;
 }
 
 /** Port of MarketService.update_theme. Throws NotFoundError ("Not authorized
@@ -392,25 +359,15 @@ export async function updateTheme(
   const theme = await prisma.market_themes.findFirst({ where: { theme_id: themeId, owner_id: userId } });
   if (!theme) throw new NotFoundError("Not authorized or theme not found");
 
-  const updateData: Record<string, unknown> = {};
-  if (name != null) updateData.name = name;
-  if (description != null) updateData.desc = description;
-  if (weights != null) updateData.symbols = Object.keys(weights);
-
-  if (Object.keys(updateData).length > 0) {
-    await prisma.market_themes.update({ where: { id: theme.id }, data: updateData });
-  }
-
-  if (weights != null) {
-    await prisma.theme_weights.deleteMany({ where: { theme_id: themeId } });
-    const effectiveDate = theme.inception_date ?? new Date().toISOString().slice(0, 10);
-    const now = new Date();
-    for (const [sym, wt] of Object.entries(weights)) {
-      await prisma.theme_weights.create({
-        data: { id: uuidv4(), theme_id: themeId, symbol: sym, weight: wt, effective_date: effectiveDate, created_at: now },
-      });
+  const current=await getCustomThemesForUser(userId);
+  const checked=await validateResearchBasket({name:name??theme.name,description:description??theme.desc,weights:weights??current[themeId].weights});
+  await prisma.$transaction(async tx=>{
+    await tx.market_themes.update({where:{id:theme.id},data:{name:checked.name,desc:checked.description,symbols:Object.keys(checked.weights),updated_at:new Date()}});
+    if(weights!=null){
+      await tx.theme_weights.deleteMany({where:{theme_id:themeId}});
+      await tx.theme_weights.createMany({data:Object.entries(checked.weights).map(([symbol,weight])=>({id:uuidv4(),theme_id:themeId,symbol,weight,effective_date:new Date().toISOString().slice(0,10),created_at:new Date()}))});
     }
-  }
+  });
 }
 
 /** Port of MarketService.delete_theme. Same 403-via-NotFoundError contract
@@ -419,8 +376,7 @@ export async function deleteTheme(themeId: string, userId: string): Promise<void
   const theme = await prisma.market_themes.findFirst({ where: { theme_id: themeId, owner_id: userId } });
   if (!theme) throw new NotFoundError("Not authorized or theme not found");
 
-  await prisma.theme_weights.deleteMany({ where: { theme_id: themeId } });
-  await prisma.market_themes.delete({ where: { id: theme.id } });
+  await prisma.$transaction([prisma.theme_weights.deleteMany({where:{theme_id:themeId}}),prisma.market_themes.delete({where:{id:theme.id}})]);
 }
 
 /** Port of MarketService.get_themes_for_symbol. */
