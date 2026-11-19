@@ -499,10 +499,10 @@ function SyncStatusRow({syncEntry, onSync, onConnect}) {
     );
 }
 
-// One-time, resumable full-history Spot trade backfill for Binance (see
+// Resumable discovered-pair Spot trade backfill for Binance (see
 // PortfolioService.backfill_binance_spot / POST .../sync/binance/backfill).
 // Separate from the regular "Sync now" cadence above — this walks the entire
-// account history via fromId pagination rather than a bounded since-last-sync
+// discovered pair history via fromId pagination rather than a bounded since-last-sync
 // call, so it gets its own trigger + progress readout instead of living on
 // the generic job-run path (which has no portfolio_id to give it).
 export function BinanceBackfillRow() {
@@ -568,8 +568,8 @@ export function BinanceBackfillRow() {
         : status === 'running' && progress
             ? `Backfilling… ${progress.symbols_done}/${progress.symbols_total} symbols · ${progress.trades_imported} trades imported`
             : status === 'done' && progress
-                ? `Full history backfilled · ${progress.symbols_total} symbols · ${progress.trades_imported} trades imported`
-                : 'Spot only — walks full account trade history, resumable if interrupted';
+                ? `Discovered pairs checked · ${progress.symbols_done}/${progress.symbols_total} · ${progress.trades_imported} trades imported; lifetime coverage unverified`
+                : 'Spot history for discovered pairs only; sold or delisted pairs and other event streams may be missing';
 
     return (
         <div style={{display: 'flex', alignItems: 'center', gap: 10, padding: '6px 18px 10px', fontSize: 11.5}}>
@@ -581,7 +581,7 @@ export function BinanceBackfillRow() {
                 onClick={handleTrigger} disabled={busy}
                 className="du3-cta ghost"
                 style={{marginLeft: 'auto', height: 24, padding: '0 10px', fontSize: 11}}>
-                {status === 'loading' ? 'Queuing…' : status === 'running' ? 'Running…' : status === 'done' ? 'Re-run backfill' : 'Backfill full trade history'}
+                {status === 'loading' ? 'Queuing…' : status === 'running' ? 'Running…' : status === 'done' ? 'Check remaining pairs' : 'Backfill discovered pairs'}
             </button>
         </div>
     );

@@ -1,0 +1,30 @@
+# Financial integrity stabilization — 19 November 2026
+
+Follow-up to the [full flow audit](/Users/rishav/Documents/ChatGPT/Aureon/implementation/docs/reviews/2026-11-19-full-end-to-end-audit.md). This pass fixes source validation, ledger integrity and misleading history/value presentation. It does not declare the entire audit resolved.
+
+## Changes
+
+1. **Groww snapshots are validated before reconciliation.** HTTP success alone is insufficient. The client requires `status: SUCCESS`, an actual holdings array, nonblank trading symbols and finite nonnegative numeric quantities/prices. A malformed/business-failure response throws before the job applies holdings. A confirmed empty array remains a valid empty account snapshot. Valid source fields are retained.
+2. **Groww ISINs are preserved.** Subsequent syncs save a valid supplied ISIN alongside existing asset metadata. This supplies the missing link between broker tickers and CAS observations; it does not automatically merge or delete holdings. Exchange-specific symbol mapping and custody reconciliation remain separate work.
+3. **Source ledger records are protected server-side.** PUT/DELETE reject broker events, statement audit trades, EPF transfer evidence, NPS/EPF source records and futures records with HTTP 409. The UI recognizes the same source kinds and the API's `read_only` field. Manual and ordinary CSV trade correction remain available. No existing source row is rewritten by this change.
+4. **Unknown Binance income values remain unknown.** Non-stablecoin income quantities remain signed settlement-asset units. The transaction API returns a null monetary unit price, settlement asset, `valuation_status: unavailable` and an explanatory note. The ledger and portfolio activity show “Unvalued.” The stored legacy `price=1` marker is preserved for source/backup compatibility; it is not repaired into an invented historical quote. Actual historical conversion and COIN-M accounting are still pending.
+5. **Manual inputs reject unsupported actions and numeric overflow.** Accepted actions match the supported manual ledger operations; unknown nonempty action strings no longer silently enter position replay. Quantity, price, fees and taxes require finite numbers with the existing sign rules.
+6. **Backfill wording reflects actual scope.** Connections describes discovered-pair coverage and unverified lifetime history. The action checks remaining pairs; it does not promise to reopen completed checkpoints. Backend notes distinguish unimplemented futures streams and skipped quote pairs from provider impossibility. No checkpoint is reset by this pass.
+7. **Recent activity contains events rather than balance snapshots.** A bounded transaction read can exclude snapshots before applying its limit. The portfolio activity card requests this mode; the full ledger still retains all source observations. Unconverted income is not coerced to zero, and unfamiliar event types no longer receive a fabricated BUY label. Signed income direction uses its quantity.
+8. **API inventory is current.** Explicit NPS/EPF route registrations reuse the same import handler, preserving parsing/preview behavior while making both routes discoverable. The missing CAS review/extraction and price-history status routes are included in the endpoint inventory, route snapshot and generated Postman collections. Source-edit conflicts include the new 409 response. Inventory coverage has no missing/stale entries across 152 routes.
+
+## Verification
+
+- Full backend suite: **325 tests passed across 74 files**, using a new disposable PostgreSQL cluster and a separate Redis database.
+- Focused tests demonstrate HTTP-200 Groww failures cannot become an empty snapshot; every protected source kind rejects both edits and deletes; original quantities and the legacy income marker remain unchanged; manual edit/delete remains available; unknown conversion is distinct from stablecoin settlement; snapshot exclusion happens before pagination; ISIN enrichment preserves existing metadata.
+- The earlier mutual-fund test failure did not reproduce in the fresh isolated database, including repeated full-suite runs. No production behavior was changed merely to satisfy its old dirty-database assertion.
+- Backend/frontend builds and changed-module lint pass. Full browser suite: **53 tests passed**.
+- No real broker sync, account mutation, statement import, private AI transmission or financial-history rewrite was performed in this pass. Browser cases use controlled API fixtures and are not live account verification. Subsequent startup verification completed one public-only AAPL analysis.
+
+## Runtime and remaining work
+
+The earlier temporary runtime and private environment were absent. After the user authorized locating or recreating the environment, a new persistent native setup was created without Docker. The app now runs at localhost:3000 with all four inspected queues staffed. **This is a new empty portfolio; previous holdings and connector credentials are not restored.** Existing encrypted data was not overwritten or rekeyed. See [native setup and recovery limits](/Users/rishav/Documents/ChatGPT/Aureon/implementation/docs/LOCAL_NATIVE_SETUP.md).
+
+Tests use an isolated cluster on loopback port 55439 and Redis on 55440, separate from any existing PostgreSQL installation. A temporary Redis binary was built from the cached official Homebrew source; the heavyweight Homebrew install was stopped and no Redis system startup service was enabled.
+
+Next financial priorities remain: reconcile broker/CAS holdings using ISIN **and custody account/date**, provide dated income/commission conversions, bind broker sync destinations and checkpoints to accounts/portfolios, preserve futures hedge sides, and establish cash-flow/cost-basis completeness. The broader refresh, calibration, regional sectors, historical OHLC provenance and active-portfolio AI scope findings also remain open. Existing AI generation and chat functionality are retained.

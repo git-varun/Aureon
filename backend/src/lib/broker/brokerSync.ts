@@ -18,6 +18,7 @@ export interface BrokerRow {
   avg_price: number;
   name: string;
   asset_class: string;
+  isin?: string;
 }
 
 export interface SyncResult {
@@ -85,6 +86,10 @@ export async function syncBrokerSnapshot(tx: Tx, portfolioId: string, broker: st
       // broker sync now knows (e.g. a stablecoin synced before "stablecoin"
       // was a distinct asset_class from "crypto").
       await tx.asset.update({ where: { symbol }, data: { assetClass: rowAssetClass, updatedAt: new Date() } });
+    }
+    if (row.isin) {
+      const metadata = asset?.metadata && typeof asset.metadata === 'object' && !Array.isArray(asset.metadata) ? asset.metadata : {};
+      await tx.asset.update({where:{symbol},data:{metadata:{...metadata,isin:row.isin}}});
     }
 
     const existing = await tx.transaction.findFirst({
@@ -178,6 +183,7 @@ export async function syncGrowwHoldings(tx: Tx, portfolioId: string, holdings: G
       avg_price: Number(h.average_price ?? 0),
       name: rawSymbol,
       asset_class: "equity",
+      ...(typeof h.isin === 'string' && /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(h.isin) ? {isin:h.isin} : {}),
     });
   }
   return syncBrokerSnapshot(tx, portfolioId, "groww", rows);
@@ -448,9 +454,9 @@ async function importBrokerEvents(
 /** Futures realized PnL / funding fee / commission / other income events
  * (kind="broker_income"). Every incomeType Binance sends is imported
  * unfiltered — generatePortfolioSnapshot decides which types count toward
- * displayed P&L, not ingestion. price is always 1 since quantity is already
- * in the settlement asset's own units (e.g. USDT), not a coin quantity
- * needing a price to value. */
+ * displayed P&L, not ingestion. Legacy price=1 marks settlement asset units;
+ * it is not a historical USD quote. transactionPolicy hides that marker for
+ * non-stablecoin income until a dated conversion is available. */
 export async function importBrokerIncome(
   tx: Tx,
   portfolioId: string,
@@ -934,7 +940,7 @@ export async function backfillBinanceSpot(portfolioId: string, client: BinanceCl
     trades_imported: tradesImportedTotal,
     scope: "spot_only",
     note:
-      "Covers Binance Spot trade history only — Futures trade history is not backfilled (Binance API limitation; no read path consumes futures trade history today).",
+      "Checks discovered Binance Spot pairs only. Lifetime coverage is unverified; sold/delisted pairs may be missing, non-stablecoin quote trades are not imported, and futures history uses separate unimplemented backfill streams.",
   };
 }
 
@@ -980,6 +986,6 @@ export async function getBinanceBackfillStatus(portfolioId: string): Promise<Rec
     trades_imported: rows.reduce((sum, r) => sum + r.trades_imported, 0),
     symbols: rows.map((r) => ({ symbol: r.symbol, done: r.done, trades_fetched: r.trades_fetched, trades_imported: r.trades_imported })),
     scope: "spot_only",
-    note: "Covers Binance Spot only — Futures trade history is not backfilled (Binance API limitation).",
+    note: "Discovered Spot pairs only; lifetime coverage unverified. Completed pairs are skipped on rerun. Futures and other event streams are not covered.",
   };
 }

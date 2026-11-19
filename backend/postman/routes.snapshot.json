@@ -35,8 +35,18 @@
     "file": "routes/ai/ai.ts"
   },
   {
+    "method": "GET",
+    "fullPath": "/api/v1/analytics/ai/jobs/:id",
+    "file": "routes/ai/ai.ts"
+  },
+  {
     "method": "POST",
     "fullPath": "/api/v1/analytics/ai/news/batch",
+    "file": "routes/ai/ai.ts"
+  },
+  {
+    "method": "GET",
+    "fullPath": "/api/v1/analytics/ai/provider",
     "file": "routes/ai/ai.ts"
   },
   {
@@ -56,7 +66,22 @@
   },
   {
     "method": "GET",
+    "fullPath": "/api/v1/analytics/decisions/history",
+    "file": "routes/ai/ai.ts"
+  },
+  {
+    "method": "GET",
+    "fullPath": "/api/v1/analytics/decisions/metrics",
+    "file": "routes/ai/ai.ts"
+  },
+  {
+    "method": "GET",
     "fullPath": "/api/v1/assets",
+    "file": "routes/market/assets.ts"
+  },
+  {
+    "method": "GET",
+    "fullPath": "/api/v1/assets/:symbol/analyst-signals",
     "file": "routes/market/assets.ts"
   },
   {
@@ -72,6 +97,21 @@
   {
     "method": "GET",
     "fullPath": "/api/v1/assets/:symbol/quote",
+    "file": "routes/market/assets.ts"
+  },
+  {
+    "method": "POST",
+    "fullPath": "/api/v1/assets/:symbol/refresh",
+    "file": "routes/market/assets.ts"
+  },
+  {
+    "method": "GET",
+    "fullPath": "/api/v1/assets/:symbol/statements/:type",
+    "file": "routes/market/assets.ts"
+  },
+  {
+    "method": "GET",
+    "fullPath": "/api/v1/assets/:symbol/technicals",
     "file": "routes/market/assets.ts"
   },
   {
@@ -231,6 +271,21 @@
   },
   {
     "method": "GET",
+    "fullPath": "/api/v1/market/context",
+    "file": "routes/market/market.ts"
+  },
+  {
+    "method": "GET",
+    "fullPath": "/api/v1/market/crypto-context",
+    "file": "routes/market/market.ts"
+  },
+  {
+    "method": "GET",
+    "fullPath": "/api/v1/market/fx-rates",
+    "file": "routes/market/market.ts"
+  },
+  {
+    "method": "GET",
     "fullPath": "/api/v1/market/indices",
     "file": "routes/market/market.ts"
   },
@@ -260,8 +315,18 @@
     "file": "routes/market/sectors.ts"
   },
   {
+    "method": "GET",
+    "fullPath": "/api/v1/market/status",
+    "file": "routes/market/market.ts"
+  },
+  {
     "method": "POST",
     "fullPath": "/api/v1/market/symbols/:symbol/backfill",
+    "file": "routes/market/market.ts"
+  },
+  {
+    "method": "GET",
+    "fullPath": "/api/v1/market/symbols/:symbol/backfill/:taskId",
     "file": "routes/market/market.ts"
   },
   {
@@ -301,7 +366,22 @@
   },
   {
     "method": "GET",
+    "fullPath": "/api/v1/market/themes/:themeId/recommendations",
+    "file": "routes/market/themes.ts"
+  },
+  {
+    "method": "POST",
+    "fullPath": "/api/v1/market/themes/:themeId/refresh",
+    "file": "routes/market/themes.ts"
+  },
+  {
+    "method": "GET",
     "fullPath": "/api/v1/market/themes/:themeId/signals",
+    "file": "routes/market/themes.ts"
+  },
+  {
+    "method": "POST",
+    "fullPath": "/api/v1/market/themes/generate",
     "file": "routes/market/themes.ts"
   },
   {
@@ -357,6 +437,11 @@
   {
     "method": "GET",
     "fullPath": "/api/v1/news/:symbol",
+    "file": "routes/news/news.ts"
+  },
+  {
+    "method": "POST",
+    "fullPath": "/api/v1/news/:symbol/refresh",
     "file": "routes/news/news.ts"
   },
   {
@@ -430,8 +515,23 @@
     "file": "routes/portfolio/imports.ts"
   },
   {
+    "method": "GET",
+    "fullPath": "/api/v1/portfolio/portfolios/:id/import/ai-review/:runId",
+    "file": "routes/portfolio/imports.ts"
+  },
+  {
     "method": "POST",
     "fullPath": "/api/v1/portfolio/portfolios/:id/import/cdsl",
+    "file": "routes/portfolio/imports.ts"
+  },
+  {
+    "method": "POST",
+    "fullPath": "/api/v1/portfolio/portfolios/:id/import/cdsl/ai-commit",
+    "file": "routes/portfolio/imports.ts"
+  },
+  {
+    "method": "POST",
+    "fullPath": "/api/v1/portfolio/portfolios/:id/import/cdsl/ocr-preview",
     "file": "routes/portfolio/imports.ts"
   },
   {
@@ -452,6 +552,11 @@
   {
     "method": "GET",
     "fullPath": "/api/v1/portfolio/portfolios/:id/import/history",
+    "file": "routes/portfolio/imports.ts"
+  },
+  {
+    "method": "GET",
+    "fullPath": "/api/v1/portfolio/portfolios/:id/import/history/:runId/review",
     "file": "routes/portfolio/imports.ts"
   },
   {

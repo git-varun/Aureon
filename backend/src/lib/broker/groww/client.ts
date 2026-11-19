@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { GrowwAuthError, RateLimitError } from "../../errors";
+import { GrowwAuthError, RateLimitError, ProviderError } from "../../errors";
 
 const BASE_URL = "https://api.groww.in/v1";
 
@@ -8,6 +8,22 @@ export interface GrowwHolding {
   quantity?: number;
   average_price?: number;
   [key: string]: unknown;
+}
+
+/** Reject unavailable/malformed snapshots before reconciliation can remove holdings. */
+export function parseGrowwHoldings(body: unknown): GrowwHolding[] {
+  const response = body as {status?: unknown; payload?: {holdings?: unknown}} | null;
+  if (response?.status !== "SUCCESS" || !Array.isArray(response.payload?.holdings)) {
+    throw new ProviderError("Groww did not return a confirmed holdings snapshot; existing holdings were preserved");
+  }
+  for (const row of response.payload.holdings) {
+    if (!row || typeof row !== "object" || typeof row.trading_symbol !== "string" || !row.trading_symbol.trim()
+      || typeof row.quantity !== "number" || !Number.isFinite(row.quantity) || row.quantity < 0
+      || typeof row.average_price !== "number" || !Number.isFinite(row.average_price) || row.average_price < 0) {
+      throw new ProviderError("Groww returned an invalid holding; existing holdings were preserved");
+    }
+  }
+  return response.payload.holdings;
 }
 
 async function extractGrowwError(res: Response): Promise<string> {
@@ -91,8 +107,7 @@ export class GrowwClient {
 
     // Real response shape is {"status": "SUCCESS", "payload": {"holdings": [...]}}
     // — the list is nested under "payload", not top-level.
-    const body = (await res.json()) as { payload?: { holdings?: GrowwHolding[] } };
-    return body.payload?.holdings ?? [];
+    return parseGrowwHoldings(await res.json());
   }
 
   async healthCheck(): Promise<boolean> {

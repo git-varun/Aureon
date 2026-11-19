@@ -772,6 +772,32 @@ test('retirement transaction quantities preserve the reported fractional units',
  await expect(page.locator('.transaction-ledger').getByText('12.3456',{exact:true})).toBeVisible();
 });
 
+test('source income is read-only and shows unknown monetary conversion explicitly',async({page})=>{
+ await fixture(page);
+ await page.route('**/api/v1/portfolio/portfolios/*/transactions',route=>route.fulfill({json:[{id:'source-income',symbol:'BTC-USD',transaction_type:'FUNDING_FEE',quantity:-0.00123456,price:null,transaction_date:'2026-11-18',broker:'binance',kind:'broker_income',read_only:true,settlement_asset:'BTC',valuation_status:'unavailable',valuation_note:'Settlement asset units; historical monetary conversion unavailable'}]}));
+ await page.goto('/transactions');
+ await expect(page.getByText('Unvalued',{exact:true})).toBeVisible();
+ await expect(page.locator('.transaction-ledger')).toContainText('Synced');
+ await expect(page.getByText('-0.00123456',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Edit transaction',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Delete transaction',exact:true})).toHaveCount(0);
+});
+
+test('portfolio activity requests real events and keeps unconverted income unvalued',async({page})=>{
+ await fixture(page);
+ let excludedSnapshots=false;
+ await page.route('**/api/v1/portfolio/portfolios/*/transactions?**',route=>{
+  excludedSnapshots=new URL(route.request().url()).searchParams.get('exclude_snapshots')==='true';
+  return route.fulfill({json:[{id:'income',symbol:'BTC-USD',transaction_type:'FUNDING_FEE',quantity:-0.001,price:null,currency:'USD',kind:'broker_income',broker:'binance',valuation_note:'Historical conversion unavailable',transaction_date:'2026-11-18'}]});
+ });
+ await page.goto('/portfolio');
+ const activity=page.locator('#portfolio-portfolio-activity');
+ await expect(activity.getByText('Unvalued',{exact:true})).toBeVisible();
+ await expect(activity).toContainText('FUNDING FEE');
+ await expect(activity).not.toContainText('$0');
+ expect(excludedSnapshots).toBe(true);
+});
+
 test('Decisions groups missing history separately from tracked retirement and derivative signals',async({page})=>{
  await fixture(page);
  await page.route('**/api/v1/recommendation/recommendations/generate',route=>route.fulfill({json:{count:2,signals_count:3,limited_count:2,message:'Available evidence; missing context disclosed.',skipped:[{symbol:'AAPL',name:'Apple',code:'history_missing',reason:'11 daily closes; RSI needs 15.'}],tracked:[{symbol:'NPS-FIXTURE',name:'Retirement account',reason:'Statement-valued holding.'}],technical_only:[{symbol:'BTCUSDT-USDM',name:'Bitcoin futures',reason:'Technical signals; margin-aware review required.'}]}}));

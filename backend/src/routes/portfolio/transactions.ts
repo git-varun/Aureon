@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
-import { NotFoundError, RequestValidationError } from "../../lib/errors";
+import { NotFoundError, RequestValidationError, ConflictError } from "../../lib/errors";
+import {isAuthoritativeTransaction, hasUnvaluedIncome} from "../../lib/transactionPolicy";
 import { requireUuidParam } from "../../lib/validation";
 import { ensureAssetExists } from "../../lib/assets";
 import { recalculatePosition } from "../../lib/positions";
@@ -19,7 +20,12 @@ function serializeTransaction(t: Transaction, currency: string | null) {
     symbol: t.symbol,
     transaction_type: t.transactionType,
     quantity: Number(t.quantity),
-    price: Number(t.price),
+    price: hasUnvaluedIncome(t) ? null : Number(t.price),
+    read_only: isAuthoritativeTransaction(t),
+    valuation_status: hasUnvaluedIncome(t) ? 'unavailable' : 'recorded',
+    valuation_note: hasUnvaluedIncome(t) ? 'Settlement asset units; historical monetary conversion unavailable' : null,
+    settlement_asset: t.kind === 'broker_income' ? t.symbol.replace(/-USD$/, '') : null,
+    wallet: t.wallet,
     transaction_date: t.transactionDate,
     fees: Number(t.fees),
     taxes: Number(t.taxes),
@@ -32,6 +38,8 @@ function serializeTransaction(t: Transaction, currency: string | null) {
     currency,
   };
 }
+
+const MANUAL_TRANSACTION_TYPES = new Set(["BUY", "SELL", "DIVIDEND", "INTEREST", "BONUS", "SPLIT", "VALUATION"]);
 
 interface TransactionCreateBody {
   symbol?: unknown;
@@ -48,12 +56,12 @@ interface TransactionCreateBody {
 
 function validateCreateBody(body: TransactionCreateBody): string | null {
   if (typeof body.symbol !== "string" || body.symbol.length < 1) return "symbol is required";
-  if (typeof body.transaction_type !== "string" || body.transaction_type.length < 1) return "transaction_type is required";
-  if (typeof body.quantity !== "number" || !(body.quantity > 0)) return "quantity must be > 0";
-  if (typeof body.price !== "number" || !(body.price >= 0)) return "price must be >= 0";
+  if (typeof body.transaction_type !== "string" || !MANUAL_TRANSACTION_TYPES.has(body.transaction_type.trim().toUpperCase())) return "Unsupported transaction_type";
+  if (typeof body.quantity !== "number" || !Number.isFinite(body.quantity) || !(body.quantity > 0)) return "quantity must be > 0";
+  if (typeof body.price !== "number" || !Number.isFinite(body.price) || !(body.price >= 0)) return "price must be >= 0";
   if (typeof body.transaction_date !== "string" || Number.isNaN(Date.parse(body.transaction_date))) return "transaction_date is required";
-  if (body.fees !== undefined && (typeof body.fees !== "number" || body.fees < 0)) return "fees must be >= 0";
-  if (body.taxes !== undefined && (typeof body.taxes !== "number" || body.taxes < 0)) return "taxes must be >= 0";
+  if (body.fees !== undefined && (typeof body.fees !== "number" || !Number.isFinite(body.fees) || body.fees < 0)) return "fees must be >= 0";
+  if (body.taxes !== undefined && (typeof body.taxes !== "number" || !Number.isFinite(body.taxes) || body.taxes < 0)) return "taxes must be >= 0";
   return null;
 }
 
@@ -117,7 +125,7 @@ transactionsRouter.get("/:id/transactions", async (req, res) => {
   const take = limit && Number.isFinite(limit) ? limit : undefined;
 
   const txns = await prisma.transaction.findMany({
-    where: { portfolioId: portfolio.id },
+    where: { portfolioId: portfolio.id, ...(req.query.exclude_snapshots === 'true' ? {kind:{not:'broker_snapshot'}} : {}) },
     orderBy: { transactionDate: take ? "desc" : "asc" },
     ...(take ? { take } : {}),
   });
@@ -199,12 +207,12 @@ interface TransactionUpdateBody {
 
 function validateUpdateBody(body: TransactionUpdateBody): string | null {
   if (body.symbol !== undefined && (typeof body.symbol !== "string" || body.symbol.length < 1)) return "symbol must be a non-empty string";
-  if (body.transaction_type !== undefined && (typeof body.transaction_type !== "string" || body.transaction_type.length < 1)) return "transaction_type must be a non-empty string";
-  if (body.quantity !== undefined && (typeof body.quantity !== "number" || !(body.quantity > 0))) return "quantity must be > 0";
-  if (body.price !== undefined && (typeof body.price !== "number" || !(body.price >= 0))) return "price must be >= 0";
+  if (body.transaction_type !== undefined && (typeof body.transaction_type !== "string" || !MANUAL_TRANSACTION_TYPES.has(body.transaction_type.trim().toUpperCase()))) return "Unsupported transaction_type";
+  if (body.quantity !== undefined && (typeof body.quantity !== "number" || !Number.isFinite(body.quantity) || !(body.quantity > 0))) return "quantity must be > 0";
+  if (body.price !== undefined && (typeof body.price !== "number" || !Number.isFinite(body.price) || !(body.price >= 0))) return "price must be >= 0";
   if (body.transaction_date !== undefined && (typeof body.transaction_date !== "string" || Number.isNaN(Date.parse(body.transaction_date)))) return "transaction_date must be a valid date";
-  if (body.fees !== undefined && (typeof body.fees !== "number" || body.fees < 0)) return "fees must be >= 0";
-  if (body.taxes !== undefined && (typeof body.taxes !== "number" || body.taxes < 0)) return "taxes must be >= 0";
+  if (body.fees !== undefined && (typeof body.fees !== "number" || !Number.isFinite(body.fees) || body.fees < 0)) return "fees must be >= 0";
+  if (body.taxes !== undefined && (typeof body.taxes !== "number" || !Number.isFinite(body.taxes) || body.taxes < 0)) return "taxes must be >= 0";
   return null;
 }
 
@@ -219,6 +227,7 @@ transactionsRouter.put("/:id/transactions/:txnId", async (req, res) => {
   const existing = await prisma.transaction.findUnique({ where: { id: req.params.txnId } });
   if (!existing) throw new NotFoundError("Transaction not found");
   if (existing.portfolioId !== req.params.id) throw new NotFoundError("Transaction not found in this portfolio");
+  if (isAuthoritativeTransaction(existing)) throw new ConflictError("Source transaction is read-only. Reconcile corrections against the source statement or broker.");
 
   const oldSymbol = existing.symbol;
   const newSymbol = typeof body.symbol === "string" ? body.symbol.toUpperCase().trim() : undefined;
@@ -265,6 +274,7 @@ transactionsRouter.delete("/:id/transactions/:txnId", async (req, res) => {
   const existing = await prisma.transaction.findUnique({ where: { id: req.params.txnId } });
   if (!existing) throw new NotFoundError("Transaction not found");
   if (existing.portfolioId !== req.params.id) throw new NotFoundError("Transaction not found in this portfolio");
+  if (isAuthoritativeTransaction(existing)) throw new ConflictError("Source transaction is read-only. Reconcile corrections against the source statement or broker.");
 
   const deleted = await prisma.$transaction(async (tx) => {
     await tx.transaction.delete({ where: { id: existing.id } });

@@ -74,7 +74,7 @@ export default function Portfolio() {
   // cascades to it.
   const { data: recentActivity } = useQuery({
     queryKey: ['portfolio', activePortfolioId, 'transactions', 'recent', RECENT_ACTIVITY_LIMIT],
-    queryFn: () => apiService.listTransactions(activePortfolioId, { limit: RECENT_ACTIVITY_LIMIT }),
+    queryFn: () => apiService.listTransactions(activePortfolioId, { limit: RECENT_ACTIVITY_LIMIT, exclude_snapshots: true }),
     enabled: !!activePortfolioId,
     staleTime: 10000,
   });

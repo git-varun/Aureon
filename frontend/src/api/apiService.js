@@ -90,9 +90,9 @@ export const apiService = {
         return handleRequest(API.get(`/portfolio/portfolios/${pid}/positions`));
     },
 
-    listTransactions: (portfolioId, { limit } = {}) => {
+    listTransactions: (portfolioId, { limit, exclude_snapshots } = {}) => {
         const pid = portfolioId || getPortfolioId();
-        return handleRequest(API.get(`/portfolio/portfolios/${pid}/transactions`, { params: limit ? { limit } : undefined }));
+        return handleRequest(API.get(`/portfolio/portfolios/${pid}/transactions`, { params: { ...(limit ? {limit} : {}), ...(exclude_snapshots ? {exclude_snapshots:true} : {}) } }));
     },
 
     createTransaction: (portfolioId, payload) => {

@@ -1,5 +1,7 @@
 # Full application flow audit — 19 November 2026
 
+Follow-up: [financial integrity stabilization and current verification](/Users/rishav/Documents/ChatGPT/Aureon/implementation/docs/reviews/2026-11-19-financial-integrity-stabilization.md). Findings below describe the audited baseline; the follow-up identifies completed fixes and remaining work.
+
 ## Scope and evidence
 
 Reviewed Binance, Groww, crypto, stocks, mutual funds, EPF, NPS, Market, Terminal and their shared portfolio, imports, jobs, AI, watchlist, history and valuation paths. Baseline: `c8075c8`. This is a review of the current local application and implementation, not certification that every external account's lifetime history is complete.

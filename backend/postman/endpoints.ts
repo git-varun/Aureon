@@ -1,7 +1,7 @@
 // backend/postman/endpoints.ts
 //
 // Declarative inventory of every registered API route (see
-// routes.snapshot.json, 131 entries) as a Postman/curl-friendly Endpoint
+// routes.snapshot.json, 152 entries) as a Postman/curl-friendly Endpoint
 // object. `path` uses {{var}} placeholders instead of Express's :param
 // syntax. body/query shapes were derived by reading each route handler's
 // req.body/req.query usage and RequestValidationError checks — see
@@ -148,7 +148,13 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "GET", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/snapshot", folder: "positions", name: "Get snapshot", expectStatus: [200] },
   { method: "POST", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/snapshot", folder: "positions", name: "Regenerate snapshot", expectStatus: [200] },
 
+  { method: "GET", path: "/api/v1/market/symbols/{{symbol}}/backfill/{{taskId}}", folder: "market", name: "Get price history job status", expectStatus: [200, 404] },
+
   // --- imports ---
+  { method: "POST", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/import/cdsl/ocr-preview", folder: "imports", name: "Preview CAS extraction", manual: true, expectStatus: [200] },
+  { method: "POST", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/import/cdsl/ai-commit", folder: "imports", name: "Commit reviewed CAS history", manual: true, expectStatus: [200] },
+  { method: "GET", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/import/ai-review/{{aiGenerationId}}", folder: "imports", name: "Get saved CAS extraction", expectStatus: [200, 404] },
+  { method: "GET", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/import/history/{{importRunId}}/review", folder: "imports", name: "Get source statement review", expectStatus: [200, 404] },
   { method: "POST", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/import", folder: "imports", name: "Import transactions file", manual: true, expectStatus: [200] },
   { method: "POST", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/import/cdsl", folder: "imports", name: "Import CDSL CAS", manual: true, expectStatus: [200] },
   { method: "POST", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/import/epf", folder: "imports", name: "Import EPF statement", manual: true, expectStatus: [200] },
@@ -169,9 +175,9 @@ export const ENDPOINTS: Endpoint[] = [
   // --- transactions ---
   { method: "GET", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/transactions", folder: "transactions", name: "List transactions", expectStatus: [200] },
   { method: "POST", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/transactions", folder: "transactions", name: "Create transaction", body: { symbol: "AAPL", transaction_type: "BUY", quantity: 10, price: 150.5, transaction_date: "2026-01-01T00:00:00Z", fees: 0, taxes: 0 }, expectStatus: [201] },
-  { method: "DELETE", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/transactions/{{txnId}}", folder: "transactions", name: "Delete transaction", expectStatus: [200, 404] },
+  { method: "DELETE", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/transactions/{{txnId}}", folder: "transactions", name: "Delete transaction", expectStatus: [200, 404, 409] },
   { method: "GET", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/transactions/{{txnId}}", folder: "transactions", name: "Get transaction", expectStatus: [200, 404] },
-  { method: "PUT", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/transactions/{{txnId}}", folder: "transactions", name: "Update transaction", body: { quantity: 12, price: 155 }, expectStatus: [200, 404] },
+  { method: "PUT", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/transactions/{{txnId}}", folder: "transactions", name: "Update transaction", body: { quantity: 12, price: 155 }, expectStatus: [200, 404, 409] },
   { method: "GET", path: "/api/v1/portfolio/portfolios/{{portfolioId}}/transactions/broker-coverage", folder: "transactions", name: "Get broker transaction coverage", expectStatus: [200] },
 
   // --- jobs ---

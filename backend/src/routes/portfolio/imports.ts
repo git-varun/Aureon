@@ -1,7 +1,7 @@
 import {previewStatementWithClaude,commitStatementReview,loadStatementReview} from "../../lib/importers/statementAi";
 import {previewRetirementHistory,persistRetirementHistory} from "../../lib/importers/retirementHistory";
 import {createHash} from "node:crypto";
-import { Router, type Request } from "express";
+import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
 import { NotFoundError, ValidationError, RequestValidationError } from "../../lib/errors";
@@ -360,8 +360,7 @@ importsRouter.get("/:id/import/ai-review/:runId",async(req,res)=>{
 });
 
 // NPS/EPF support a read-only preview before any ImportRun or ledger write.
-for (const source of ["nps","epf"] as const) {
-  importsRouter.post(`/:id/import/${source}`, upload.single("file"), async (req:Request<{id:string}>,res)=>{
+const importRetirementStatement = (source: "nps" | "epf") => async (req:Request<{id:string}>,res:Response)=>{
     requireUuidParam(req.params.id,"portfolio_id");
     const portfolio=await findPortfolioOrThrow(req.params.id);
     if(!req.file)throw new RequestValidationError("file is required");
@@ -378,8 +377,9 @@ for (const source of ["nps","epf"] as const) {
       return {rowsCommitted:result.holdings_imported+result.transactions_committed,rowsSkipped:result.transactions_skipped+result.older_snapshots_skipped,result};
     });
     res.json(result);
-  });
-}
+};
+importsRouter.post("/:id/import/nps", upload.single("file"), importRetirementStatement("nps"));
+importsRouter.post("/:id/import/epf", upload.single("file"), importRetirementStatement("epf"));
 
 // ── POST /:id/manual-assets ─────────────────────────────────────────────
 interface ManualAssetBody {

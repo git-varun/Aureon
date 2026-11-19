@@ -36,7 +36,7 @@ const txnDate = txn => txn.transaction_date ? String(txn.transaction_date).slice
 const FUTURES_SYMBOL_SUFFIXES = ['-USDM', '-COINM'];
 const isSyncedTxn = txn => {
   const kind = (txn.kind || '').toLowerCase();
-  if (kind === 'broker_trade' || kind === 'broker_snapshot' || kind === 'statement_trade' || kind === 'epf_transfer') return true;
+  if (txn.read_only || kind.startsWith('broker_') || kind === 'statement_trade' || kind === 'epf_transfer' || ['nps','epf'].includes(txn.broker)) return true;
   return FUTURES_SYMBOL_SUFFIXES.some(s => (txn.symbol || '').toUpperCase().endsWith(s));
 };
 /* method = how the row entered the ledger; broker = who it's with. Shown together as one "Origin" cell. */
@@ -189,8 +189,8 @@ function LedgerRow({ txn, onEdit, onDelete }) {
       <span style={{ fontFamily:'var(--font-mono)', fontSize:12.5, color:'var(--ink-20)', textAlign:'right' }}>
         {txn.price != null ? fmtMoney(txn.price) : '—'}
       </span>
-      <span style={{ fontFamily:'var(--font-mono)', fontSize:12.5, color:'var(--ink-10)', textAlign:'right', fontWeight:500 }}>
-        {value != null ? fmtMoney(value) : '—'}
+      <span title={txn.valuation_note || undefined} style={{ fontFamily:'var(--font-mono)', fontSize:12.5, color:'var(--ink-10)', textAlign:'right', fontWeight:500 }}>
+        {value != null ? fmtMoney(value) : txn.valuation_status === 'unavailable' ? 'Unvalued' : '—'}
       </span>
       <span style={{ fontFamily:'var(--font-mono)', fontSize:11.5, textAlign:'right', color:(txn.fees||0)>0?'var(--crimson-500)':'var(--ink-60,#3a3e46)' }}>
         {(txn.fees||0)>0 ? fmtMoney(txn.fees) : '—'}
@@ -201,7 +201,7 @@ function LedgerRow({ txn, onEdit, onDelete }) {
       <span style={{ fontSize:11.5, color:'var(--ink-40)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }} title={txn.notes||''}>{txn.notes || '—'}</span>
       {synced ? (
         <div style={{ display:'flex', justifyContent:'flex-end', opacity:hov?1:0, transition:'opacity 80ms' }}>
-          <span title={`Synced from ${txn.broker || 'broker'} — managed automatically`} style={{ fontSize:10, color:'var(--ink-40)', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)', borderRadius:5, padding:'3px 7px', whiteSpace:'nowrap', cursor:'default' }}>
+          <span title={`Source record from ${txn.broker || 'broker'} — editing is disabled`} style={{ fontSize:10, color:'var(--ink-40)', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)', borderRadius:5, padding:'3px 7px', whiteSpace:'nowrap', cursor:'default' }}>
             Synced
           </span>
         </div>

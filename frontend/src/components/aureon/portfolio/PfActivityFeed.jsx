@@ -27,10 +27,11 @@ export function PfActivityFeed({ txns, onViewAll }) {
       <div style={{ maxHeight:400, overflowY:'auto' }}>
       {rows.map((t, idx) => {
         const txnType = (t.transaction_type || t.type || 'BUY').toUpperCase();
-        const s = TXN_STYLE[txnType] || TXN_STYLE.BUY;
-        const gross = t.amount != null ? t.amount : ((t.quantity || t.qty || 0) * (t.price || 0));
-        const inflow = txnType === 'SELL' || txnType === 'DIVIDEND';
-        const fmtGross = fmt(gross, t.currency || 'INR', { compact: true });
+        const s = TXN_STYLE[txnType] || {bg:'rgba(255,255,255,0.05)',col:'var(--ink-30)',lbl:txnType.replaceAll('_',' ')};
+        const quantity = t.quantity ?? t.qty;
+        const gross = t.amount ?? (quantity != null && t.price != null ? quantity * t.price : null);
+        const inflow = t.kind === 'broker_income' ? Number(quantity) > 0 : ['SELL','DIVIDEND','INTEREST'].includes(txnType);
+        const fmtGross = gross == null ? 'Unvalued' : fmt(Math.abs(gross), t.currency || 'INR', { compact: true });
         const ticker = t.symbol || t.ticker || '—';
         const name   = t.name || t.notes || ticker;
         const broker = t.broker || t.source || '—';
@@ -46,7 +47,7 @@ export function PfActivityFeed({ txns, onViewAll }) {
               </div>
               <span style={{ fontSize:10.5, color:'var(--ink-50)' }}>{broker} · {date}</span>
             </div>
-            <span style={{ fontFamily:'var(--font-mono)', fontSize:12.5, color:inflow?'var(--sage-500)':'var(--crimson-500)', fontWeight:500 }}>{inflow?'+':'−'}{fmtGross}</span>
+            <span title={t.valuation_note || undefined} style={{ fontFamily:'var(--font-mono)', fontSize:12.5, color:gross == null?'var(--ink-40)':inflow?'var(--sage-500)':'var(--crimson-500)', fontWeight:500 }}>{gross == null ? '' : inflow?'+':'−'}{fmtGross}</span>
             <span style={{ fontSize:10, color:'var(--ink-50)', padding:'1px 5px', borderRadius:3, border:'1px solid rgba(255,255,255,0.06)', textAlign:'center' }}>{region}</span>
           </div>
         );
