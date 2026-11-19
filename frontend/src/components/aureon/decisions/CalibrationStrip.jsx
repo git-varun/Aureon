@@ -114,12 +114,12 @@ const CONTAINER_STYLE = {
 };
 
 const bandRate = (band) => {
-    if (!band || band.total_recommendations === 0) return '—';
+    if (band?.win_rate == null || !band.evaluated_outcomes) return '—';
     return `${Math.round(band.win_rate * 100)}%`;
 };
 
 const bandColor = (band) => {
-    if (!band || band.total_recommendations === 0) return 'var(--ink-40)';
+    if (band?.win_rate == null || !band.evaluated_outcomes) return 'var(--ink-40)';
     const r = band.win_rate;
     return r >= 0.7 ? 'var(--sage-500)' : r >= 0.5 ? 'var(--aurum-100)' : 'var(--crimson-500)';
 };
@@ -147,7 +147,11 @@ function CalibrationStrip() {
         );
     }
 
+    if (calibQuery.error) return <div role="alert" style={CONTAINER_STYLE}>Calibration unavailable. <button onClick={()=>calibQuery.refetch()}>Retry</button></div>;
     const cal = calibQuery.data ?? null;
+    if (!cal || !Object.values(cal).some(band=>band.evaluated_outcomes > 0)) {
+        return <div style={CONTAINER_STYLE}>No evaluated outcomes yet. Calibration will appear when applied recommendations have recorded realized outcomes.</div>;
+    }
 
     return (
         <div style={CONTAINER_STYLE}>
@@ -163,17 +167,17 @@ function CalibrationStrip() {
             <div style={{ display: 'flex', gap: 22, alignItems: 'flex-end' }}>
                 <MetricCol
                     label="High confidence"
-                    value={`${bandRate(cal?.high)} · ${cal?.high?.total_recommendations ?? 0} records`}
+                    value={`${bandRate(cal?.high)} · ${cal?.high?.evaluated_outcomes ?? 0} evaluated outcomes`}
                     valueStyle={{ fontSize: 15, color: bandColor(cal?.high) }}
                 />
                 <MetricCol
                     label="Med confidence"
-                    value={`${bandRate(cal?.medium)} · ${cal?.medium?.total_recommendations ?? 0} records`}
+                    value={`${bandRate(cal?.medium)} · ${cal?.medium?.evaluated_outcomes ?? 0} evaluated outcomes`}
                     valueStyle={{ fontSize: 14, color: bandColor(cal?.medium) }}
                 />
                 <MetricCol
                     label="Low confidence"
-                    value={`${bandRate(cal?.low)} · ${cal?.low?.total_recommendations ?? 0} records`}
+                    value={`${bandRate(cal?.low)} · ${cal?.low?.evaluated_outcomes ?? 0} evaluated outcomes`}
                     valueStyle={{ fontSize: 14, color: bandColor(cal?.low) }}
                 />
                 {settling > 0 && (
@@ -185,7 +189,7 @@ function CalibrationStrip() {
                 )}
             </div>
 
-            <details className="research-note"><summary>Scope and calculation</summary><p>Global saved recommendations, grouped by confidence. Record counts include all statuses; rates use applied recommendations and recorded realized impact. Missing outcomes count as zero in this existing calculation. This is not a fixed-horizon historical backtest.</p>{calibQuery.error && <p role="alert">Calibration unavailable. <button onClick={()=>calibQuery.refetch()}>Retry</button></p>}</details>
+            <details className="research-note"><summary>Scope and calculation</summary><p>Global saved recommendations, grouped by confidence. Rates use only applied recommendations with recorded realized impact. Missing outcomes are excluded. This is not a fixed-horizon historical backtest.</p>{calibQuery.error && <p role="alert">Calibration unavailable. <button onClick={()=>calibQuery.refetch()}>Retry</button></p>}</details>
             {/* Spacer */}
             <div style={{ flex: 1 }} />
 

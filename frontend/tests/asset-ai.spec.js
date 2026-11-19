@@ -941,3 +941,40 @@ test('Decision views support keyboard navigation and preserve AI access on mobil
     await page.getByRole('tab',{name:'History',exact:true}).press('Home');
     await expect(page).toHaveURL(/tab=recommendations/);
 });
+
+test('Decision empty states never manufacture calibration, accuracy or token usage',async({page})=>{
+    await fixture(page);
+    await page.route('**/api/v1/intelligence/calibration',r=>r.fulfill({json:{high:{total_recommendations:21,evaluated_outcomes:0,win_rate:null,average_return:null},medium:{total_recommendations:0,evaluated_outcomes:0,win_rate:null,average_return:null},low:{total_recommendations:0,evaluated_outcomes:0,win_rate:null,average_return:null}}}));
+    await page.route('**/api/v1/analytics/decisions/metrics',r=>r.fulfill({json:{rows:[],accuracy:[{days:30,samples:0,hit_rate:null,pending:0,missing_prices:0}]}}));
+    await page.route('**/api/v1/analytics/ai/usage',r=>r.fulfill({json:{total_generations:1,total_tokens:null,by_model:[{provider:'claude_cli',model:'saved-model',generation_count:1,total_tokens:null,avg_latency_ms:null}]}}));
+    await page.goto('/decisions');
+    await expect(page.getByText(/No evaluated outcomes yet/)).toBeVisible();
+    await expect(page.getByText('0% · 21 records',{exact:true})).toHaveCount(0);
+    await page.getByRole('tab',{name:'Historical Accuracy',exact:true}).click();
+    await expect(page.getByText(/No recorded recommendations to evaluate/)).toBeVisible();
+    await expect(page.getByRole('table')).toHaveCount(0);
+    await page.route('**/api/v1/analytics/decisions/metrics',r=>r.fulfill({json:{rows:[{id:'saved'}],accuracy:[{days:30,samples:0,hit_rate:null,pending:1,missing_prices:0}]}}));
+    await page.reload();
+    await expect(page.getByText(/Saved recommendations exist, but no directional outcomes/)).toBeVisible();
+    await expect(page.getByRole('table')).toHaveCount(0);
+    await page.getByRole('tab',{name:'AI Usage',exact:true}).click();
+    await expect(page.getByText(/Tokens: Not reported/)).toBeVisible();
+    await expect(page.getByRole('cell',{name:'claude_cli / saved-model',exact:true})).toBeVisible();
+});
+
+test('Data gaps shows only used sources and never treats an inactive ledger as missing trades',async({page})=>{
+    await fixture(page);
+    await page.route('**/api/v1/portfolio/sync/status',r=>r.fulfill({json:[{provider:'groww',status:'auth_required',positions_count:0,last_synced_at:null}]}));
+    await page.route('**/api/v1/portfolio/portfolios/*/transactions/broker-coverage',r=>r.fulfill({json:{}}));
+    await page.goto('/transactions');
+    await page.getByRole('button',{name:'Data gaps',exact:true}).click();
+    await expect(page.getByText(/No recorded sources to check yet/)).toBeVisible();
+    await expect(page.getByText('Never imported',{exact:true})).toHaveCount(0);
+    await page.route('**/api/v1/portfolio/sync/status',r=>r.fulfill({json:[{provider:'groww',status:'ok',positions_count:2,last_synced_at:'2026-11-19T08:00:00Z'}]}));
+    await page.route('**/api/v1/portfolio/portfolios/*/transactions/broker-coverage',r=>r.fulfill({json:{groww:'2020-01-01T00:00:00Z'}}));
+    await page.reload();
+    await page.getByRole('button',{name:'Data gaps',exact:true}).click();
+    await expect(page.getByText('Groww',{exact:true})).toBeVisible();
+    await expect(page.getByText(/^GAP/)).toHaveCount(0);
+    await expect(page.getByText('NPS',{exact:true})).toHaveCount(0);
+});

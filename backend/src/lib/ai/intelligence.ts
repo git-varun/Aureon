@@ -632,41 +632,29 @@ export async function getRulePerformance(): Promise<Record<string, RulePerforman
 
 export interface CalibrationEntry {
   total_recommendations: number;
-  win_rate: number;
-  average_return: number;
+  evaluated_outcomes: number;
+  win_rate: number | null;
+  average_return: number | null;
 }
 
-/** Port of get_confidence_calibration. */
+/** Missing realized outcomes are unknown, not zero-return observations. */
 export async function getConfidenceCalibration(): Promise<Record<string, CalibrationEntry>> {
-  const recs = await prisma.recommendations.findMany();
-
+  const recs = await prisma.recommendations.findMany({include: {recommendation_outcomes: true}});
   const bands: Record<string, typeof recs> = {
-    high: recs.filter((r) => Number(r.confidence_score) >= 0.8),
-    medium: recs.filter((r) => Number(r.confidence_score) >= 0.5 && Number(r.confidence_score) < 0.8),
-    low: recs.filter((r) => Number(r.confidence_score) < 0.5),
+    high: recs.filter(r => Number(r.confidence_score) >= 0.8),
+    medium: recs.filter(r => Number(r.confidence_score) >= 0.5 && Number(r.confidence_score) < 0.8),
+    low: recs.filter(r => Number(r.confidence_score) < 0.5),
   };
-
-  const calibration: Record<string, CalibrationEntry> = {};
-  for (const [bandName, bandRecs] of Object.entries(bands)) {
-    const tot = bandRecs.length;
-    const applied = bandRecs.filter((r) => r.status === "applied");
-    let wins = 0;
-    let totRet = 0.0;
-
-    for (const r of applied) {
-      const outcome = await prisma.recommendation_outcomes.findUnique({ where: { recommendation_id: r.id } });
-      const val = outcome && outcome.realized_impact !== null ? Number(outcome.realized_impact) : 0.0;
-      totRet += val;
-      if (val > 0.0) wins++;
-    }
-
-    const winRate = applied.length > 0 ? wins / applied.length : 0.0;
-    const avgRet = applied.length > 0 ? totRet / applied.length : 0.0;
-
-    calibration[bandName] = { total_recommendations: tot, win_rate: round4(winRate), average_return: round4(avgRet) };
-  }
-
-  return calibration;
+  return Object.fromEntries(Object.entries(bands).map(([name, rows]) => {
+    const returns = rows.filter(r => r.status === "applied" && r.recommendation_outcomes?.realized_impact != null)
+      .map(r => Number(r.recommendation_outcomes!.realized_impact)).filter(Number.isFinite);
+    return [name, {
+      total_recommendations: rows.length,
+      evaluated_outcomes: returns.length,
+      win_rate: returns.length ? round4(returns.filter(value => value > 0).length / returns.length) : null,
+      average_return: returns.length ? round4(returns.reduce((sum, value) => sum + value, 0) / returns.length) : null,
+    }];
+  }));
 }
 
 // ── Investor Health Score / Goal Progress ───────────────────────────────────

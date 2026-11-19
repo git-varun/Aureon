@@ -571,8 +571,6 @@ function TransactionDrawer({ mode, txn, onClose, onSaved }) {
 }
 
 /* ── provider gaps: broker sync recency + file-source recency, per account ── */
-const GAP_STALE_DAYS = 3;
-
 const FILE_SOURCE_ROWS = [
   { source: 'cdsl_cas', label: 'CDSL CAS',  importTab: 'cas' },
   { source: 'nps',      label: 'NPS',       importTab: 'nps' },
@@ -625,16 +623,16 @@ function ProviderGapsPanel({ portfolioId }) {
   const qc = useQueryClient();
   const [syncing, setSyncing] = useState(null);
 
-  const { data: syncStatus = [], isLoading: syncLoading } = useQuery({
+  const { data: syncStatus = [], isLoading: syncLoading, error: syncError } = useQuery({
     queryKey: ['portfolio', 'sync-status'],
     queryFn:  () => apiService.getSyncStatus(),
   });
-  const { data: runs = [], isPending: runsLoading } = useQuery({
+  const { data: runs = [], isPending: runsLoading, error: runsError } = useQuery({
     queryKey: ['portfolio', portfolioId, 'import-history'],
     queryFn:  () => apiService.getImportHistory(portfolioId),
     enabled:  !!portfolioId,
   });
-  const { data: coverage = {}, isPending: coverageLoading } = useQuery({
+  const { data: coverage = {}, isPending: coverageLoading, error: coverageError } = useQuery({
     queryKey: ['portfolio', portfolioId, 'broker-coverage'],
     queryFn:  () => apiService.getBrokerTransactionCoverage(portfolioId),
     enabled:  !!portfolioId,
@@ -657,24 +655,33 @@ function ProviderGapsPanel({ portfolioId }) {
     return <div style={{ padding:'44px 32px', textAlign:'center', color:'var(--ink-30)', fontSize:13 }}>Loading provider status…</div>;
   }
 
+  if (syncError || runsError || coverageError) {
+    return <div role="alert">Unable to load data coverage. <button onClick={()=>qc.invalidateQueries({queryKey:['portfolio']})}>Retry</button></div>;
+  }
+
   const lastImportBySource = {};
   for (const run of runs) {
+    if (!['SUCCESS','PARTIAL'].includes(run.status) || !run.rows_committed) continue;
     if (!lastImportBySource[run.source] || new Date(run.started_at) > new Date(lastImportBySource[run.source])) {
       lastImportBySource[run.source] = run.started_at;
     }
   }
 
+  const usedBrokers = syncStatus.filter(entry => coverage[entry.provider] || entry.positions_count > 0 || entry.last_synced_at || entry.status !== 'auth_required');
+  const usedFiles = FILE_SOURCE_ROWS.filter(entry => lastImportBySource[entry.source]);
+  if (!usedBrokers.length && !usedFiles.length) return <div>No recorded sources to check yet. Connect a broker or import a statement in <button onClick={()=>navigate('/settings#import-data')}>Settings</button>.</div>;
+
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
       <div style={{ fontSize:11, color:'var(--ink-40)', marginBottom:4 }}>
-        "Transaction history" is the actual gap in your recorded ledger for that broker — the last dated buy/sell it holds, not when a sync last ran. Zerodha/Groww syncs only refresh current holdings, so they can show "Never" here even when sync is healthy.
+        Coverage is based on recorded broker activity and committed statement imports. The last transaction date does not establish missing trades; holdings-only syncs do not import a complete ledger.
       </div>
 
-      {syncStatus.map(entry => {
+      {usedBrokers.map(entry => {
         const isZerodha = entry.provider === 'zerodha';
         const historyDays = daysSince(coverage[entry.provider]);
         const historyLine = `Transaction history: ${coverage[entry.provider] ? `last recorded ${gapAgeLabel(historyDays)}` : 'no recorded transactions'}`;
-        const historyGap = coverage[entry.provider] == null || historyDays > GAP_STALE_DAYS;
+        const historyGap = coverage[entry.provider] == null && entry.positions_count > 0;
 
         if (isZerodha) {
           return (
@@ -710,7 +717,7 @@ function ProviderGapsPanel({ portfolioId }) {
         );
       })}
 
-      {FILE_SOURCE_ROWS.map(({ source, label, importTab }) => {
+      {usedFiles.map(({ source, label, importTab }) => {
         const lastAt = lastImportBySource[source];
         const days = daysSince(lastAt);
         return (

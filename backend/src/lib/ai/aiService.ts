@@ -242,6 +242,9 @@ export async function executeCompletion(
   let errorMsg: string | null = null;
   let usage: FetchUsage = { prompt_tokens: null, completion_tokens: null, total_tokens: null };
 
+  if (process.env.AUREON_TEST_MOCK_AI === "true" && process.env.NODE_ENV !== "test") {
+    throw new ProviderError("Mock AI is only available in tests. Configure a real AI provider.");
+  }
   if (process.env.AUREON_TEST_MOCK_AI === "true") {
     logger.info({ operation: "ai_completion", mock: true }, "AUREON_TEST_MOCK_AI is active; returning mock completion");
     responseText = mockBriefing(featureName);

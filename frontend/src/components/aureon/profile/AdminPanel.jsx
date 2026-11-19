@@ -4,9 +4,9 @@ import {apiService} from '@/api/apiService';
 const ACTIONS = [
     {
         key: 'seed',
-        label: 'Seed Recommendations',
-        desc: 'Insert DEFAULT_FIXTURES if the recommendations table is empty.',
-        fn: () => apiService.seedRecommendations(),
+        label: 'Evaluate held assets',
+        desc: 'Generate signals and recommendations from available evidence for your holdings.',
+        fn: () => apiService.generateRecommendations(),
     },
     {
         key: 'ai',

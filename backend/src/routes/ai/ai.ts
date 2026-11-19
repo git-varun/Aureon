@@ -161,5 +161,7 @@ aiRouter.get('/analytics/decisions/history', async (_req, res) => {
   prisma.ai_generations.findMany({orderBy:{created_at:'desc'},take:100}),
   prisma.recommendations.findMany({orderBy:{updated_at:'desc'},take:100}),
  ]);
- res.json([...generations.map(g=>({id:g.id,kind:'ai',label:`AI ${g.feature_name} · ${g.model}`,status:g.error_message?'failed':'recorded',created_at:g.created_at,summary:g.error_message||'Saved research result'})),...recs.map(r=>({id:r.id,kind:'recommendation',label:`Recommendation ${r.recommendation_state}`,status:r.status,created_at:r.updated_at,summary:`Rule engine · ${r.version}`}))].sort((a,b)=>Number(b.created_at)-Number(a.created_at)));
+ const assets = await prisma.asset.findMany({where:{id:{in:[...new Set(recs.map(r=>r.asset_id))]}},select:{id:true,symbol:true}});
+ const symbols = new Map(assets.map(asset=>[asset.id,asset.symbol]));
+ res.json([...generations.map(g=>({id:g.id,kind:'ai',label:`AI ${g.feature_name} · ${g.model}`,status:g.error_message?'failed':'recorded',created_at:g.created_at,summary:g.error_message})),...recs.map(r=>({id:r.id,kind:'recommendation',label:`Recommendation ${r.recommendation_state}${symbols.has(r.asset_id)?` · ${symbols.get(r.asset_id)}`:''}`,status:r.status,created_at:r.updated_at,summary:r.version}))].sort((a,b)=>Number(b.created_at)-Number(a.created_at)));
 });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "../../prisma";
-import { getSingleAssetTake } from "./aiService";
+import { getSingleAssetTake, executeCompletion } from "./aiService";
 import { ProviderError } from "../errors";
 import { setProviderKey } from "../settings/providers";
 
@@ -56,5 +56,19 @@ describe("executeCompletionJson retry (via getSingleAssetTake)", () => {
 
     await expect(getSingleAssetTake("NOPE", null)).rejects.toBeInstanceOf(ProviderError);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+
+describe("mock research isolation", () => {
+  it("rejects example AI responses outside the test environment", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("AUREON_TEST_MOCK_AI", "true");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await expect(executeCompletion("Research", "global", null, null, null, true)).rejects.toThrow("Mock AI is only available in tests");
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {vi.unstubAllEnvs(); vi.unstubAllGlobals();}
   });
 });

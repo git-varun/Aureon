@@ -119,7 +119,7 @@ export async function buildIntelligenceContext(portfolioIdArg?: string | null, u
   }
   lines.push("  - Confidence Calibration:");
   for (const [band, details] of Object.entries(calibration)) {
-    lines.push(`    * ${band.toUpperCase()} Confidence: Win Rate ${(details.win_rate * 100).toFixed(1)}% (Avg Return: ${(details.average_return * 100).toFixed(1)}%)`);
+    lines.push(`    * ${band.toUpperCase()} Confidence: Win Rate ${details.win_rate == null ? "unavailable" : `${(details.win_rate * 100).toFixed(1)}%`} (Avg Return: ${details.average_return == null ? "unavailable" : `${(details.average_return * 100).toFixed(1)}%`}; evaluated outcomes: ${details.evaluated_outcomes})`);
   }
   lines.push("  - Rule Performance (Avg Returns):");
   for (const [state, details] of Object.entries(rulePerf)) {
