@@ -1,3 +1,4 @@
+import {requestContext} from "../requestContext";
 import {SEED_UNIVERSES} from "./seedUniverses";
 import * as z from 'zod';
 import { v4 as uuid } from 'uuid';
@@ -91,7 +92,7 @@ export async function generateThematicBaskets(userId: string, regionRaw: unknown
       for(const themeId of ids){
         const taskId=uuid();
         const refresh=await prisma.jobLog.create({data:{jobName:'refresh_theme_assets',taskId,status:'PENDING',resultSummary:{theme_id:themeId,total:baskets[ids.indexOf(themeId)].constituents.length,processed:0}}});
-        try{await scheduledJobsQueue.add('refreshThemeAssets',{logId:refresh.id},{jobId:taskId});}
+        try{await scheduledJobsQueue.add('refreshThemeAssets',{logId:refresh.id,requestId:requestContext.getStore()?.requestId},{jobId:taskId});}
         catch(e){await prisma.jobLog.update({where:{id:refresh.id},data:{status:'FAILED',endedAt:new Date(),errorMessage:String(e)}});throw e;}
       }
     } catch { warning = 'Baskets saved, but full data refresh could not be queued for every basket. Open the basket and use Refresh basket data.'; }

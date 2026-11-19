@@ -1,5 +1,7 @@
 # API, service and schema audit — 20 November 2026
 
+> Follow-up: [Second API reliability review](2026-11-20-api-reliability-review.md) updates failure handling, observability and the status of these open findings.
+
 ## Result and scope
 
 Reviewed the **156 registered API operations** in route order, from request validation and handler through named service calls, persistence, cache/job/provider boundaries and the API client's consumer contracts. The endpoint register links every handler and its service/table dependencies. Confirmed defects were corrected where the change was narrow and testable. The system is **not defect-free**: the open findings below require further work, especially backup completeness, durable execution and financial analytics semantics.

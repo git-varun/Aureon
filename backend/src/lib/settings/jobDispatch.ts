@@ -1,3 +1,4 @@
+import {requestContext} from "../requestContext";
 import { v4 as uuidv4 } from "uuid";
 import Redis from "ioredis";
 import { getJob, logJobStart, logJobEnd } from "../jobs/config";
@@ -116,24 +117,23 @@ async function dispatchWithRunner(jobName: string, runner: (logId: number) => Pr
     if (!acquired) throw new ConflictError(`Job '${jobName}' is already running — rejected duplicate dispatch`);
   }
 
-  const log = await logJobStart(jobName, taskId);
-  logger.info({event:"job.dispatched",job:jobName,task_id:taskId,log_id:log.id},"Background job dispatched");
-
-  if (requiredProvider) {
-    const cfg = await prisma.providerConfig.findUnique({ where: { providerName: requiredProvider } });
-    if (!cfg || !cfg.enabled || cfg.status === "PLANNED" || cfg.status === "DISABLED") {
-      const message = `Provider '${requiredProvider}' is not configured (status=${cfg?.status ?? "NOT_FOUND"}) — job not dispatched`;
-      await logJobEnd(log.id, "FAILED", { error: message });
-      await releaseJobLock(jobName, taskId);
-      throw new ConfigurationError(message);
+  let log;
+  try {
+    log=await logJobStart(jobName,taskId);
+    logger.info({event:"job.dispatched",job:jobName,task_id:taskId,log_id:log.id},"Background job dispatched");
+    if(requiredProvider){
+      const cfg=await prisma.providerConfig.findUnique({where:{providerName:requiredProvider}});
+      if(!cfg || !cfg.enabled || ['PLANNED','DISABLED'].includes(cfg.status))throw new ConfigurationError(`Provider '${requiredProvider}' is not configured — job not dispatched`);
     }
+  }catch(error){
+    if(log)try{await logJobEnd(log.id,'FAILED',{error:error instanceof Error?error.message:'Dispatch failed'});}catch(logError){logger.error({event:'job.dispatch_log_failed',job:jobName,err:logError},'Could not persist dispatch rejection');}
+    try{await releaseJobLock(jobName,taskId);}catch(lockError){logger.error({event:'job.lock_release_failed',job:jobName,err:lockError},'Lock cleanup failed; TTL will expire it');}
+    throw error;
   }
 
-  // Rejection already logged by wrapJobExecution (every JOB_RUNNERS entry
-  // goes through it) — this catch exists only to stop an unhandled promise
-  // rejection from crashing the process, not to log a second time.
+  // Preserve a dispatch-level failure event and prevent an unhandled rejection.
   void runner(log.id)
-    .catch(() => {})
+    .catch(error => {logger.error({event:"job.runner_failed",job:jobName,task_id:taskId,log_id:log.id,err:error},"Background runner rejected");})
     .finally(() => {
       void releaseJobLock(jobName, taskId).catch(err=>logger.error({event:"job.lock_release_failed",job:jobName,err},"Could not release job lock; TTL will expire it"));
     });
@@ -160,9 +160,13 @@ export async function dispatchJob(jobName: string): Promise<string> {
     const taskId = uuidv4();
     const log = await prisma.jobLog.create({data: {jobName, taskId, status: "PENDING"}});
     try {
-      await scheduledJobsQueue.add(queuedHandler, {logId: log.id}, {jobId: taskId});
+      await scheduledJobsQueue.add(queuedHandler, {logId: log.id,requestId:requestContext.getStore()?.requestId}, {jobId: taskId});
       logger.info({event:"job.queued",job:jobName,task_id:taskId,log_id:log.id},"Background job queued");
-    } catch (e) { await logJobEnd(log.id, "FAILED", {error: String(e)}); throw e; }
+    } catch (e) {
+      try{await logJobEnd(log.id,"FAILED",{error:e instanceof Error?e.message:"Queue dispatch failed"});}
+      catch(logError){logger.error({event:"job.dispatch_log_failed",job:jobName,task_id:taskId,err:logError},"Could not persist queue dispatch failure");}
+      throw e;
+    }
     return taskId;
   }
 

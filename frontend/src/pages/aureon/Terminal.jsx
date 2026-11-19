@@ -599,6 +599,7 @@ function AssetView({ sym, picked, fmtPrice, watchlists, setWatchlists, recsActiv
                 <button className="du3-cta ghost" disabled={refreshingAsset} onClick={async()=>{setRefreshingAsset(true);setDataMessage(null);try{const r=await apiService.refreshAssetData(sym);setDataMessage(Object.entries(r.steps||{}).map(([name,step])=>`${name}: ${step.status}${step.error?' · '+step.error:''}`).join(' | '));quoteQuery.refetch();setSigAttempt(a=>a+1);setNewsAttempt(a=>a+1);setThemesAttempt(a=>a+1);}catch(e){setDataMessage(e.message);}finally{setRefreshingAsset(false);}}}>{refreshingAsset?'Refreshing asset…':'Refresh asset data'}</button>
             </div>
 
+            {!!analysis.warnings.length && <p role="status" className="research-note">Some older analysis records need a schema review. Their source records are kept; valid saved analysis remains available.</p>}
             {dataMessage&&<small role="status">{dataMessage}</small>}
             <div className="terminal-layout">
                 <LeftPanel

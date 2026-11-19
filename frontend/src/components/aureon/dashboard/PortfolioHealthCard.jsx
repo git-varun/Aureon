@@ -63,7 +63,7 @@ export function PortfolioHealthCard() {
       )}
 
       {status === 'error' && <Cerr msg={error?.message} retry={refetch} />}
-      {status === 'empty' && <Cmt msg="Health data unavailable" />}
+      {status === 'empty' && <Cmt msg={raw?.unavailable_reason || "Health data unavailable"} />}
 
       {status === 'ready' && data && (
         <>

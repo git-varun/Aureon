@@ -1,3 +1,4 @@
+import {NotFoundError} from "../../lib/errors";
 import {updateFinancialIntelligencePipeline} from "../../lib/ai/intelligence";
 import {logger} from "../../lib/logger";
 import {recommendationPolicy} from "../../lib/ai/recommendationPolicy";
@@ -85,7 +86,7 @@ recommendationRouter.get("/recommendations", async (req, res, next) => {
 recommendationRouter.get("/recommendations/:id/lineage", async (req, res) => {
   requireUuidParam(req.params.id, "recommendation_id");
   const rec=await prisma.recommendations.findUnique({where:{id:req.params.id}});
-  if(!rec){res.status(404).json({detail:"Recommendation not found"});return;}
+  if(!rec)throw new NotFoundError("Recommendation not found");
   const saved=await serializeRecommendation(rec);
   const asset=await prisma.asset.findUnique({where:{id:rec.asset_id}});
   const outcome=saved.outcome;
@@ -106,8 +107,7 @@ recommendationRouter.get("/recommendations/:id", async (req, res, next) => {
     requireUuidParam(req.params.id, "recommendation_id");
     const rec = await prisma.recommendations.findUnique({ where: { id: req.params.id } });
     if (!rec) {
-      res.status(404).json({ detail: "Recommendation not found" });
-      return;
+      throw new NotFoundError('Recommendation not found');
     }
     res.json(await serializeRecommendation(rec));
   } catch (e) {

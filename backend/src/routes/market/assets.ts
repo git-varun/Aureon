@@ -1,3 +1,4 @@
+import {logger} from "../../lib/logger";
 import {calculateAtr} from "../../lib/market/technicalCalculations";
 import {inferCurrency} from "../../lib/currency";
 import {computeDayPct} from "../../lib/marketProviders/sectors";
@@ -53,7 +54,7 @@ assetsRouter.get("/assets/:symbol/quote", async (req, res) => {
   let session: Awaited<ReturnType<typeof getMarketChart>>["quote"] | null = null;
   if (asset && config?.enabled !== false && !skipQuoteIngestion(symbol, asset.assetClass) && asset.assetClass !== "crypto_futures"
     && (!["crypto", "stablecoin"].includes(asset.assetClass) || yahooCanServeCryptoSymbol(symbol))) {
-    try { session = (await getMarketChart(symbol, 1)).quote; } catch { /* Stored quote remains usable offline. */ }
+    try { session = (await getMarketChart(symbol, 1)).quote; } catch(err) {logger.warn({event:"market.quote_fallback",provider:"yahoo",symbol,err},"Live session unavailable; returning stored observation");}
   }
   if (session?.price != null) {
     if(session.last_updated) {

@@ -1,3 +1,4 @@
+import {logger} from "../../lib/logger";
 import {previewStatementWithClaude,commitStatementReview,loadStatementReview} from "../../lib/importers/statementAi";
 import {previewRetirementHistory,persistRetirementHistory} from "../../lib/importers/retirementHistory";
 import {createHash} from "node:crypto";
@@ -5,7 +6,7 @@ import { Router, type Request, type Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
 import { NotFoundError, ValidationError, RequestValidationError } from "../../lib/errors";
-import { objectBody, requireUuidParam } from "../../lib/validation";
+import { parseApiDate, objectBody, requireUuidParam } from "../../lib/validation";
 import { ensureAssetExists } from "../../lib/assets";
 import { recalculatePosition } from "../../lib/positions";
 import { invalidatePortfolioCaches } from "../../lib/portfolioCache";
@@ -63,12 +64,13 @@ async function trackImportRun<T>(
     },
   });
 
+  logger.info({event:"import.started",run_id:runId,source},"Statement import started");
   try {
     const { rowsCommitted, rowsSkipped, errorSummary, result } = await body(runId);
     await prisma.import_runs.update({
       where: { id: runId },
       data: {
-        status: "SUCCESS",
+        status: errorSummary ? "PARTIAL" : "SUCCESS",
         rows_committed: rowsCommitted,
         rows_skipped: rowsSkipped,
         error_summary: errorSummary ?? null,
@@ -76,8 +78,11 @@ async function trackImportRun<T>(
         updated_at: new Date(),
       },
     });
+    logger.info({event:"import.completed",run_id:runId,source,status:errorSummary?"partial":"completed",rows_committed:rowsCommitted,rows_skipped:rowsSkipped,duration_ms:Date.now()-startedAt.getTime()},"Statement import finished");
     return result;
   } catch (err) {
+    logger.error({event:"import.failed",run_id:runId,source,err},"Statement import failed");
+    try{
     await prisma.import_runs.update({
       where: { id: runId },
       data: {
@@ -87,6 +92,7 @@ async function trackImportRun<T>(
         updated_at: new Date(),
       },
     });
+    }catch(persistError){logger.error({event:"import.failure_persistence_failed",run_id:runId,err:persistError},"Original import error preserved in logs");}
     throw err;
   }
 }
@@ -264,7 +270,7 @@ importsRouter.post("/:id/import", upload.single("file"), async (req: Request<{ i
     });
 
     await invalidatePortfolioCaches(portfolio.id);
-    return { rowsCommitted: committed, rowsSkipped: skipped, result: { committed, skipped, errors } };
+    return { rowsCommitted: committed, rowsSkipped: skipped,errorSummary:errors.length?`${errors.length} source rows could not be parsed; review returned row errors`:null, result: { committed, skipped, errors } };
   });
 
   res.json(result);
@@ -404,7 +410,7 @@ importsRouter.post("/:id/manual-assets", async (req, res) => {
 
   let transactionDate: Date | undefined;
   if (typeof body.valuation_date === "string" && body.valuation_date) {
-    const parsed = new Date(body.valuation_date);
+    const parsed = parseApiDate(body.valuation_date,"valuation_date");
     if (Number.isNaN(parsed.getTime())) throw new RequestValidationError(`Invalid valuation_date: ${JSON.stringify(body.valuation_date)}`);
     transactionDate = parsed;
   }

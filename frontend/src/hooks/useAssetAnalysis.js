@@ -30,6 +30,7 @@ export function useAssetAnalysis(symbol) {
     return {
         data: query.data?.data ?? null,
         history: query.data?.history ?? [],
+        warnings: query.data?.warnings ?? [],
         loading: query.isLoading,
         pending,
         error,

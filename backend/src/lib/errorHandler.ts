@@ -1,57 +1,35 @@
-import type { ErrorRequestHandler } from "express";
-import {
-  NotFoundError,
-  ConflictError,
-  ValidationError,
-  RequestValidationError,
-  ConfigurationError,
-  RateLimitError,
-  ProviderError,
-} from "./errors";
-import { logger } from "./logger";
+import type {RequestHandler,ErrorRequestHandler} from 'express';
+import {Prisma} from '../generated/prisma';
+import {ForbiddenError,NotFoundError,ConflictError,ValidationError,RequestValidationError,ConfigurationError,RateLimitError,ProviderError} from './errors';
+import {logger} from './logger';
+import {requestContext} from './requestContext';
 
-// Mirrors the FastAPI routers' NotFoundError->404 / ConflictError->409 /
-// ValidationError->400 exception handling, plus app/core/exceptions.py's
-// ConfigurationError->400 / RateLimitError->429 / ProviderError->502
-// (checked most-specific-subclass-first, since ConfigurationError and
-// RateLimitError both extend ProviderError). RequestValidationError->422
-// mirrors FastAPI/pydantic's request-shape validation status, kept distinct
-// from the business-rule ValidationError->400 above it.
-// Express only recognizes error middleware with this exact 4-argument arity.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
-  if(err?.name==='MulterError'){res.status(err.code==='LIMIT_FILE_SIZE'?413:422).json({detail:err.code==='LIMIT_FILE_SIZE'?'File exceeds the 25 MB limit':'Invalid multipart upload; check the file field and form limits'});return;}
-  if(err?.type==='entity.too.large'){res.status(413).json({detail:'Request body exceeds the 1 MB limit'});return;}
-  if(err?.type==='entity.parse.failed'){res.status(400).json({detail:'Malformed JSON request body'});return;}
-  logger.warn({event:'request.error',err},'API operation failed');
-  if (err instanceof NotFoundError) {
-    res.status(404).json({ detail: err.message });
-    return;
+/** One sanitized, correlated failure event and response for every API boundary. */
+// Express requires the fourth argument to recognize error middleware.
+export const errorHandler:ErrorRequestHandler=(err,req,res,_next)=>{
+  if(res.headersSent){_next(err);return;}
+  let status=500,code='INTERNAL_ERROR',detail='Internal server error',retryable=false;
+  if(err?.name==='MulterError'){status=err.code==='LIMIT_FILE_SIZE'?413:422;code='INVALID_UPLOAD';detail=status===413?'File exceeds the 25 MB limit':'Invalid multipart upload; check the file field and form limits';}
+  else if(err?.type==='entity.too.large'){status=413;code='BODY_TOO_LARGE';detail='Request body exceeds the 1 MB limit';}
+  else if(err?.type==='entity.parse.failed'){status=400;code='MALFORMED_JSON';detail='Malformed JSON request body';}
+  else if(err instanceof NotFoundError){status=404;code='NOT_FOUND';detail=err.message;}
+  else if(err instanceof ForbiddenError){status=403;code='FORBIDDEN';detail=err.message;}
+  else if(err instanceof ConflictError){status=409;code='CONFLICT';detail=err.message;}
+  else if(err instanceof RequestValidationError){status=422;code='INVALID_REQUEST';detail=err.message;}
+  else if(err instanceof ConfigurationError){status=400;code='CONFIGURATION_REQUIRED';detail=err.message;}
+  else if(err instanceof ValidationError){status=400;code='INVALID_OPERATION';detail=err.message;}
+  else if(err instanceof RateLimitError){status=429;code='RATE_LIMITED';detail=err.message;retryable=true;}
+  else if(err instanceof ProviderError){status=502;code='PROVIDER_UNAVAILABLE';detail=err.message;retryable=true;}
+  else if(err instanceof Prisma.PrismaClientInitializationError){status=503;code='DATABASE_UNAVAILABLE';detail='Database temporarily unavailable';retryable=true;}
+  else if(err instanceof Prisma.PrismaClientKnownRequestError){
+    if(err.code==='P2002'){status=409;code='CONFLICT';detail='A record with these unique values already exists';}
+    else if(err.code==='P2003'){status=409;code='RELATED_RECORD_CONFLICT';detail='The operation conflicts with related records. Refresh and review the dependencies';}
+    else if(err.code==='P2025'){status=404;code='NOT_FOUND';detail='The requested record no longer exists';}
+    else if(['P1001','P1002','P1017','P2024'].includes(err.code)){status=503;code='DATABASE_UNAVAILABLE';detail='Database temporarily unavailable';retryable=true;}
   }
-  if (err instanceof ConflictError) {
-    res.status(409).json({ detail: err.message });
-    return;
-  }
-  if (err instanceof ConfigurationError) {
-    res.status(400).json({ detail: err.message });
-    return;
-  }
-  if (err instanceof ValidationError) {
-    res.status(400).json({ detail: err.message });
-    return;
-  }
-  if (err instanceof RequestValidationError) {
-    res.status(422).json({ detail: err.message });
-    return;
-  }
-  if (err instanceof RateLimitError) {
-    res.status(429).json({ detail: err.message });
-    return;
-  }
-  if (err instanceof ProviderError) {
-    res.status(502).json({ detail: err.message });
-    return;
-  }
-  logger.error({event:"request.unhandled_error",err},"Unhandled API error");
-  res.status(500).json({ detail: "Internal server error" });
+  const requestId=requestContext.getStore()?.requestId ?? res.getHeader('X-Request-Id');
+  logger[status>=500?'error':'warn']({event:status>=500?'request.failed':'request.rejected',status,error_code:code,retryable,route:req.route?`${req.baseUrl}${req.route.path}`:'unmatched',err},'API operation failed');
+  res.status(status).json({detail,code,retryable,...(requestId?{request_id:String(requestId)}:{})});
 };
+
+export const apiNotFound:RequestHandler=(_req,_res,next)=>next(new NotFoundError("API route not found"));

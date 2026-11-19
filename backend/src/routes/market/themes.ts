@@ -1,3 +1,4 @@
+import {requestContext} from "../../lib/requestContext";
 import {objectBody} from "../../lib/validation";
 import {createResearchBasket} from "../../lib/market/createBasket";
 import {prisma} from "../../prisma";
@@ -6,7 +7,7 @@ import {scheduledJobsQueue} from "../../lib/jobs/queues";
 import { generateThematicBaskets } from "../../lib/market/generateThemes";
 import { Router } from "express";
 import { getCurrentUser } from "../../lib/users";
-import { NotFoundError } from "../../lib/errors";
+import {ForbiddenError,RequestValidationError, NotFoundError } from "../../lib/errors";
 import {
   getCustomThemesForUser,
   listThemes,
@@ -22,7 +23,7 @@ import {
 
 export const themesRouter = Router();
 themesRouter.post("/themes",async(req,res)=>{const user=await getCurrentUser();res.status(201).json(await createResearchBasket(req.body,user.id));});
-themesRouter.post("/themes/generate", async (req, res) => { const user = await getCurrentUser(); res.json(await generateThematicBaskets(user.id, req.body?.region)); });
+themesRouter.post("/themes/generate", async (req, res) => { const user = await getCurrentUser(); res.json(await generateThematicBaskets(user.id, (req.body===undefined?undefined:objectBody(req.body).region))); });
 
 // Port of MarketService.list_themes (GET /market/themes).
 themesRouter.get("/themes", async (_req, res) => {
@@ -37,7 +38,7 @@ themesRouter.post("/themes/:themeId/refresh", async (req,res)=>{
  const active=await prisma.jobLog.findFirst({where:{jobName:"refresh_theme_assets",status:{in:["PENDING","RUNNING"]},resultSummary:{path:["theme_id"],equals:theme.id},startedAt:{gte:new Date(Date.now()-7200000)}}});
  if(active?.taskId){res.status(202).json({task_id:active.taskId,job_name:"refresh_theme_assets"});return;}
  const taskId=uuid();const log=await prisma.jobLog.create({data:{jobName:"refresh_theme_assets",taskId,status:"PENDING",resultSummary:{theme_id:theme.id,total:theme.symbols.length,processed:0}}});
- try{await scheduledJobsQueue.add("refreshThemeAssets",{logId:log.id},{jobId:taskId});}catch(e){await prisma.jobLog.update({where:{id:log.id},data:{status:"FAILED",errorMessage:String(e),endedAt:new Date()}});throw e;}
+ try{await scheduledJobsQueue.add("refreshThemeAssets",{logId:log.id,requestId:requestContext.getStore()?.requestId},{jobId:taskId});}catch(e){await prisma.jobLog.update({where:{id:log.id},data:{status:"FAILED",errorMessage:String(e),endedAt:new Date()}});throw e;}
  res.status(202).json({task_id:taskId,job_name:"refresh_theme_assets"});
 });
 themesRouter.get("/themes/:themeId/recommendations",async(req,res)=>{
@@ -75,9 +76,8 @@ themesRouter.get("/themes/:themeId/nav", async (req, res, next) => {
     res.json(await getThemeNav(req.params.themeId, days, customThemes));
   } catch (e) {
     if (e instanceof NotFoundError) {
-      const status = e.message.toLowerCase().includes("price history") ? 422 : 404;
-      res.status(status).json({ detail: e.message });
-      return;
+      if(e.message.toLowerCase().includes("price history"))throw new RequestValidationError(e.message);
+      throw e;
     }
     next(e);
   }
@@ -104,8 +104,7 @@ themesRouter.put("/themes/:themeId", async (req, res, next) => {
     res.json(refreshed[req.params.themeId]);
   } catch (e) {
     if (e instanceof NotFoundError) {
-      res.status(403).json({ detail: e.message });
-      return;
+      throw new ForbiddenError(e.message);
     }
     next(e);
   }
@@ -120,8 +119,7 @@ themesRouter.delete("/themes/:themeId", async (req, res, next) => {
     res.json({ status: "deleted", theme_id: req.params.themeId });
   } catch (e) {
     if (e instanceof NotFoundError) {
-      res.status(403).json({ detail: e.message });
-      return;
+      throw new ForbiddenError(e.message);
     }
     next(e);
   }

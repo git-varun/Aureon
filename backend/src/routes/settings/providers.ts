@@ -1,3 +1,4 @@
+import {objectBody} from "../../lib/validation";
 import { Router } from "express";
 import { getCurrentUser } from "../../lib/users";
 import {
@@ -22,6 +23,7 @@ providersRouter.get("/providers", async (_req, res) => {
 });
 
 providersRouter.put("/providers/:name", async (req, res) => {
+  objectBody(req.body);
   const user = await getCurrentUser();
   // Standing policy: enabling a key-required provider must pass its live
   // health check first — a stored key alone is not proof it works.
@@ -147,7 +149,7 @@ providersRouter.put("/allocation_targets/:assetClass", async (req, res) => {
   if (!(KNOWN_HOLDING_CLASSES as readonly string[]).includes(req.params.assetClass)) {
     throw new RequestValidationError(`asset_class must be one of: ${KNOWN_HOLDING_CLASSES.join(", ")}`);
   }
-  const body = req.body as AllocationTargetUpsertBody;
+  const body = objectBody(req.body) as AllocationTargetUpsertBody;
   let targetPct: number | undefined;
   if (body.target_pct !== undefined) {
     if (!inRange01(body.target_pct)) throw new RequestValidationError("target_pct must be between 0 and 1");

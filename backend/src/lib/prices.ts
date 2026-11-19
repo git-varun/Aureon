@@ -246,6 +246,14 @@ export async function resolvePositionPrice(pos: Position): Promise<PositionPrice
   return positionPriceFromData(pos, asset, quote);
 }
 
+/** Cost basis and absent derivative margin/P&L are not observed valuation inputs. */
+export function hasValuationInput(pos:Position,pp:PositionPrice):boolean {
+  const finite=(v:unknown)=>v!=null && Number.isFinite(Number(v));
+  if(pos.wallet==='futures_coinm')return finite(pos.marginUsd)&&finite(pos.unrealizedPnl);
+  if(pos.wallet==='futures_usdm')return finite(pos.leverage)&&Number(pos.leverage)>0&&finite(pos.avgBuyPrice)&&finite(pos.quantity)&&finite(pos.unrealizedPnl);
+  return pp.price!=null&&Number.isFinite(pp.price)&&pp.price>=0&&!['cost_basis','unavailable'].includes(pp.price_source);
+}
+
 /** Native-currency market value of a position, kept identical to
  * generatePortfolioSnapshot's per-position valuation (snapshot.ts:35-47):
  * margin + unrealized PnL for the futures wallets, quantity * price

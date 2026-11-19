@@ -19,11 +19,14 @@ function scopeWhere(symbol: string, portfolioId: string | null) {
 }
 export async function getSavedAssetAnalysis(symbol: string, portfolioId: string | null) {
   const rows = await prisma.ai_briefings.findMany({ where: scopeWhere(symbol.trim(), portfolioId), orderBy: { created_at: "desc" }, take: 10 });
-  const history = rows.map(row => {
-    const content = row.content as { result: unknown; fingerprint: string };
-    return { ...savedAnalysisSchema.parse(content.result), generated_at: row.created_at.toISOString(), model: row.model_used, fingerprint: content.fingerprint };
+  const warnings:Array<{record_id:string;code:string}>=[];
+  const history=rows.flatMap(row=>{
+    const content=row.content && typeof row.content==='object' && !Array.isArray(row.content)?row.content as {result?:unknown;fingerprint?:unknown}:null;
+    const checked=savedAnalysisSchema.safeParse(content?.result);
+    if(!checked.success){warnings.push({record_id:row.id,code:'SAVED_ANALYSIS_SCHEMA_MISMATCH'});logger.warn({event:'ai.saved_analysis_invalid',record_id:row.id,symbol},'Saved analysis retained but cannot be displayed with the current schema');return [];}
+    return [{...checked.data,generated_at:row.created_at.toISOString(),model:row.model_used,fingerprint:typeof content?.fingerprint==='string'?content.fingerprint:null}];
   });
-  return { status: history.length ? "completed" : "empty", data: history[0] ?? null, history, job_id: null, error: null };
+  return {status:history.length?'completed':rows.length?'unavailable':'empty',data:history[0]??null,history,job_id:null,error:null,warnings};
 }
 
 function activeKey(symbol: string, portfolioId: string | null) { return `ai:active:${portfolioId ?? "all"}:${symbol.toUpperCase().trim()}`; }
@@ -71,7 +74,7 @@ export function startAnalysisWorker() {
   await prisma.jobLog.updateMany({where:{taskId:job.id!,status:"PENDING"},data:{status:"RUNNING"}});
   try {
    const prior=await prisma.ai_briefings.findFirst({where:{briefing_type:"single",symbol:evidence.asset.symbol,content:{path:["fingerprint"],equals:fingerprint}}});
-   if(prior){await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"SUCCESS",endedAt:new Date()}});return(prior.content as {result:unknown}).result;}
+   if(prior && savedAnalysisSchema.safeParse((prior.content as {result?:unknown}|null)?.result).success){await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"SUCCESS",endedAt:new Date()}});return(prior.content as {result:unknown}).result;}
    const result=await generateAssetAnalysis(evidence,userId);
    const generation=await prisma.ai_generations.findUniqueOrThrow({where:{id:String(result.generation_id)}});
    const now=new Date();const data={...result,generated_at:now.toISOString(),model:generation.model,price_snapshot:{value:evidence.price.value,currency:evidence.price.currency,as_of:evidence.price.as_of,source:evidence.price.source}};

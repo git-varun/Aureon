@@ -3,7 +3,7 @@ import { prisma } from "../../prisma";
 import { getDecisionMetrics } from "../../lib/ai/decisionMetrics";
 import { Router } from "express";
 import { getCurrentUser } from "../../lib/users";
-import { integerQuery, requireUuidParam } from "../../lib/validation";
+import { dateQuery, integerQuery, requireUuidParam } from "../../lib/validation";
 import { RequestValidationError } from "../../lib/errors";
 import {
   generateBriefing,
@@ -24,12 +24,7 @@ import { dispatchJob } from "../../lib/settings/jobDispatch";
 export const aiRouter = Router();
 
 function parseOptionalDateQuery(value: unknown, paramName: string): Date | null {
-  if (value === undefined) return null;
-  const d = new Date(String(value));
-  if (Number.isNaN(d.getTime())) {
-    throw new RequestValidationError(`${paramName} must be a valid ISO 8601 datetime`);
-  }
-  return d;
+  return dateQuery(value,paramName)??null;
 }
 
 aiRouter.post("/ai/global", async (req, res, next) => {
@@ -140,6 +135,7 @@ aiRouter.get("/analytics/ai/usage", async (req, res, next) => {
     await getCurrentUser();
     const since = parseOptionalDateQuery(req.query.since, "since");
     const until = parseOptionalDateQuery(req.query.until, "until");
+    if(since&&until&&since>until)throw new RequestValidationError("since must be on or before until");
     res.json(await getUsageSummary(since, until));
   } catch (e) {
     next(e);

@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
 import { NotFoundError, RequestValidationError, ConflictError } from "../../lib/errors";
 import {isAuthoritativeTransaction, hasUnvaluedIncome} from "../../lib/transactionPolicy";
-import { integerQuery, objectBody, requireUuidParam } from "../../lib/validation";
+import { parseApiDate, integerQuery, objectBody, requireUuidParam } from "../../lib/validation";
 import { ensureAssetExists } from "../../lib/assets";
 import { recalculatePosition } from "../../lib/positions";
 import { inferCurrency } from "../../lib/currency";
@@ -55,11 +55,12 @@ interface TransactionCreateBody {
 }
 
 function validateCreateBody(body: TransactionCreateBody): string | null {
+  for(const [field,value] of Object.entries({notes:body.notes,broker:body.broker,broker_reference:body.broker_reference}))if(value!=null && (typeof value!=="string" || value.length>(field==='notes'?4000:200)))return `${field} must be text within the field limit`;
   if (typeof body.symbol !== "string" || !body.symbol.trim() || body.symbol.length > 100) return "symbol is required";
   if (typeof body.transaction_type !== "string" || !MANUAL_TRANSACTION_TYPES.has(body.transaction_type.trim().toUpperCase())) return "Unsupported transaction_type";
   if (typeof body.quantity !== "number" || !Number.isFinite(body.quantity) || !(body.quantity > 0)) return "quantity must be > 0";
   if (typeof body.price !== "number" || !Number.isFinite(body.price) || !(body.price >= 0)) return "price must be >= 0";
-  if (typeof body.transaction_date !== "string" || Number.isNaN(Date.parse(body.transaction_date))) return "transaction_date is required";
+  try{parseApiDate(body.transaction_date,"transaction_date");}catch{return "transaction_date must be a valid ISO calendar date or timestamp";}
   if (body.fees !== undefined && (typeof body.fees !== "number" || !Number.isFinite(body.fees) || body.fees < 0)) return "fees must be >= 0";
   if (body.taxes !== undefined && (typeof body.taxes !== "number" || !Number.isFinite(body.taxes) || body.taxes < 0)) return "taxes must be >= 0";
   return null;
@@ -95,7 +96,7 @@ transactionsRouter.post("/:id/transactions", async (req, res) => {
         transactionType,
         quantity: body.quantity as number,
         price: body.price as number,
-        transactionDate: new Date(body.transaction_date as string),
+        transactionDate: parseApiDate(body.transaction_date,"transaction_date"),
         fees: (body.fees as number) ?? 0.0,
         taxes: (body.taxes as number) ?? 0.0,
         notes: (body.notes as string) ?? null,
@@ -205,11 +206,12 @@ interface TransactionUpdateBody {
 }
 
 function validateUpdateBody(body: TransactionUpdateBody): string | null {
+  for(const [field,value] of Object.entries({notes:body.notes,broker:body.broker,broker_reference:body.broker_reference}))if(value!=null && (typeof value!=="string" || value.length>(field==='notes'?4000:200)))return `${field} must be text within the field limit`;
   if (body.symbol !== undefined && (typeof body.symbol !== "string" || !body.symbol.trim() || body.symbol.length > 100)) return "symbol must be a non-empty string";
   if (body.transaction_type !== undefined && (typeof body.transaction_type !== "string" || !MANUAL_TRANSACTION_TYPES.has(body.transaction_type.trim().toUpperCase()))) return "Unsupported transaction_type";
   if (body.quantity !== undefined && (typeof body.quantity !== "number" || !Number.isFinite(body.quantity) || !(body.quantity > 0))) return "quantity must be > 0";
   if (body.price !== undefined && (typeof body.price !== "number" || !Number.isFinite(body.price) || !(body.price >= 0))) return "price must be >= 0";
-  if (body.transaction_date !== undefined && (typeof body.transaction_date !== "string" || Number.isNaN(Date.parse(body.transaction_date)))) return "transaction_date must be a valid date";
+  if(body.transaction_date!==undefined){try{parseApiDate(body.transaction_date,"transaction_date");}catch{return "transaction_date must be a valid ISO calendar date or timestamp";}}
   if (body.fees !== undefined && (typeof body.fees !== "number" || !Number.isFinite(body.fees) || body.fees < 0)) return "fees must be >= 0";
   if (body.taxes !== undefined && (typeof body.taxes !== "number" || !Number.isFinite(body.taxes) || body.taxes < 0)) return "taxes must be >= 0";
   return null;
@@ -240,7 +242,7 @@ transactionsRouter.put("/:id/transactions/:txnId", async (req, res) => {
     if (typeof body.transaction_type === "string") data.transactionType = body.transaction_type.toUpperCase().trim();
     if (typeof body.quantity === "number") data.quantity = body.quantity;
     if (typeof body.price === "number") data.price = body.price;
-    if (typeof body.transaction_date === "string") data.transactionDate = new Date(body.transaction_date);
+    if (typeof body.transaction_date === "string") data.transactionDate = parseApiDate(body.transaction_date,"transaction_date");
     if (typeof body.fees === "number") data.fees = body.fees;
     if (typeof body.taxes === "number") data.taxes = body.taxes;
     // Matches Python's `if notes is not None: txn.notes = notes` — an

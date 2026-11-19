@@ -1,3 +1,4 @@
+import {requestContext} from "../requestContext";
 import type {ClaudeImage} from "./providers/claudeCli";
 import { v4 as uuidv4 } from "uuid";
 import crypto from "crypto";
@@ -242,6 +243,7 @@ export async function executeCompletion(
   let errorMsg: string | null = null;
   let usage: FetchUsage = { prompt_tokens: null, completion_tokens: null, total_tokens: null };
 
+  try {
   if (process.env.AUREON_TEST_MOCK_AI === "true" && process.env.NODE_ENV !== "test") {
     throw new ProviderError("Mock AI is only available in tests. Configure a real AI provider.");
   }
@@ -305,7 +307,7 @@ export async function executeCompletion(
           break;
         } catch (e) {
           const msg = String((e as Error).message);
-          executionTrace[cooldownKey] = msg;
+          executionTrace[cooldownKey] = e instanceof RateLimitError ? "RATE_LIMITED" : msg.includes("AUTH_FAILED:") ? "AUTH_FAILED" : "PROVIDER_FAILED";
           if (e instanceof RateLimitError) {
             await aiCircuitBreaker.trip(cooldownKey, 60.0);
             logger.error({ operation: "ai_completion", provider: pname, model, err: e }, "model rate limited");
@@ -332,10 +334,20 @@ export async function executeCompletion(
       errorMsg =
         Object.keys(executionTrace).length === 0
           ? "No AI provider available — every enabled model is in cooldown or the completion budget was exhausted first"
-          : `All models exhausted. Trace: ${JSON.stringify(executionTrace)}`;
-      logger.error({ operation: "ai_completion", executionTrace }, errorMsg);
+          : "All configured AI models failed. Check provider credentials, limits and correlated logs.";
+      logger.error({event:"ai.providers_exhausted",operation:"ai_completion",executionTrace},"AI provider chain exhausted");
       throw new ProviderError(errorMsg);
     }
+  }
+
+  }catch(error){
+    const code=error instanceof RateLimitError?'RATE_LIMITED':error instanceof ValidationError?'INVALID_OPERATION':'PROVIDER_FAILED';
+    const id=uuidv4(),now=new Date();
+    logger.error({event:'ai.completion_failed',feature:featureName,generation_id:id,error_code:code,duration_ms:Date.now()-startTime,err:error},'AI request failed');
+    try{
+      await prisma.ai_generations.create({data:{id,user_id:userId,feature_name:featureName,provider:process.env.AI_PROVIDER??'claude_cli',model:'unavailable',prompt_text:'',response_text:'',error_message:code,prompt_sha256:crypto.createHash('sha256').update(prompt).digest('hex'),execution_trace:{request_id:requestContext.getStore()?.requestId??null,code},generation_parameters:{},payload_retention_state:'metadata_only',data_classification:featureName==='statement_ocr'?'financial_statement':null,latency_ms:Date.now()-startTime,created_at:now,updated_at:now}});
+    }catch(persistenceError){logger.error({event:'ai.failure_persistence_failed',generation_id:id,err:persistenceError},'AI failure remains in correlated application logs');}
+    throw error;
   }
 
   const latency = Date.now() - startTime;
@@ -405,6 +417,7 @@ export async function executeCompletionJson(
     try {
       return { parsed: z.record(z.string(), z.unknown()).parse(parseJsonLoose(responseText)), generationId };
     } catch (err) {
+      await markGenerationValidationFailure(generationId,"INVALID_JSON");
       logger.warn({ operation: "ai_completion_json", featureName, attempt, err }, "AI response was not valid JSON");
       if (attempt === 2) {
         throw new ProviderError(`AI provider returned malformed JSON for ${featureName} after retry`);
@@ -412,6 +425,12 @@ export async function executeCompletionJson(
     }
   }
   throw new ProviderError(`AI provider returned malformed JSON for ${featureName} after retry`);
+}
+
+async function markGenerationValidationFailure(id:string,code:string){
+  logger.warn({event:'ai.output_rejected',generation_id:id,error_code:code},'Saved AI output failed validation');
+  try{await prisma.ai_generations.update({where:{id},data:{error_message:code,updated_at:new Date()}});}
+  catch(err){logger.error({event:"ai.validation_persistence_failed",generation_id:id,err},"Rejected output remains identifiable in application logs");}
 }
 
 // ── High-level AI actions ───────────────────────────────────────────────────
@@ -434,9 +453,9 @@ export async function generateBriefing(briefingType: string, userId: string | nu
   const { parsed, generationId } = await executeCompletionJson(prompt, briefingType, userId, payload, meta, z.toJSONSchema(modelSchema, {target: "draft-7"}));
 
   const checked = (briefingType === "global" ? globalBriefingSchema : periodicBriefingSchema).safeParse(parsed);
-  if (!checked.success) throw new ProviderError("AI returned an invalid briefing");
+  if (!checked.success){await markGenerationValidationFailure(generationId,"INVALID_BRIEFING_SCHEMA");throw new ProviderError("AI returned an invalid briefing");}
   const supplied = new Set((JSON.parse(context) as { assets: AssetEvidence[] }).assets.map(a => a.asset.symbol));
-  if (checked.data.directives.some(d => !supplied.has(d.symbol))) throw new ProviderError("AI recommended an asset outside the supplied portfolio");
+  if (checked.data.directives.some(d => !supplied.has(d.symbol))){await markGenerationValidationFailure(generationId,"UNSUPPORTED_ASSET");throw new ProviderError("AI recommended an asset outside the supplied portfolio");}
 
   // Attach generation_id so the frontend can submit feedback against this
   // exact ai_generations row; persisted in content so it survives into
@@ -590,10 +609,11 @@ This analysis records advice only; it never executes or records a trade.
 Evidence:\n${JSON.stringify(evidence)}`;
   const { parsed, generationId } = await executeCompletionJson(prompt, "single", userId, evidence as unknown as Record<string, unknown>, { symbol: evidence.asset.symbol }, analysisJsonSchema);
   const validated = analysisModelSchema.safeParse(parsed);
-  if (!validated.success) throw new ProviderError("AI returned an invalid asset analysis. Retry the analysis.");
+  if (!validated.success){await markGenerationValidationFailure(generationId,"INVALID_ANALYSIS_SCHEMA");throw new ProviderError("AI returned an invalid asset analysis. Retry the analysis.");}
   const data = validated.data;
-  if (data.evidence_refs.some(ref => !evidence.evidence_refs.includes(ref))) throw new ProviderError("AI cited evidence that was not supplied");
+  if (data.evidence_refs.some(ref => !evidence.evidence_refs.includes(ref))){await markGenerationValidationFailure(generationId,"UNSUPPORTED_EVIDENCE");throw new ProviderError("AI cited evidence that was not supplied");}
   if (data.recommended_action && (evidence.price.state !== "available" || !data.evidence_refs.includes("price"))) {
+    await markGenerationValidationFailure(generationId,"UNSUPPORTED_RECOMMENDATION");
     throw new ProviderError("AI made an unsupported recommendation without current price evidence");
   }
   return { ...analysisSchema.parse({ ...data, missing_data: [...new Set([...data.missing_data, ...evidence.missing_data])] }), generation_id: generationId };

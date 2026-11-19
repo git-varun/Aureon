@@ -78,8 +78,9 @@ describe("listQuotedSymbols — held-symbol priority", () => {
     expect(symbols).toEqual([heldSymbol]);
   });
 
-  it("still includes the unheld symbol once the held budget is satisfied", async () => {
-    const symbols = await listQuotedSymbols(2, 0);
+  it("includes unheld symbols when the remaining budget fits the eligible catalog", async () => {
+    // The shared test database can contain other equally eligible NULL-date quotes.
+    const symbols = await listQuotedSymbols(await testPrisma.latestQuote.count(), 0);
     expect(symbols).toContain(heldSymbol);
     expect(symbols).toContain(unheldSymbol);
   });

@@ -28,6 +28,7 @@ describe("executeCompletionJson retry (via getSingleAssetTake)", () => {
   });
 
   afterEach(async () => {
+    await prisma.ai_generations.deleteMany({where:{feature_name:"review_failure"}});
     await prisma.asset.deleteMany({where: {symbol: "NOPE"}});
     await setProviderKey("gemini", "api_key", "", null);
     await prisma.providerConfig.update({where: {providerName: "gemini"}, data: {enabled: false}});
@@ -57,6 +58,13 @@ describe("executeCompletionJson retry (via getSingleAssetTake)", () => {
     await expect(getSingleAssetTake("NOPE", null)).rejects.toBeInstanceOf(ProviderError);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+  it("records failed provider attempts as metadata without persisting private prompt content",async()=>{
+    vi.stubGlobal('fetch',vi.fn().mockRejectedValue(new Error('PRIVATE_PROVIDER_BODY')));
+    await expect(executeCompletion('PRIVATE_PROMPT','review_failure',null,{private:'PRIVATE_CONTEXT'},null,false)).rejects.toBeInstanceOf(ProviderError);
+    const row=await prisma.ai_generations.findFirstOrThrow({where:{feature_name:'review_failure'},orderBy:{created_at:'desc'}});
+    expect(row).toMatchObject({error_message:'PROVIDER_FAILED',payload_retention_state:'metadata_only',prompt_text:'',response_text:''});expect(row.prompt_sha256).toHaveLength(64);expect(JSON.stringify(row)).not.toContain('PRIVATE_');
+  });
+
 });
 
 

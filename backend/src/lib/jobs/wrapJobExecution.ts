@@ -25,18 +25,19 @@ export async function wrapJobExecution<T>(
     resolvedLogId = log.id;
   }
 
-  await markJobRan(jobName);
   const started=Date.now();
-  return requestContext.run({jobId:String(resolvedLogId)},async()=>{
+  return requestContext.run({...requestContext.getStore(),jobId:requestContext.getStore()?.jobId??String(resolvedLogId)},async()=>{
   logger.info({event:"job.started",job:jobName,log_id:resolvedLogId},"Background job started");
   try {
+    await markJobRan(jobName);
     const result = await fn();
     const resultRecord = result && typeof result === "object" && !Array.isArray(result) ? (result as Record<string, unknown>) : null;
     await logJobEnd(resolvedLogId, "SUCCESS", { result: resultRecord });
-    logger.info({event:"job.completed",job:jobName,duration_ms:Date.now()-started},"Background job completed");
+    logger[resultRecord?.status==="partial"?"warn":"info"]({event:resultRecord?.status==="partial"?"job.partial":"job.completed",job:jobName,duration_ms:Date.now()-started},"Background job completed");
   } catch (e) {
     logger.error({ job: jobName, logId: resolvedLogId, err: e }, "job failed");
-    await logJobEnd(resolvedLogId, "FAILED", { error: (e as Error).message });
+    try {await logJobEnd(resolvedLogId, "FAILED", { error: e instanceof Error?e.message:"Job failed" });}
+    catch(logError){logger.error({event:"job.failure_persistence_failed",job:jobName,log_id:resolvedLogId,err:logError},"Original job failure retained; could not update its log");}
     throw e;
   }
   });

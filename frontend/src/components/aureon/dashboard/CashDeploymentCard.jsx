@@ -6,7 +6,7 @@ import { Sk, Cerr, CS, Eyebrow } from '../ui';
 import { useFmtMoney } from '@/hooks/useFmtMoney';
 
 const transform = (raw) => {
-  if (!raw) return null;
+  if (!raw || raw.cash_balance == null || raw.cash_ratio == null) return null;
   return {
     uninvestedCash: raw.cash_balance,
     pct: raw.cash_ratio,
@@ -54,7 +54,7 @@ export function CashDeploymentCard() {
 
       {status === 'empty' && (
         <div style={{ fontSize: 12, color: 'var(--ink-40)', lineHeight: 1.55 }}>
-          Cash deployment data not available — connect a provider to see uninvested cash position.
+          {raw?.unavailable_reason || "Cash deployment requires verified cash and portfolio valuation data."}
         </div>
       )}
 

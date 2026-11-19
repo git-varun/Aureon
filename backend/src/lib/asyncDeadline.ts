@@ -1,0 +1,6 @@
+/** Bound diagnostic reads without treating a timeout as a successful empty result. */
+export async function withDeadline<T>(operation:Promise<T>,milliseconds=2500):Promise<T>{
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  try{return await Promise.race([operation,new Promise<never>((_resolve,reject)=>{timer=setTimeout(()=>reject(new Error('Diagnostic read timed out')),milliseconds);})]);}
+  finally{if(timer)clearTimeout(timer);}
+}

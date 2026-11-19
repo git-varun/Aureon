@@ -44,7 +44,9 @@ function trace(file:string,node:ts.Node,visited=new Set<string>(),depth=0){
    }
   }
   ts.forEachChild(child,walk);
- };walk(node);return {services:[...services].sort(),tables:[...tables].sort(),calls:[...calls].sort()};
+ };walk(node);
+ for(const match of node.getText(module.source).matchAll(/\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-z_]+\.[a-z_]+)/gi))tables.add(match[1]);
+ return {services:[...services].sort(),tables:[...tables].sort(),calls:[...calls].sort()};
 }
 function walkFiles(dir:string):string[]{return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()&&!['generated','node_modules'].includes(e.name)?walkFiles(path.join(dir,e.name)):e.isFile()&&e.name.endsWith('.test.ts')?[path.join(dir,e.name)]:[]);}
 const tests=walkFiles(path.join(root,'src')).concat(walkFiles(path.join(root,'postman'))).map(file=>({file:path.relative(repo,file),text:readFileSync(file,'utf8')}));
@@ -74,6 +76,19 @@ const findingsFor=(route:string)=>{
  if(route.includes('/reset'))ids.push('O07');
  return ids;
 };
+const reliabilityFor=(route:string)=>{
+ const checks=['S2-01'];
+ if(route.includes('/observability'))checks.push('S2-02');
+ if(/\/ai\/|analytics\/ai\//.test(route))checks.push('S2-03');
+ if(/intelligence|snapshot/.test(route))checks.push('S2-04');
+ if(/transactions|manual-assets|restore|observability/.test(route))checks.push('S2-05');
+ if(/\/run$|\/sync|\/refresh$|backfill/.test(route))checks.push('S2-06');
+ if(/health|dependencies|market\/status/.test(route))checks.push('S2-07');
+ if(/\/import(?:\/|$)|\/refresh$/.test(route))checks.push('S2-08');
+ if(/quote|chart/.test(route))checks.push('S2-09');
+ if(/config|intelligence|health/.test(route))checks.push('S2-10');
+ return checks;
+};
 const entries=routes.map((route,index)=>{
  const file=path.join(root,'src',route.file),module=load(file),matches:Array<{node:ts.CallExpression;relative:string}>=[];
  const walk=(node:ts.Node)=>{
@@ -85,10 +100,10 @@ const entries=routes.map((route,index)=>{
  const clientMethods=catalog.find(e=>e.method===route.method&&e.fullPath===route.fullPath)?.client_methods??[];
  const uiFiles=frontend.filter(f=>clientMethods.some(method=>f.text.includes(`apiService.${method}`))).map(f=>f.file);
  const related=tests.filter(t=>[...chain.services,path.relative(repo,file)].some(service=>t.text.includes(path.basename(service,'.ts')))).map(t=>t.file);
- return {id:`API-${String(index+1).padStart(3,'0')}`,method:route.method,path:route.fullPath,handler:path.relative(repo,file),line,client_methods:clientMethods,frontend_consumers:uiFiles,direct_calls:chain.calls,service_trace:chain.services,schema_tables:chain.tables,related_test_files:related,findings:findingsFor(route.fullPath),review:'Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint'};
+ return {id:`API-${String(index+1).padStart(3,'0')}`,method:route.method,path:route.fullPath,handler:path.relative(repo,file),line,client_methods:clientMethods,frontend_consumers:uiFiles,direct_calls:chain.calls,service_trace:chain.services,schema_tables:chain.tables,related_test_files:related,findings:findingsFor(route.fullPath),reliability_review:reliabilityFor(route.fullPath),failure_boundary:"Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",review:'Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint'};
 });
 const out=path.join(repo,'docs/reviews/api-audit');
 writeFileSync(path.join(out,'endpoints.json'),JSON.stringify({as_of:'2026-11-20',count:entries.length,trace_limits:'Static named-call trace; registry dispatch, middleware, dynamic imports, delegates and provider internals require manual review. Related tests are not per-endpoint branch coverage.',entries},null,2)+'\n');
-const rows=entries.map(e=>`| ${e.id} | \`${e.method} ${e.path}\` | [handler:${e.line}](../../../${e.handler}#L${e.line}) | ${e.direct_calls.filter(c=>!['Number','String','Date'].includes(c)).map(c=>'`'+c+'`').join(', ')||'Inline'} | ${e.client_methods.join(", ")||"No direct client method"} | ${e.schema_tables.join(', ')||'No direct named table in static trace'} | ${e.findings.join(', ')||'No new finding in this pass'} |`);
-writeFileSync(path.join(out,'ENDPOINT_REVIEW.md'),'# Endpoint-by-endpoint audit register\n\nAs of 20 November 2026. Every registered endpoint has a handler anchor, named-call trace, schema dependencies and findings cross-reference. See [audit findings](../2026-11-20-api-service-schema-audit.md) for verification scope and open work. The [JSON register](endpoints.json) additionally lists service paths and related tests. Static traces do not prove runtime branch coverage; provider registries and dynamic dispatch were reviewed separately.\n\n| ID | Endpoint | Route | Named entry calls | Frontend client methods | Tables reached by named calls | Findings |\n|---|---|---|---|---|---|---|\n'+rows.join('\n')+'\n');
+const rows=entries.map(e=>`| ${e.id} | \`${e.method} ${e.path}\` | [handler:${e.line}](../../../${e.handler}#L${e.line}) | ${e.direct_calls.filter(c=>!['Number','String','Date'].includes(c)).map(c=>'`'+c+'`').join(', ')||'Inline'} | ${e.client_methods.join(", ")||"No direct client method"} | ${e.schema_tables.join(', ')||'No direct named table in static trace'} | ${e.findings.join(', ')||'No new finding in this pass'} | ${e.reliability_review.join(', ')} |`);
+writeFileSync(path.join(out,'ENDPOINT_REVIEW.md'),'# Endpoint-by-endpoint audit register\n\nAs of 20 November 2026. Every registered endpoint has a handler anchor, named-call trace, schema dependencies and findings cross-reference. See the [second reliability review](../2026-11-20-api-reliability-review.md) and [first audit](../2026-11-20-api-service-schema-audit.md) for verification scope and open work. The [JSON register](endpoints.json) additionally lists service paths and related tests. Static traces do not prove runtime branch coverage; provider registries and dynamic dispatch were reviewed separately.\n\n| ID | Endpoint | Route | Named entry calls | Frontend client methods | Tables reached by named calls | First audit | Reliability review |\n|---|---|---|---|---|---|---|---|\n'+rows.join('\n')+'\n');
 console.log(JSON.stringify({endpoints:entries.length,output:path.relative(repo,out)}));

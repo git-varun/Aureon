@@ -1144,3 +1144,20 @@ test('Basket equalization keeps seven constituents at exactly 100 percent',async
     await page.getByRole('button',{name:'Equalize',exact:true}).click();await page.getByRole('button',{name:'Save Fork',exact:true}).click();
     await expect(page).toHaveURL(/markets\/themes\/custom-rounded-test$/);expect(Object.values(saved.weights).reduce((a,b)=>a+b,0)).toBeCloseTo(1,10);expect(Object.keys(saved.weights)).toHaveLength(7);
 });
+
+test('Reliability review displays valid saved analysis alongside a legacy-record warning',async({page})=>{
+    const state=await fixture(page);
+    await page.route('**/api/v1/analytics/ai/single/AAPL*',r=>r.fulfill({json:{status:'completed',data:analysis,history:[analysis],warnings:[{record_id:'legacy-fixture',code:'SAVED_ANALYSIS_SCHEMA_MISMATCH'}]}}));
+    await page.goto('/assets/AAPL');const panel=page.locator('#section-ai');
+    await expect(panel.getByText(/Some older analysis records need a schema review/)).toBeVisible();await expect(panel.getByText(analysis.take,{exact:true})).toBeVisible();expect(state.posts).toBe(0);
+});
+
+test('Reliability review keeps unavailable cash and health unknown on the dashboard',async({page})=>{
+    await fixture(page);
+    await page.route('**/api/v1/portfolio/portfolios/*/positions',r=>r.fulfill({json:[{id:'holding-fixture',symbol:'AAPL',quantity:1,avg_buy_price:90,price:100,currency:'USD',wallet:'spot',price_source:'market'}]}));
+    await page.route('**/api/v1/assets/batch*',r=>r.fulfill({json:{data:{AAPL:{asset:{sym:'AAPL',name:'Apple',class:'stocks',price:100,currency:'USD'},signal:null}}}}));
+    await page.route('**/api/v1/intelligence/cash-opportunities*',r=>r.fulfill({json:{cash_balance:null,cash_ratio:null,suggestions:[],unavailable_reason:'Verified cash is unavailable.'}}));
+    await page.route('**/api/v1/intelligence/portfolio-health?*',r=>r.fulfill({json:{investor_health_score:null,position_count:1,unavailable_reason:'Valuation inputs are missing.'}}));
+    await page.goto('/dashboard');await page.getByText('Portfolio health, allocation and goals',{exact:true}).click();
+    await expect(page.getByText('Verified cash is unavailable.',{exact:true})).toBeVisible();await expect(page.getByText('Valuation inputs are missing.',{exact:true})).toBeVisible();await expect(page.getByText('Cash is within normal range.',{exact:true})).toHaveCount(0);
+});

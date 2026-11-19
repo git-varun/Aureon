@@ -1,3 +1,4 @@
+import {parseApiDate} from "../../lib/validation";
 import {portfolioMetadata} from "../../lib/portfolioMetadata";
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
@@ -17,24 +18,8 @@ function iso(d: Date | null): string | null {
   return d ? d.toISOString() : null;
 }
 
-const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const TZ_OFFSET_RE = /(Z|[+-]\d{2}:?\d{2})$/i;
-
-/** Parse a timestamp string out of a backup file as a UTC instant.
- *
- * Python's columns are naive `Timestamp(6)`, so its export writes OFFSET-LESS
- * ISO strings (`"2026-08-08T16:13:44.123456"`) and its
- * `datetime.fromisoformat` reads them straight back as the same naive
- * wall-clock. JavaScript's `Date` constructor instead treats an offset-less
- * date-TIME string as LOCAL time, which on a non-UTC host silently shifts
- * every restored timestamp by the host's UTC offset. Appending `Z` restores
- * Python's semantics. Date-ONLY strings are already spec'd as UTC, so they
- * are passed through untouched (`"2026-08-08Z"` would not even parse). */
-export function parseBackupDate(value: string): Date {
-  const s = String(value).trim();
-  if (DATE_ONLY_RE.test(s) || TZ_OFFSET_RE.test(s)) return new Date(s);
-  return new Date(`${s}Z`);
-}
+/** Legacy offset-less backup timestamps are UTC, with real calendar validation. */
+export function parseBackupDate(value:string):Date {return parseApiDate(value,"backup date");}
 
 function txnToBackup(t: Transaction) {
   return {

@@ -1,3 +1,5 @@
+import {prisma} from "../../prisma";
+import {NotFoundError} from "../../lib/errors";
 import { Router } from "express";
 import { requireUuidParam } from "../../lib/validation";
 import { RequestValidationError } from "../../lib/errors";
@@ -22,6 +24,15 @@ import {
 // yet). The two trend endpoints (portfolio-health/trend, diversification/
 // trend) were ported in migration plan Task 8 — see lib/ai/intelligence.ts.
 export const intelligenceRouter = Router();
+const scopedPaths=new Set(['/portfolio-health/trend','/diversification/trend','/portfolio-health','/diversification','/concentration','/goals','/cash-opportunities']);
+intelligenceRouter.use(async(req,_res,next)=>{
+  if(scopedPaths.has(req.path)){
+    if(typeof req.query.portfolio_id!=='string')throw new RequestValidationError('portfolio_id must be a single UUID');
+    requireUuidParam(req.query.portfolio_id,'portfolio_id');
+    if(!await prisma.portfolio.findUnique({where:{id:req.query.portfolio_id},select:{id:true}}))throw new NotFoundError('Portfolio not found');
+  }
+  next();
+});
 
 /** Same ge=1/le=1825 range as Python's `days: int = Query(30, ge=1, le=1825)`
  * and Node's existing precedent in routes/portfolio/positions.ts's /history. */

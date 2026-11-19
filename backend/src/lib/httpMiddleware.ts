@@ -52,7 +52,7 @@ export const localApiSecurity: RequestHandler = (req, res, next) => {
   const invalidOrigin = !oauthCallback && ((origin && !allowed.has(origin)) || req.get('sec-fetch-site') === 'cross-site');
   if (invalidHost || invalidOrigin) {
     logger.warn({event: 'security.request_blocked', reason: invalidHost ? 'host' : 'origin'}, 'Blocked an untrusted browser request');
-    res.status(403).json({detail: 'Request origin is not allowed'});
+    res.status(403).json({detail: 'Request origin is not allowed',code:'REQUEST_ORIGIN_BLOCKED',retryable:false,request_id:res.getHeader('X-Request-Id')});
     return;
   }
   next();

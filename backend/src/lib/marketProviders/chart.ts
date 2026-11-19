@@ -1,3 +1,4 @@
+import {logger} from "../logger";
 import { RequestCache } from "./requestCache";
 import { getPriceHistory as futuresHistory } from "./binancePrice";
 import { getPriceHistory as twelveHistory } from "./twelvedata";
@@ -43,7 +44,7 @@ export async function getChart(symbol: string, days: number): Promise<ChartPoint
         if(days>1&&assetId)await bulkInsertPriceHistory(live.bars.map(b=>({id:uuidv5(`${sym}-${new Date(b.time*1000).toISOString().slice(0,10)}`,uuidv5.DNS),assetId,symbol:sym,price:b.close,volume:b.volume,timestamp:new Date(b.time*1000)})));
         return live.bars;
       }
-    } catch { /* Provider failure must not hide the stored chart. */ }
+    } catch(err) {logger.warn({event:"market.chart_fallback",provider:"yahoo",symbol:sym,err},"OHLC source failed; trying eligible alternatives or stored closes");}
   }
   if (asset && days > 1) {
     const candidates = asset.assetClass === "crypto_futures" ? [{name:"binance_price",read:futuresHistory}]
@@ -60,7 +61,7 @@ export async function getChart(symbol: string, days: number): Promise<ChartPoint
           if (assetId) await bulkInsertPriceHistory(bars.map(bar=>({id:uuidv5(`${sym}-${new Date(bar.time*1000).toISOString().slice(0,10)}`,uuidv5.DNS),assetId,symbol:sym,price:bar.close,volume:bar.volume,timestamp:new Date(bar.time*1000)})));
           return bars;
         }
-      } catch { /* Continue to the next enabled source, then stored closes. */ }
+      } catch(err) {logger.warn({event:"market.chart_fallback",provider:candidate.name,symbol:sym,err},"Alternate OHLC source failed; trying stored closes");}
     }
   }
   if (!assetId) return [];

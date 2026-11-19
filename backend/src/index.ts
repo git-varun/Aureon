@@ -20,7 +20,7 @@ import { monitoringRouter } from "./routes/monitoring/monitoring";
 import { notificationsRouter } from "./routes/notifications/notifications";
 import { seedDefaultProviders } from "./lib/settings/providers";
 import { seedDefaultJobs } from "./lib/settings/jobDefaults";
-import { errorHandler } from "./lib/errorHandler";
+import {apiNotFound, errorHandler } from "./lib/errorHandler";
 import { prisma } from "./prisma";
 
 const app = express();
@@ -49,6 +49,7 @@ app.use("/api/v1/evaluation", evaluationRouter);
 app.use("/api/v1", systemHealthRouter);
 app.use("/api/v1/monitoring", monitoringRouter);
 app.use("/api/v1/notifications", notificationsRouter);
+app.use("/api/v1",apiNotFound);
 app.use(errorHandler);
 
 process.on("uncaughtException", (err) => {

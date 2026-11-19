@@ -1,3 +1,4 @@
+import {requestContext} from "../requestContext";
 import {randomUUID} from 'node:crypto';
 import {prisma} from '../../prisma';
 import {scheduledJobsQueue} from '../jobs/queues';
@@ -20,7 +21,7 @@ export async function queueAssetHistory(symbolRaw:string) {
  }
  const taskId=randomUUID();
  const log=await prisma.jobLog.create({data:{jobName,taskId,status:'PENDING',resultSummary:{symbol,asset_id:asset.id}}});
- try {await scheduledJobsQueue.add('assetPriceHistory',{logId:log.id,symbol},{jobId:taskId});}
+ try {await scheduledJobsQueue.add('assetPriceHistory',{logId:log.id,symbol,requestId:requestContext.getStore()?.requestId},{jobId:taskId});}
  catch(error){await prisma.jobLog.update({where:{id:log.id},data:{status:'FAILED',endedAt:new Date(),errorMessage:'Could not queue price history; retry.'}});throw error;}
  return {status:'queued',symbol,task_id:taskId};
 }

@@ -64,4 +64,11 @@ describe("durable analysis lifecycle", () => {
     await vi.waitFor(async () => expect((await getAnalysisJob(retry.job_id!)).status).toBe("completed"));
     expect(generate).toHaveBeenCalledTimes(2);
   });
+  it("retains malformed history without hiding the valid saved answer",async()=>{
+    const now=new Date(),validId=randomUUID(),invalidId=randomUUID();
+    await prisma.ai_briefings.create({data:{id:validId,briefing_type:'single',symbol,model_used:'test',content:{scope:'all',fingerprint:'fixture',result:{take:'Valid saved answer',generation_id:randomUUID(),generated_at:now.toISOString(),model:'test'}},created_at:now,updated_at:now}});
+    await prisma.ai_briefings.create({data:{id:invalidId,briefing_type:'single',symbol,model_used:'test',content:{scope:'all',result:{invalid:true}},created_at:new Date(now.getTime()+1000),updated_at:now}});
+    const result=await getAssetAnalysisState(symbol,null);expect(result.data?.take).toBe('Valid saved answer');expect(result.warnings).toContainEqual({record_id:invalidId,code:'SAVED_ANALYSIS_SCHEMA_MISMATCH'});expect(await prisma.ai_briefings.count({where:{symbol}})).toBe(2);expect(generate).not.toHaveBeenCalled();
+  });
+
 });

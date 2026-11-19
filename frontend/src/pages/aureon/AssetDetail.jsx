@@ -605,6 +605,7 @@ function AITakeSection({ticker, rec, active, apply, openModal}) {
             </div>
             {analysis.pending && <p role="status">Analysis {analysis.status === 'running' ? 'running' : 'queued'}. You can leave this page and return.</p>}
             {analysis.error && <p role="alert" style={{color: 'var(--crimson-500)'}}>{analysis.error.message}</p>}
+            {!!analysis.warnings.length && <p role="status" className="research-note">Some older analysis records need a schema review. Their source records are kept; valid saved analysis remains available.</p>}
             {analysis.loading && <p>Loading saved analysis…</p>}
             {!analysis.loading && !d && !analysis.pending && <p>No saved analysis yet. Run analysis using the available asset data.</p>}
             {d && <>

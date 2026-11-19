@@ -8,7 +8,7 @@
       "method": "POST",
       "path": "/api/v1/ai/feedback",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 80,
+      "line": 75,
       "client_methods": [
         "submitAiFeedback"
       ],
@@ -73,6 +73,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -101,6 +102,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -111,6 +113,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -118,7 +125,7 @@
       "method": "POST",
       "path": "/api/v1/ai/global",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 35,
+      "line": 30,
       "client_methods": [
         "runGlobalAI"
       ],
@@ -220,6 +227,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -251,6 +259,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -261,6 +270,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -268,7 +282,7 @@
       "method": "POST",
       "path": "/api/v1/ai/monthly",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 53,
+      "line": 48,
       "client_methods": [
         "runMonthlyAI"
       ],
@@ -366,6 +380,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -397,6 +412,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -407,6 +423,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -414,7 +435,7 @@
       "method": "POST",
       "path": "/api/v1/ai/qa",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 62,
+      "line": 57,
       "client_methods": [
         "askAboutContext"
       ],
@@ -532,6 +553,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -563,6 +585,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -573,6 +596,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -580,7 +608,7 @@
       "method": "POST",
       "path": "/api/v1/ai/recommendations/:id/explain",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 93,
+      "line": 88,
       "client_methods": [
         "explainRecommendation"
       ],
@@ -695,6 +723,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -726,6 +755,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -736,6 +766,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -743,7 +778,7 @@
       "method": "POST",
       "path": "/api/v1/ai/weekly",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 44,
+      "line": 39,
       "client_methods": [
         "runWeeklyAI"
       ],
@@ -841,6 +876,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -872,6 +908,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -882,6 +919,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -889,7 +931,7 @@
       "method": "GET",
       "path": "/api/v1/analytics/ai/briefings",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 103,
+      "line": 98,
       "client_methods": [
         "fetchBriefingHistory"
       ],
@@ -949,6 +991,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -977,6 +1020,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -989,6 +1033,11 @@
       "findings": [
         "F02"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -996,7 +1045,7 @@
       "method": "GET",
       "path": "/api/v1/analytics/ai/jobs/:id",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 122,
+      "line": 117,
       "client_methods": [
         "getAIJob"
       ],
@@ -1053,6 +1102,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -1081,6 +1131,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -1091,6 +1142,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -1098,7 +1154,7 @@
       "method": "POST",
       "path": "/api/v1/analytics/ai/news/batch",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 150,
+      "line": 146,
       "client_methods": [
         "analyzeNewsBatch"
       ],
@@ -1159,6 +1215,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -1187,6 +1244,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -1201,6 +1259,11 @@
         "O02",
         "O05"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -1208,7 +1271,7 @@
       "method": "GET",
       "path": "/api/v1/analytics/ai/provider",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 120,
+      "line": 115,
       "client_methods": [
         "getAIProvider"
       ],
@@ -1262,6 +1325,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -1290,6 +1354,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -1300,6 +1365,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -1307,7 +1377,7 @@
       "method": "GET",
       "path": "/api/v1/analytics/ai/single/:symbol",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 127,
+      "line": 122,
       "client_methods": [
         "getAITake"
       ],
@@ -1370,6 +1440,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -1398,6 +1469,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -1408,6 +1480,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -1415,7 +1492,7 @@
       "method": "POST",
       "path": "/api/v1/analytics/ai/single/:symbol",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 130,
+      "line": 125,
       "client_methods": [
         "runSingleAI"
       ],
@@ -1511,6 +1588,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -1542,6 +1620,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -1552,6 +1631,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -1559,7 +1643,7 @@
       "method": "GET",
       "path": "/api/v1/analytics/ai/usage",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 138,
+      "line": 133,
       "client_methods": [
         "getAIUsage"
       ],
@@ -1575,6 +1659,7 @@
       "service_trace": [
         "backend/src/lib/ai/aiService.ts",
         "backend/src/lib/users.ts",
+        "backend/src/lib/validation.ts",
         "backend/src/routes/ai/ai.ts"
       ],
       "schema_tables": [
@@ -1621,6 +1706,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -1649,6 +1735,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -1659,6 +1746,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-03"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -1666,7 +1758,7 @@
       "method": "GET",
       "path": "/api/v1/analytics/decisions/history",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 160,
+      "line": 156,
       "client_methods": [
         "getDecisionHistory"
       ],
@@ -1722,6 +1814,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -1750,6 +1843,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -1760,6 +1854,10 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -1767,7 +1865,7 @@
       "method": "GET",
       "path": "/api/v1/analytics/decisions/metrics",
       "handler": "backend/src/routes/ai/ai.ts",
-      "line": 159,
+      "line": 155,
       "client_methods": [
         "getDecisionMetrics"
       ],
@@ -1827,6 +1925,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -1855,6 +1954,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -1865,6 +1965,10 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -1872,7 +1976,7 @@
       "method": "GET",
       "path": "/api/v1/assets",
       "handler": "backend/src/routes/market/assets.ts",
-      "line": 28,
+      "line": 29,
       "client_methods": [
         "searchAssets"
       ],
@@ -1893,7 +1997,10 @@
         "backend/src/lib/market/market.ts",
         "backend/src/lib/validation.ts"
       ],
-      "schema_tables": [],
+      "schema_tables": [
+        "market.latest_quotes",
+        "market.price_history"
+      ],
       "related_test_files": [
         "backend/src/lib/broker/groww/client.test.ts",
         "backend/src/lib/importers/statementPersistence.test.ts",
@@ -1915,12 +2022,14 @@
         "backend/src/lib/market/historyJobs.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/market/createBasket.test.ts",
         "backend/src/lib/jobs/quoteProvenance.test.ts",
         "backend/src/lib/jobs/mfSchemeMatch.test.ts",
+        "backend/src/lib/jobs/ingestionRepo.test.ts",
         "backend/src/lib/marketProviders/fundamentals.test.ts",
         "backend/src/lib/marketProviders/yahoo.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
@@ -1935,11 +2044,16 @@
         "backend/src/jobs/discoverAssetCatalog.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -1947,7 +2061,7 @@
       "method": "GET",
       "path": "/api/v1/assets/:symbol/analyst-signals",
       "handler": "backend/src/routes/market/assets.ts",
-      "line": 133,
+      "line": 134,
       "client_methods": [
         "getAssetAnalystSignals"
       ],
@@ -1984,9 +2098,14 @@
         "backend/src/jobs/refreshFundamentals.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -1994,7 +2113,7 @@
       "method": "GET",
       "path": "/api/v1/assets/:symbol/chart",
       "handler": "backend/src/routes/market/assets.ts",
-      "line": 92,
+      "line": 93,
       "client_methods": [
         "fetchChartData"
       ],
@@ -2048,9 +2167,15 @@
         "backend/src/jobs/seedTrackedUniverses.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-09"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2058,7 +2183,7 @@
       "method": "GET",
       "path": "/api/v1/assets/:symbol/fundamentals",
       "handler": "backend/src/routes/market/assets.ts",
-      "line": 104,
+      "line": 105,
       "client_methods": [
         "getAssetFundamentals"
       ],
@@ -2132,11 +2257,16 @@
         "backend/src/jobs/discoverAssetCatalog.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
         "backend/postman/listRoutes.test.ts",
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2144,7 +2274,7 @@
       "method": "GET",
       "path": "/api/v1/assets/:symbol/quote",
       "handler": "backend/src/routes/market/assets.ts",
-      "line": 44,
+      "line": 45,
       "client_methods": [
         "getAssetQuote"
       ],
@@ -2176,6 +2306,9 @@
         "backend/src/lib/tz.ts"
       ],
       "schema_tables": [
+        "EXCLUDED.price",
+        "EXCLUDED.provider",
+        "EXCLUDED.volume",
         "config.provider_configs",
         "market.asset_fundamentals",
         "market.assets",
@@ -2224,11 +2357,17 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-09"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2236,7 +2375,7 @@
       "method": "POST",
       "path": "/api/v1/assets/:symbol/refresh",
       "handler": "backend/src/routes/market/assets.ts",
-      "line": 99,
+      "line": 100,
       "client_methods": [
         "refreshAssetData"
       ],
@@ -2297,6 +2436,9 @@
         "backend/src/lib/tz.ts"
       ],
       "schema_tables": [
+        "EXCLUDED.price",
+        "EXCLUDED.provider",
+        "EXCLUDED.volume",
         "ai.ai_briefings",
         "config.allocation_targets",
         "config.job_logs",
@@ -2386,6 +2528,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -2395,6 +2538,12 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-06",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2402,7 +2551,7 @@
       "method": "GET",
       "path": "/api/v1/assets/:symbol/statements/:type",
       "handler": "backend/src/routes/market/assets.ts",
-      "line": 169,
+      "line": 170,
       "client_methods": [
         "getAssetStatement"
       ],
@@ -2448,11 +2597,16 @@
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
         "backend/postman/listRoutes.test.ts",
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2460,7 +2614,7 @@
       "method": "GET",
       "path": "/api/v1/assets/:symbol/technicals",
       "handler": "backend/src/routes/market/assets.ts",
-      "line": 117,
+      "line": 118,
       "client_methods": [
         "getAssetTechnicals"
       ],
@@ -2518,9 +2672,14 @@
         "backend/src/jobs/seedTrackedUniverses.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2528,7 +2687,7 @@
       "method": "GET",
       "path": "/api/v1/assets/batch",
       "handler": "backend/src/routes/market/assets.ts",
-      "line": 35,
+      "line": 36,
       "client_methods": [
         "getAssetsBatch"
       ],
@@ -2572,11 +2731,16 @@
         "backend/src/lib/market/createBasket.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [
         "O05"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2584,7 +2748,7 @@
       "method": "GET",
       "path": "/api/v1/aureon/assets/:ticker",
       "handler": "backend/src/routes/market/assets.ts",
-      "line": 152,
+      "line": 153,
       "client_methods": [
         "fetchAureonAsset"
       ],
@@ -2636,6 +2800,7 @@
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -2643,6 +2808,10 @@
       "findings": [
         "F14"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2650,7 +2819,7 @@
       "method": "POST",
       "path": "/api/v1/aureon/recommendations/seed",
       "handler": "backend/src/routes/ai/recommendations.ts",
-      "line": 60,
+      "line": 61,
       "client_methods": [
         "seedRecommendations"
       ],
@@ -2682,10 +2851,15 @@
         "backend/src/lib/ai/analysisValidation.test.ts",
         "backend/src/lib/evaluation/scoringBatch.test.ts",
         "backend/src/lib/jobs/ingestionRepo.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2693,7 +2867,7 @@
       "method": "GET",
       "path": "/api/v1/config/allocation_targets",
       "handler": "backend/src/routes/settings/providers.ts",
-      "line": 121,
+      "line": 123,
       "client_methods": [
         "getAllocationTargets",
         "getAllocationTargetsDetail"
@@ -2725,6 +2899,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2732,7 +2911,7 @@
       "method": "PUT",
       "path": "/api/v1/config/allocation_targets/:assetClass",
       "handler": "backend/src/routes/settings/providers.ts",
-      "line": 146,
+      "line": 148,
       "client_methods": [
         "upsertAllocationTarget"
       ],
@@ -2743,12 +2922,14 @@
         "getCurrentUser",
         "inRange01",
         "listAllocationTargets",
+        "objectBody",
         "upsertAllocationTarget"
       ],
       "service_trace": [
         "backend/src/lib/audit.ts",
         "backend/src/lib/settings/allocationTargets.ts",
         "backend/src/lib/users.ts",
+        "backend/src/lib/validation.ts",
         "backend/src/routes/settings/providers.ts"
       ],
       "schema_tables": [
@@ -2758,19 +2939,24 @@
       ],
       "related_test_files": [
         "backend/src/lib/settings/providerHealth.test.ts",
+        "backend/src/lib/broker/groww/client.test.ts",
         "backend/src/lib/importers/statementPersistence.test.ts",
+        "backend/src/lib/importers/statementAi.test.ts",
         "backend/src/lib/httpMiddleware.test.ts",
         "backend/src/lib/financialAudit.test.ts",
         "backend/src/lib/news/news.test.ts",
         "backend/src/lib/ai/aiService.test.ts",
         "backend/src/lib/ai/analysisValidation.test.ts",
+        "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/backfillHistory.test.ts",
+        "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/market/createBasket.test.ts",
         "backend/src/lib/marketProviders/fundamentals.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
         "backend/src/lib/marketProviders/providerContracts.test.ts",
         "backend/src/lib/marketProviders/finnhub.test.ts",
         "backend/src/jobs/validateDataQuality.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -2779,6 +2965,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2809,15 +3000,22 @@
         "backend/src/lib/ai/providers/claudeQueue.test.ts",
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/historyJobs.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/jobs/seedTrackedUniverses.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2859,6 +3057,7 @@
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/historyJobs.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
@@ -2866,6 +3065,7 @@
         "backend/src/lib/marketProviders/finnhub.test.ts",
         "backend/src/jobs/seedTrackedUniverses.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
@@ -2873,6 +3073,11 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2913,6 +3118,7 @@
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/historyJobs.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
@@ -2920,6 +3126,7 @@
         "backend/src/lib/marketProviders/finnhub.test.ts",
         "backend/src/jobs/seedTrackedUniverses.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
@@ -2929,6 +3136,11 @@
       "findings": [
         "F02"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -2965,6 +3177,7 @@
         "backend/src/lib/ai/providers/claudeQueue.test.ts",
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/historyJobs.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
@@ -2973,6 +3186,7 @@
         "backend/src/jobs/generateSnapshotHistory.test.ts",
         "backend/src/jobs/seedTrackedUniverses.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
@@ -2983,6 +3197,12 @@
         "F12",
         "O02"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-06",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3021,6 +3241,7 @@
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/historyJobs.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
@@ -3028,6 +3249,7 @@
         "backend/src/lib/marketProviders/finnhub.test.ts",
         "backend/src/jobs/seedTrackedUniverses.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
@@ -3037,6 +3259,11 @@
       "findings": [
         "F02"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3044,7 +3271,7 @@
       "method": "GET",
       "path": "/api/v1/config/providers",
       "handler": "backend/src/routes/settings/providers.ts",
-      "line": 20,
+      "line": 21,
       "client_methods": [
         "getProviders"
       ],
@@ -3078,6 +3305,11 @@
       "findings": [
         "F11"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3085,7 +3317,7 @@
       "method": "PUT",
       "path": "/api/v1/config/providers/:name",
       "handler": "backend/src/routes/settings/providers.ts",
-      "line": 24,
+      "line": 25,
       "client_methods": [
         "updateProvider"
       ],
@@ -3097,13 +3329,15 @@
         "assertProviderEnableAllowed",
         "getAllProviders",
         "getCurrentUser",
+        "objectBody",
         "updateProvider"
       ],
       "service_trace": [
         "backend/src/lib/audit.ts",
         "backend/src/lib/settings/providerHealth.ts",
         "backend/src/lib/settings/providers.ts",
-        "backend/src/lib/users.ts"
+        "backend/src/lib/users.ts",
+        "backend/src/lib/validation.ts"
       ],
       "schema_tables": [
         "config.provider_configs",
@@ -3112,19 +3346,24 @@
       ],
       "related_test_files": [
         "backend/src/lib/settings/providerHealth.test.ts",
+        "backend/src/lib/broker/groww/client.test.ts",
         "backend/src/lib/importers/statementPersistence.test.ts",
+        "backend/src/lib/importers/statementAi.test.ts",
         "backend/src/lib/httpMiddleware.test.ts",
         "backend/src/lib/financialAudit.test.ts",
         "backend/src/lib/news/news.test.ts",
         "backend/src/lib/ai/aiService.test.ts",
         "backend/src/lib/ai/analysisValidation.test.ts",
+        "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/backfillHistory.test.ts",
+        "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/market/createBasket.test.ts",
         "backend/src/lib/marketProviders/fundamentals.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
         "backend/src/lib/marketProviders/providerContracts.test.ts",
         "backend/src/lib/marketProviders/finnhub.test.ts",
         "backend/src/jobs/validateDataQuality.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -3135,6 +3374,11 @@
       "findings": [
         "F11"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3142,7 +3386,7 @@
       "method": "POST",
       "path": "/api/v1/config/providers/:name/health-check",
       "handler": "backend/src/routes/settings/providers.ts",
-      "line": 54,
+      "line": 56,
       "client_methods": [
         "checkProviderHealth"
       ],
@@ -3172,6 +3416,12 @@
       "findings": [
         "F11"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-07",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3179,7 +3429,7 @@
       "method": "PUT",
       "path": "/api/v1/config/providers/:name/keys",
       "handler": "backend/src/routes/settings/providers.ts",
-      "line": 34,
+      "line": 36,
       "client_methods": [
         "setProviderKey"
       ],
@@ -3217,6 +3467,7 @@
         "backend/src/lib/marketProviders/providerContracts.test.ts",
         "backend/src/lib/marketProviders/finnhub.test.ts",
         "backend/src/jobs/validateDataQuality.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -3227,6 +3478,11 @@
       "findings": [
         "F11"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3234,7 +3490,7 @@
       "method": "DELETE",
       "path": "/api/v1/config/providers/:name/keys/:keyName",
       "handler": "backend/src/routes/settings/providers.ts",
-      "line": 45,
+      "line": 47,
       "client_methods": [
         "removeProviderKey"
       ],
@@ -3272,6 +3528,7 @@
         "backend/src/lib/marketProviders/providerContracts.test.ts",
         "backend/src/lib/marketProviders/finnhub.test.ts",
         "backend/src/jobs/validateDataQuality.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -3282,6 +3539,11 @@
       "findings": [
         "F11"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3289,7 +3551,7 @@
       "method": "GET",
       "path": "/api/v1/config/providers/zerodha/oauth/callback",
       "handler": "backend/src/routes/settings/providers.ts",
-      "line": 87,
+      "line": 89,
       "client_methods": [],
       "frontend_consumers": [],
       "direct_calls": [
@@ -3319,6 +3581,7 @@
         "backend/src/lib/marketProviders/providerContracts.test.ts",
         "backend/src/lib/marketProviders/finnhub.test.ts",
         "backend/src/jobs/validateDataQuality.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -3328,6 +3591,11 @@
       "findings": [
         "F11"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3335,7 +3603,7 @@
       "method": "GET",
       "path": "/api/v1/config/providers/zerodha/oauth/login-url",
       "handler": "backend/src/routes/settings/providers.ts",
-      "line": 71,
+      "line": 73,
       "client_methods": [
         "getZerodhaLoginUrl"
       ],
@@ -3368,6 +3636,11 @@
       "findings": [
         "F11"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3404,10 +3677,15 @@
         "backend/src/lib/marketProviders/cryptoContext.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3423,24 +3701,34 @@
         "next"
       ],
       "service_trace": [
+        "backend/src/lib/asyncDeadline.ts",
         "backend/src/lib/monitoring/monitoring.ts",
         "backend/src/lib/monitoring/scheduleHealth.ts"
       ],
       "schema_tables": [
+        "config.job_configs",
         "config.job_logs",
         "config.provider_configs",
         "system.providers"
       ],
       "related_test_files": [
         "backend/src/lib/settings/providerHealth.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
         "backend/src/lib/marketProviders/providerContracts.test.ts",
         "backend/src/lib/marketProviders/finnhub.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts",
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-07",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3456,19 +3744,28 @@
         "next"
       ],
       "service_trace": [
+        "backend/src/lib/asyncDeadline.ts",
         "backend/src/lib/monitoring/monitoring.ts"
       ],
       "schema_tables": [],
       "related_test_files": [
         "backend/src/lib/settings/providerHealth.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
         "backend/src/lib/marketProviders/providerContracts.test.ts",
         "backend/src/lib/marketProviders/finnhub.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts",
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-07",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3476,7 +3773,7 @@
       "method": "GET",
       "path": "/api/v1/intelligence/calibration",
       "handler": "backend/src/routes/ai/intelligence.ts",
-      "line": 69,
+      "line": 80,
       "client_methods": [
         "getIntelligenceCalibration"
       ],
@@ -3498,11 +3795,18 @@
         "backend/src/lib/ai/intelligence.test.ts",
         "backend/src/lib/ai/historicalValuation.test.ts",
         "backend/src/lib/evaluation/scoringBatch.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/postman/listRoutes.test.ts",
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-04",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3510,7 +3814,7 @@
       "method": "GET",
       "path": "/api/v1/intelligence/cash-opportunities",
       "handler": "backend/src/routes/ai/intelligence.ts",
-      "line": 118,
+      "line": 129,
       "client_methods": [
         "getCashOpportunities"
       ],
@@ -3568,6 +3872,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -3578,6 +3883,12 @@
       "findings": [
         "O03"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-04",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3585,7 +3896,7 @@
       "method": "GET",
       "path": "/api/v1/intelligence/concentration",
       "handler": "backend/src/routes/ai/intelligence.ts",
-      "line": 97,
+      "line": 108,
       "client_methods": [
         "getPortfolioConcentration"
       ],
@@ -3645,6 +3956,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -3655,6 +3967,12 @@
       "findings": [
         "O03"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-04",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3662,7 +3980,7 @@
       "method": "GET",
       "path": "/api/v1/intelligence/diversification",
       "handler": "backend/src/routes/ai/intelligence.ts",
-      "line": 87,
+      "line": 98,
       "client_methods": [
         "getPortfolioDiversification"
       ],
@@ -3718,6 +4036,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -3728,6 +4047,12 @@
       "findings": [
         "O03"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-04",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3735,7 +4060,7 @@
       "method": "GET",
       "path": "/api/v1/intelligence/diversification/trend",
       "handler": "backend/src/routes/ai/intelligence.ts",
-      "line": 48,
+      "line": 59,
       "client_methods": [
         "getDiversificationTrend"
       ],
@@ -3786,6 +4111,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts",
@@ -3794,6 +4120,12 @@
       "findings": [
         "O03"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-04",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3801,7 +4133,7 @@
       "method": "GET",
       "path": "/api/v1/intelligence/goals",
       "handler": "backend/src/routes/ai/intelligence.ts",
-      "line": 107,
+      "line": 118,
       "client_methods": [
         "getGoalProgress"
       ],
@@ -3863,6 +4195,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -3874,6 +4207,12 @@
         "F08",
         "O03"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-04",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3881,7 +4220,7 @@
       "method": "GET",
       "path": "/api/v1/intelligence/outcomes",
       "handler": "backend/src/routes/ai/intelligence.ts",
-      "line": 59,
+      "line": 70,
       "client_methods": [
         "getRecommendationOutcomes"
       ],
@@ -3907,6 +4246,7 @@
         "backend/src/lib/ai/decisionMetrics.test.ts",
         "backend/src/lib/ai/historicalValuation.test.ts",
         "backend/src/lib/evaluation/scoringBatch.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/postman/listRoutes.test.ts",
         "backend/postman/generateCollection.test.ts"
@@ -3914,6 +4254,12 @@
       "findings": [
         "F09"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-04",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3921,7 +4267,7 @@
       "method": "GET",
       "path": "/api/v1/intelligence/portfolio-health",
       "handler": "backend/src/routes/ai/intelligence.ts",
-      "line": 77,
+      "line": 88,
       "client_methods": [
         "getPortfolioHealth"
       ],
@@ -3950,9 +4296,8 @@
         "market.assets",
         "market.latest_quotes",
         "portfolio.positions",
-        "portfolio.snapshots",
         "portfolio.transactions",
-        "recommendation.recommendations",
+        "recommendation.recommendation_outcomes",
         "system.providers"
       ],
       "related_test_files": [
@@ -3981,6 +4326,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -3991,6 +4337,13 @@
       "findings": [
         "O03"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-04",
+        "S2-07",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -3998,7 +4351,7 @@
       "method": "GET",
       "path": "/api/v1/intelligence/portfolio-health/trend",
       "handler": "backend/src/routes/ai/intelligence.ts",
-      "line": 37,
+      "line": 48,
       "client_methods": [
         "getPortfolioHealthTrend"
       ],
@@ -4050,6 +4403,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts",
@@ -4058,6 +4412,13 @@
       "findings": [
         "O03"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-04",
+        "S2-07",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4098,6 +4459,7 @@
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -4118,9 +4480,14 @@
         "backend/src/jobs/discoverAssetCatalog.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4161,6 +4528,7 @@
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -4181,11 +4549,17 @@
         "backend/src/jobs/discoverAssetCatalog.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [
         "F08"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-04"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4230,6 +4604,7 @@
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -4249,6 +4624,7 @@
         "backend/src/jobs/discoverAssetCatalog.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -4256,6 +4632,10 @@
       "findings": [
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4292,6 +4672,7 @@
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -4317,6 +4698,10 @@
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4353,6 +4738,7 @@
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -4373,6 +4759,10 @@
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4413,6 +4803,7 @@
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -4433,6 +4824,10 @@
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4457,7 +4852,11 @@
         "backend/src/lib/marketProviders/providerHttp.ts",
         "backend/src/lib/marketProviders/usMovers.ts"
       ],
-      "schema_tables": [],
+      "schema_tables": [
+        "market.assets",
+        "market.latest_quotes",
+        "market.price_history"
+      ],
       "related_test_files": [
         "backend/src/lib/importers/statementPersistence.test.ts",
         "backend/src/lib/importers/statementAi.test.ts",
@@ -4476,6 +4875,7 @@
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -4496,6 +4896,7 @@
         "backend/src/jobs/discoverAssetCatalog.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -4503,6 +4904,10 @@
       "findings": [
         "F15"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4549,6 +4954,7 @@
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -4576,6 +4982,12 @@
       "findings": [
         "F12"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-06",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4600,7 +5012,10 @@
         "backend/src/lib/market/market.ts",
         "backend/src/lib/validation.ts"
       ],
-      "schema_tables": [],
+      "schema_tables": [
+        "market.latest_quotes",
+        "market.price_history"
+      ],
       "related_test_files": [
         "backend/src/lib/broker/groww/client.test.ts",
         "backend/src/lib/importers/statementPersistence.test.ts",
@@ -4620,12 +5035,14 @@
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/market/createBasket.test.ts",
         "backend/src/lib/jobs/quoteProvenance.test.ts",
         "backend/src/lib/jobs/mfSchemeMatch.test.ts",
+        "backend/src/lib/jobs/ingestionRepo.test.ts",
         "backend/src/lib/marketProviders/fundamentals.test.ts",
         "backend/src/lib/marketProviders/yahoo.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
@@ -4640,11 +5057,16 @@
         "backend/src/jobs/discoverAssetCatalog.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4667,6 +5089,7 @@
         "backend/src/lib/marketProviders/sectors.ts"
       ],
       "schema_tables": [
+        "market.assets",
         "market.latest_quotes",
         "market.price_history"
       ],
@@ -4677,6 +5100,10 @@
       "findings": [
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4710,6 +5137,10 @@
       "findings": [
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4728,6 +5159,7 @@
         "getMarketServiceStatus"
       ],
       "service_trace": [
+        "backend/src/lib/asyncDeadline.ts",
         "backend/src/lib/market/marketStatus.ts"
       ],
       "schema_tables": [
@@ -4746,6 +5178,7 @@
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -4766,6 +5199,11 @@
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-07"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4805,6 +5243,7 @@
         "backend/src/lib/market/historyJobs.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -4827,6 +5266,11 @@
       "findings": [
         "O05"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-06"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4869,6 +5313,7 @@
         "backend/src/lib/market/historyJobs.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -4886,11 +5331,17 @@
         "backend/src/jobs/discoverAssetCatalog.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [
         "O05"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-06"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4898,7 +5349,7 @@
       "method": "GET",
       "path": "/api/v1/market/themes",
       "handler": "backend/src/routes/market/themes.ts",
-      "line": 28,
+      "line": 29,
       "client_methods": [
         "getMarketThemes"
       ],
@@ -4943,6 +5394,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -4953,6 +5405,10 @@
         "F06",
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -4960,7 +5416,7 @@
       "method": "POST",
       "path": "/api/v1/market/themes",
       "handler": "backend/src/routes/market/themes.ts",
-      "line": 24,
+      "line": 25,
       "client_methods": [
         "createResearchBasket"
       ],
@@ -4994,6 +5450,10 @@
         "F06",
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5001,7 +5461,7 @@
       "method": "GET",
       "path": "/api/v1/market/themes-for/:symbol",
       "handler": "backend/src/routes/market/themes.ts",
-      "line": 131,
+      "line": 129,
       "client_methods": [
         "getThemesForSymbol"
       ],
@@ -5040,6 +5500,10 @@
         "O04",
         "O05"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5047,7 +5511,7 @@
       "method": "DELETE",
       "path": "/api/v1/market/themes/:themeId",
       "handler": "backend/src/routes/market/themes.ts",
-      "line": 116,
+      "line": 115,
       "client_methods": [
         "deleteTheme"
       ],
@@ -5079,6 +5543,10 @@
         "F06",
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5086,7 +5554,7 @@
       "method": "GET",
       "path": "/api/v1/market/themes/:themeId",
       "handler": "backend/src/routes/market/themes.ts",
-      "line": 52,
+      "line": 53,
       "client_methods": [
         "getMarketTheme"
       ],
@@ -5179,6 +5647,10 @@
         "F06",
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5221,6 +5693,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/market/createBasket.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -5229,6 +5702,10 @@
         "F06",
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5267,6 +5744,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/market/createBasket.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -5275,6 +5753,10 @@
         "F06",
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5282,7 +5764,7 @@
       "method": "GET",
       "path": "/api/v1/market/themes/:themeId/nav",
       "handler": "backend/src/routes/market/themes.ts",
-      "line": 69,
+      "line": 70,
       "client_methods": [
         "getThemeNav"
       ],
@@ -5321,6 +5803,10 @@
         "F06",
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5328,7 +5814,7 @@
       "method": "GET",
       "path": "/api/v1/market/themes/:themeId/recommendations",
       "handler": "backend/src/routes/market/themes.ts",
-      "line": 43,
+      "line": 44,
       "client_methods": [
         "getThemeRecommendations"
       ],
@@ -5365,6 +5851,10 @@
         "F06",
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5372,7 +5862,7 @@
       "method": "POST",
       "path": "/api/v1/market/themes/:themeId/refresh",
       "handler": "backend/src/routes/market/themes.ts",
-      "line": 34,
+      "line": 35,
       "client_methods": [
         "refreshThemeData"
       ],
@@ -5409,6 +5899,12 @@
         "F06",
         "O04"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-06",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5416,7 +5912,7 @@
       "method": "GET",
       "path": "/api/v1/market/themes/:themeId/signals",
       "handler": "backend/src/routes/market/themes.ts",
-      "line": 59,
+      "line": 60,
       "client_methods": [
         "getThemeSignals"
       ],
@@ -5440,6 +5936,7 @@
       "schema_tables": [
         "market.assets",
         "market.market_themes",
+        "market.price_history",
         "market.theme_weights",
         "system.users"
       ],
@@ -5467,6 +5964,7 @@
         "backend/src/jobs/refreshFundamentals.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -5475,6 +5973,10 @@
         "F06",
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5482,7 +5984,7 @@
       "method": "POST",
       "path": "/api/v1/market/themes/generate",
       "handler": "backend/src/routes/market/themes.ts",
-      "line": 25,
+      "line": 26,
       "client_methods": [
         "generateThematicBaskets"
       ],
@@ -5492,7 +5994,8 @@
       ],
       "direct_calls": [
         "generateThematicBaskets",
-        "getCurrentUser"
+        "getCurrentUser",
+        "objectBody"
       ],
       "service_trace": [
         "backend/src/lib/ai/aiService.ts",
@@ -5500,7 +6003,8 @@
         "backend/src/lib/crypto/fernet.ts",
         "backend/src/lib/market/generateThemes.ts",
         "backend/src/lib/settings/providers.ts",
-        "backend/src/lib/users.ts"
+        "backend/src/lib/users.ts",
+        "backend/src/lib/validation.ts"
       ],
       "schema_tables": [
         "ai.ai_briefings",
@@ -5518,6 +6022,8 @@
       ],
       "related_test_files": [
         "backend/src/lib/settings/providerHealth.test.ts",
+        "backend/src/lib/broker/groww/client.test.ts",
+        "backend/src/lib/importers/statementAi.test.ts",
         "backend/src/lib/httpMiddleware.test.ts",
         "backend/src/lib/financialAudit.test.ts",
         "backend/src/lib/ai/analysisJobs.test.ts",
@@ -5525,6 +6031,7 @@
         "backend/src/lib/ai/getBriefingHistory.test.ts",
         "backend/src/lib/ai/providers/claudeQueue.test.ts",
         "backend/src/lib/ai/analysisValidation.test.ts",
+        "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/backfillHistory.test.ts",
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -5532,6 +6039,7 @@
         "backend/src/lib/marketProviders/fundamentals.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
         "backend/src/lib/marketProviders/providerContracts.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
@@ -5542,6 +6050,10 @@
         "F06",
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5567,7 +6079,10 @@
         "backend/src/lib/market/catalog.ts",
         "backend/src/lib/validation.ts"
       ],
-      "schema_tables": [],
+      "schema_tables": [
+        "market.latest_quotes",
+        "market.price_history"
+      ],
       "related_test_files": [
         "backend/src/lib/broker/groww/client.test.ts",
         "backend/src/lib/importers/statementPersistence.test.ts",
@@ -5587,12 +6102,14 @@
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/market/createBasket.test.ts",
         "backend/src/lib/jobs/quoteProvenance.test.ts",
         "backend/src/lib/jobs/mfSchemeMatch.test.ts",
+        "backend/src/lib/jobs/ingestionRepo.test.ts",
         "backend/src/lib/marketProviders/fundamentals.test.ts",
         "backend/src/lib/marketProviders/yahoo.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
@@ -5607,6 +6124,7 @@
         "backend/src/jobs/discoverAssetCatalog.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -5614,6 +6132,10 @@
       "findings": [
         "O04"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5621,7 +6143,7 @@
       "method": "GET",
       "path": "/api/v1/monitoring/assets/:assetId/health",
       "handler": "backend/src/routes/monitoring/monitoring.ts",
-      "line": 21,
+      "line": 22,
       "client_methods": [],
       "frontend_consumers": [],
       "direct_calls": [
@@ -5641,10 +6163,17 @@
         "backend/src/lib/importers/statementAi.test.ts",
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-07",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5652,7 +6181,7 @@
       "method": "GET",
       "path": "/api/v1/monitoring/dependencies",
       "handler": "backend/src/routes/monitoring/monitoring.ts",
-      "line": 48,
+      "line": 49,
       "client_methods": [
         "getMonitoringDependencies"
       ],
@@ -5665,19 +6194,28 @@
       ],
       "service_trace": [
         "backend/src/lib/ai/providers/claudeQueue.ts",
+        "backend/src/lib/asyncDeadline.ts",
         "backend/src/lib/monitoring/monitoring.ts",
         "backend/src/lib/monitoring/scheduleHealth.ts"
       ],
       "schema_tables": [
+        "config.job_configs",
         "config.job_logs"
       ],
       "related_test_files": [
         "backend/src/lib/ai/providers/claudeQueue.test.ts",
         "backend/src/lib/ai/analysisValidation.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-07"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5685,7 +6223,7 @@
       "method": "GET",
       "path": "/api/v1/monitoring/failed-ingestions",
       "handler": "backend/src/routes/monitoring/monitoring.ts",
-      "line": 38,
+      "line": 39,
       "client_methods": [
         "getFailedIngestions"
       ],
@@ -5709,12 +6247,17 @@
         "backend/src/lib/importers/statementAi.test.ts",
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [
         "F02"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5722,7 +6265,7 @@
       "method": "GET",
       "path": "/api/v1/monitoring/health/aggregate",
       "handler": "backend/src/routes/monitoring/monitoring.ts",
-      "line": 56,
+      "line": 57,
       "client_methods": [],
       "frontend_consumers": [],
       "direct_calls": [
@@ -5731,20 +6274,30 @@
       ],
       "service_trace": [
         "backend/src/lib/ai/providers/claudeQueue.ts",
+        "backend/src/lib/asyncDeadline.ts",
         "backend/src/lib/monitoring/monitoring.ts",
         "backend/src/lib/monitoring/scheduleHealth.ts"
       ],
       "schema_tables": [
+        "config.job_configs",
         "config.job_logs",
         "system.providers"
       ],
       "related_test_files": [
         "backend/src/lib/ai/providers/claudeQueue.test.ts",
         "backend/src/lib/ai/analysisValidation.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-07",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5752,7 +6305,7 @@
       "method": "GET",
       "path": "/api/v1/monitoring/observability",
       "handler": "backend/src/routes/monitoring/monitoring.ts",
-      "line": 80,
+      "line": 81,
       "client_methods": [],
       "frontend_consumers": [],
       "direct_calls": [
@@ -5766,6 +6319,7 @@
         "backend/src/lib/validation.ts"
       ],
       "schema_tables": [
+        "config.job_logs",
         "system.audit_logs",
         "system.task_runs"
       ],
@@ -5774,6 +6328,7 @@
         "backend/src/lib/importers/statementAi.test.ts",
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -5781,6 +6336,12 @@
         "F02",
         "O06"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-02",
+        "S2-05"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5788,7 +6349,7 @@
       "method": "GET",
       "path": "/api/v1/monitoring/positions/quote-integrity",
       "handler": "backend/src/routes/monitoring/monitoring.ts",
-      "line": 72,
+      "line": 73,
       "client_methods": [
         "getPositionQuoteIntegrity"
       ],
@@ -5807,10 +6368,16 @@
         "portfolio.positions"
       ],
       "related_test_files": [
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01",
+        "S2-09"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5818,7 +6385,7 @@
       "method": "GET",
       "path": "/api/v1/monitoring/providers",
       "handler": "backend/src/routes/monitoring/monitoring.ts",
-      "line": 30,
+      "line": 31,
       "client_methods": [
         "getMonitoringProviders"
       ],
@@ -5836,12 +6403,17 @@
         "system.providers"
       ],
       "related_test_files": [
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [
         "F11"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5849,7 +6421,7 @@
       "method": "GET",
       "path": "/api/v1/monitoring/transactions/integrity",
       "handler": "backend/src/routes/monitoring/monitoring.ts",
-      "line": 64,
+      "line": 65,
       "client_methods": [
         "getTransactionIntegrity"
       ],
@@ -5867,6 +6439,7 @@
         "portfolio.transactions"
       ],
       "related_test_files": [
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -5875,6 +6448,11 @@
         "F04",
         "O08"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-05"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5911,6 +6489,10 @@
       "findings": [
         "O05"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5933,7 +6515,9 @@
       "service_trace": [
         "backend/src/lib/news/news.ts"
       ],
-      "schema_tables": [],
+      "schema_tables": [
+        "news.news"
+      ],
       "related_test_files": [
         "backend/src/lib/news/news.test.ts",
         "backend/src/lib/ai/recommendationCoverage.test.ts",
@@ -5945,6 +6529,10 @@
       "findings": [
         "O05"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -5987,6 +6575,12 @@
       "findings": [
         "O05"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-06",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6011,6 +6605,12 @@
       "findings": [
         "O05"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-07",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6046,6 +6646,10 @@
       "findings": [
         "F07"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6078,6 +6682,7 @@
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/market/createBasket.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -6085,6 +6690,10 @@
       "findings": [
         "F07"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6120,6 +6729,7 @@
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/market/createBasket.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -6127,6 +6737,10 @@
       "findings": [
         "F07"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6134,7 +6748,7 @@
       "method": "PUT",
       "path": "/api/v1/notifications/mark-all-read",
       "handler": "backend/src/routes/notifications/notifications.ts",
-      "line": 82,
+      "line": 81,
       "client_methods": [
         "markAllNotificationsRead"
       ],
@@ -6160,6 +6774,7 @@
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/market/createBasket.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -6167,6 +6782,10 @@
       "findings": [
         "F07"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6174,7 +6793,7 @@
       "method": "GET",
       "path": "/api/v1/portfolio/backup",
       "handler": "backend/src/routes/portfolio/backup.ts",
-      "line": 59,
+      "line": 44,
       "client_methods": [
         "exportBackupJSON",
         "exportBackupForReset"
@@ -6219,6 +6838,10 @@
       "findings": [
         "O01"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6252,6 +6875,10 @@
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6295,12 +6922,17 @@
         "backend/src/jobs/generateSnapshotHistory.test.ts",
         "backend/src/jobs/validateDataQuality.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6347,12 +6979,17 @@
         "backend/src/jobs/generateSnapshotHistory.test.ts",
         "backend/src/jobs/validateDataQuality.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6382,11 +7019,16 @@
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/jobs/generateSnapshotHistory.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6434,12 +7076,17 @@
         "backend/src/jobs/generateSnapshotHistory.test.ts",
         "backend/src/jobs/validateDataQuality.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6488,12 +7135,17 @@
         "backend/src/jobs/generateSnapshotHistory.test.ts",
         "backend/src/jobs/validateDataQuality.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6560,6 +7212,7 @@
         "backend/src/lib/marketProviders/coingecko.test.ts",
         "backend/src/jobs/generateSnapshotHistory.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts",
@@ -6568,6 +7221,10 @@
       "findings": [
         "F08"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6575,7 +7232,7 @@
       "method": "POST",
       "path": "/api/v1/portfolio/portfolios/:id/import",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 185,
+      "line": 191,
       "client_methods": [
         "importTransactions"
       ],
@@ -6633,6 +7290,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -6642,6 +7300,11 @@
         "O08",
         "F10"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6649,7 +7312,7 @@
       "method": "GET",
       "path": "/api/v1/portfolio/portfolios/:id/import/ai-review/:runId",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 357,
+      "line": 363,
       "client_methods": [
         "getStatementReview"
       ],
@@ -6674,6 +7337,7 @@
         "backend/src/lib/importers/statementAi.test.ts",
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -6683,6 +7347,11 @@
         "O08",
         "F10"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6690,7 +7359,7 @@
       "method": "POST",
       "path": "/api/v1/portfolio/portfolios/:id/import/cdsl",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 274,
+      "line": 280,
       "client_methods": [
         "importCAS"
       ],
@@ -6747,6 +7416,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -6756,6 +7426,11 @@
         "O08",
         "F10"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6763,7 +7438,7 @@
       "method": "POST",
       "path": "/api/v1/portfolio/portfolios/:id/import/cdsl/ai-commit",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 349,
+      "line": 355,
       "client_methods": [
         "commitCasAIReview"
       ],
@@ -6811,6 +7486,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -6820,6 +7496,11 @@
         "O08",
         "F10"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6827,7 +7508,7 @@
       "method": "POST",
       "path": "/api/v1/portfolio/portfolios/:id/import/cdsl/ocr-preview",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 340,
+      "line": 346,
       "client_methods": [
         "previewCasOCR"
       ],
@@ -6873,6 +7554,7 @@
         "backend/src/lib/marketProviders/fundamentals.test.ts",
         "backend/src/lib/marketProviders/polygon.test.ts",
         "backend/src/lib/marketProviders/providerContracts.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
         "backend/postman/listRoutes.test.ts",
@@ -6884,6 +7566,11 @@
         "O08",
         "F10"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6891,7 +7578,7 @@
       "method": "POST",
       "path": "/api/v1/portfolio/portfolios/:id/import/epf",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 382,
+      "line": 388,
       "client_methods": [
         "importEPF"
       ],
@@ -6943,6 +7630,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -6952,6 +7640,11 @@
         "O08",
         "F10"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -6959,7 +7652,7 @@
       "method": "POST",
       "path": "/api/v1/portfolio/portfolios/:id/import/groww/holdings",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 304,
+      "line": 310,
       "client_methods": [],
       "frontend_consumers": [],
       "direct_calls": [
@@ -7007,6 +7700,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -7016,6 +7710,11 @@
         "O08",
         "F10"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7023,7 +7722,7 @@
       "method": "POST",
       "path": "/api/v1/portfolio/portfolios/:id/import/groww/mf-holdings",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 322,
+      "line": 328,
       "client_methods": [],
       "frontend_consumers": [],
       "direct_calls": [
@@ -7071,6 +7770,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -7080,6 +7780,11 @@
         "O08",
         "F10"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7087,7 +7792,7 @@
       "method": "GET",
       "path": "/api/v1/portfolio/portfolios/:id/import/history",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 480,
+      "line": 486,
       "client_methods": [
         "getImportHistory"
       ],
@@ -7111,6 +7816,7 @@
         "backend/src/lib/importers/statementAi.test.ts",
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -7120,6 +7826,11 @@
         "O08",
         "F10"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7127,7 +7838,7 @@
       "method": "GET",
       "path": "/api/v1/portfolio/portfolios/:id/import/history/:runId/review",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 509,
+      "line": 515,
       "client_methods": [
         "getRetirementReview"
       ],
@@ -7148,6 +7859,7 @@
         "backend/src/lib/importers/statementAi.test.ts",
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -7157,6 +7869,11 @@
         "O08",
         "F10"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7164,7 +7881,7 @@
       "method": "GET",
       "path": "/api/v1/portfolio/portfolios/:id/import/history/:runId/transactions",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 516,
+      "line": 522,
       "client_methods": [
         "getImportRunTransactions"
       ],
@@ -7189,6 +7906,7 @@
         "backend/src/lib/importers/statementAi.test.ts",
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -7199,6 +7917,12 @@
         "O08",
         "F10"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-05",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7206,7 +7930,7 @@
       "method": "POST",
       "path": "/api/v1/portfolio/portfolios/:id/import/nps",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 381,
+      "line": 387,
       "client_methods": [
         "importNPS"
       ],
@@ -7258,6 +7982,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -7267,6 +7992,11 @@
         "O08",
         "F10"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-08"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7274,7 +8004,7 @@
       "method": "POST",
       "path": "/api/v1/portfolio/portfolios/:id/manual-assets",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 397,
+      "line": 403,
       "client_methods": [
         "createManualAsset"
       ],
@@ -7287,6 +8017,7 @@
         "findPortfolioOrThrow",
         "invalidatePortfolioCaches",
         "objectBody",
+        "parseApiDate",
         "requireUuidParam"
       ],
       "service_trace": [
@@ -7324,6 +8055,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -7332,6 +8064,11 @@
         "F04",
         "F05"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-05"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7339,7 +8076,7 @@
       "method": "PUT",
       "path": "/api/v1/portfolio/portfolios/:id/manual-assets/:symbol/valuation",
       "handler": "backend/src/routes/portfolio/imports.ts",
-      "line": 436,
+      "line": 442,
       "client_methods": [
         "updateManualValuation"
       ],
@@ -7375,6 +8112,7 @@
         "backend/src/lib/market/consistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
@@ -7383,6 +8121,11 @@
         "F04",
         "F05"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-05"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7442,6 +8185,7 @@
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/lib/marketProviders/coingecko.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -7449,6 +8193,10 @@
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7524,6 +8272,7 @@
         "backend/src/jobs/generateSnapshotHistory.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -7533,6 +8282,11 @@
       "findings": [
         "F08"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-04"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7609,6 +8363,7 @@
         "backend/src/jobs/generateSnapshotHistory.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -7618,6 +8373,11 @@
       "findings": [
         "F08"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-04"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7682,6 +8442,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -7707,6 +8468,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -7721,6 +8483,11 @@
         "O02",
         "O05"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-06"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7783,6 +8550,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -7808,6 +8576,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -7821,6 +8590,11 @@
         "O02",
         "O05"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-06"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7828,7 +8602,7 @@
       "method": "GET",
       "path": "/api/v1/portfolio/portfolios/:id/transactions",
       "handler": "backend/src/routes/portfolio/transactions.ts",
-      "line": 119,
+      "line": 120,
       "client_methods": [
         "listTransactions"
       ],
@@ -7879,6 +8653,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -7890,6 +8665,11 @@
         "F04",
         "O08"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-05"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7897,7 +8677,7 @@
       "method": "POST",
       "path": "/api/v1/portfolio/portfolios/:id/transactions",
       "handler": "backend/src/routes/portfolio/transactions.ts",
-      "line": 73,
+      "line": 74,
       "client_methods": [
         "createTransaction"
       ],
@@ -7910,6 +8690,7 @@
         "ensureAssetExists",
         "invalidatePortfolioCaches",
         "objectBody",
+        "parseApiDate",
         "recalculatePosition",
         "requireUuidParam",
         "serializeTransaction",
@@ -7956,6 +8737,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -7966,6 +8748,11 @@
         "F04",
         "O08"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-05"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -7973,7 +8760,7 @@
       "method": "DELETE",
       "path": "/api/v1/portfolio/portfolios/:id/transactions/:txnId",
       "handler": "backend/src/routes/portfolio/transactions.ts",
-      "line": 270,
+      "line": 272,
       "client_methods": [
         "deleteTransaction"
       ],
@@ -8025,6 +8812,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -8034,6 +8822,11 @@
         "F04",
         "O08"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-05"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8041,7 +8834,7 @@
       "method": "GET",
       "path": "/api/v1/portfolio/portfolios/:id/transactions/:txnId",
       "handler": "backend/src/routes/portfolio/transactions.ts",
-      "line": 182,
+      "line": 183,
       "client_methods": [],
       "frontend_consumers": [],
       "direct_calls": [
@@ -8067,6 +8860,7 @@
         "backend/src/lib/snapshot.test.ts",
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -8076,6 +8870,11 @@
         "F04",
         "O08"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-05"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8083,7 +8882,7 @@
       "method": "PUT",
       "path": "/api/v1/portfolio/portfolios/:id/transactions/:txnId",
       "handler": "backend/src/routes/portfolio/transactions.ts",
-      "line": 219,
+      "line": 221,
       "client_methods": [
         "updateTransaction"
       ],
@@ -8096,6 +8895,7 @@
         "invalidatePortfolioCaches",
         "isAuthoritativeTransaction",
         "objectBody",
+        "parseApiDate",
         "recalculatePosition",
         "requireUuidParam",
         "serializeTransaction",
@@ -8140,6 +8940,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -8149,6 +8950,11 @@
         "F04",
         "O08"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-05"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8156,7 +8962,7 @@
       "method": "GET",
       "path": "/api/v1/portfolio/portfolios/:id/transactions/broker-coverage",
       "handler": "backend/src/routes/portfolio/transactions.ts",
-      "line": 156,
+      "line": 157,
       "client_methods": [
         "getBrokerTransactionCoverage"
       ],
@@ -8188,6 +8994,7 @@
         "backend/src/lib/snapshot.test.ts",
         "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -8197,6 +9004,11 @@
         "F04",
         "O08"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-05"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8245,12 +9057,17 @@
         "backend/src/jobs/generateSnapshotHistory.test.ts",
         "backend/src/jobs/validateDataQuality.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8258,7 +9075,7 @@
       "method": "POST",
       "path": "/api/v1/portfolio/restore",
       "handler": "backend/src/routes/portfolio/backup.ts",
-      "line": 175,
+      "line": 160,
       "client_methods": [
         "restoreBackupJSON"
       ],
@@ -8283,6 +9100,7 @@
         "backend/src/lib/portfolioMetadata.ts",
         "backend/src/lib/positions.ts",
         "backend/src/lib/users.ts",
+        "backend/src/lib/validation.ts",
         "backend/src/routes/portfolio/backup.ts"
       ],
       "schema_tables": [
@@ -8311,9 +9129,12 @@
         "watchlist.watchlists"
       ],
       "related_test_files": [
+        "backend/src/lib/broker/groww/client.test.ts",
         "backend/src/lib/importers/retirementHistory.test.ts",
+        "backend/src/lib/importers/statementAi.test.ts",
         "backend/src/lib/financialAudit.test.ts",
         "backend/src/lib/news/news.test.ts",
+        "backend/src/lib/ai/assetEvidence.test.ts",
         "backend/src/lib/ai/historicalValuation.test.ts",
         "backend/src/lib/market/technicalCalculations.test.ts",
         "backend/src/lib/market/consistency.test.ts",
@@ -8326,6 +9147,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts"
@@ -8334,6 +9156,11 @@
         "F10",
         "O01"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-05"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8396,6 +9223,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -8421,6 +9249,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -8434,6 +9263,11 @@
         "F12",
         "O02"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-06"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8497,6 +9331,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -8522,6 +9357,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -8535,6 +9371,12 @@
         "F12",
         "O02"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-06",
+        "S2-10"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8564,7 +9406,9 @@
       ],
       "schema_tables": [
         "config.job_logs",
-        "config.provider_configs"
+        "config.provider_configs",
+        "portfolio.positions",
+        "portfolio.transactions"
       ],
       "related_test_files": [
         "backend/src/lib/settings/providerHealth.test.ts",
@@ -8601,6 +9445,7 @@
         "backend/src/lib/market/regionalCoverage.test.ts",
         "backend/src/lib/market/movers.test.ts",
         "backend/src/lib/market/catalogPagination.test.ts",
+        "backend/src/lib/market/marketStatus.test.ts",
         "backend/src/lib/market/catalogSearch.test.ts",
         "backend/src/lib/market/technicalConsistency.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
@@ -8626,6 +9471,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -8639,6 +9485,11 @@
         "F12",
         "O02"
       ],
+      "reliability_review": [
+        "S2-01",
+        "S2-06"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8646,7 +9497,7 @@
       "method": "GET",
       "path": "/api/v1/recommendation/recommendations",
       "handler": "backend/src/routes/ai/recommendations.ts",
-      "line": 70,
+      "line": 71,
       "client_methods": [
         "listRecommendations"
       ],
@@ -8679,10 +9530,15 @@
         "backend/src/lib/ai/analysisValidation.test.ts",
         "backend/src/lib/evaluation/scoringBatch.test.ts",
         "backend/src/lib/jobs/ingestionRepo.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8690,7 +9546,7 @@
       "method": "GET",
       "path": "/api/v1/recommendation/recommendations/:id",
       "handler": "backend/src/routes/ai/recommendations.ts",
-      "line": 104,
+      "line": 105,
       "client_methods": [],
       "frontend_consumers": [],
       "direct_calls": [
@@ -8721,10 +9577,15 @@
         "backend/src/lib/evaluation/scoringBatch.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/jobs/ingestionRepo.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8818,6 +9679,7 @@
         "backend/src/jobs/validateDataQuality.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -8826,6 +9688,10 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8919,6 +9785,7 @@
         "backend/src/jobs/validateDataQuality.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -8927,6 +9794,10 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -8934,7 +9805,7 @@
       "method": "GET",
       "path": "/api/v1/recommendation/recommendations/:id/lineage",
       "handler": "backend/src/routes/ai/recommendations.ts",
-      "line": 85,
+      "line": 86,
       "client_methods": [
         "getRecommendationLineage"
       ],
@@ -8970,10 +9841,15 @@
         "backend/src/lib/evaluation/scoringBatch.test.ts",
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/jobs/ingestionRepo.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9067,6 +9943,7 @@
         "backend/src/jobs/validateDataQuality.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -9075,6 +9952,10 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9082,7 +9963,7 @@
       "method": "POST",
       "path": "/api/v1/recommendation/recommendations/generate",
       "handler": "backend/src/routes/ai/recommendations.ts",
-      "line": 24,
+      "line": 25,
       "client_methods": [
         "generateRecommendations"
       ],
@@ -9202,6 +10083,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -9210,6 +10092,10 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9266,6 +10152,7 @@
         "backend/src/lib/marketProviders/finnhub.test.ts",
         "backend/src/jobs/validateDataQuality.test.ts",
         "backend/src/jobs/syncBinance.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
@@ -9275,6 +10162,10 @@
         "O01",
         "O07"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9336,6 +10227,10 @@
         "O01",
         "O07"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9359,6 +10254,10 @@
         "O01",
         "O07"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9366,7 +10265,7 @@
       "method": "GET",
       "path": "/api/v1/signals/:symbol",
       "handler": "backend/src/routes/market/assets.ts",
-      "line": 111,
+      "line": 112,
       "client_methods": [
         "getAssetSignal"
       ],
@@ -9389,7 +10288,8 @@
       "schema_tables": [
         "market.asset_snapshot",
         "market.assets",
-        "market.latest_quotes"
+        "market.latest_quotes",
+        "market.price_history"
       ],
       "related_test_files": [
         "backend/src/lib/importers/retirementHistory.test.ts",
@@ -9415,9 +10315,14 @@
         "backend/src/jobs/refreshFundamentals.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/postman/listRoutes.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9425,7 +10330,7 @@
       "method": "POST",
       "path": "/api/v1/signals/generate/:symbol",
       "handler": "backend/src/routes/market/assets.ts",
-      "line": 144,
+      "line": 145,
       "client_methods": [
         "generateAssetSignal"
       ],
@@ -9487,6 +10392,9 @@
         "backend/src/lib/tz.ts"
       ],
       "schema_tables": [
+        "EXCLUDED.price",
+        "EXCLUDED.provider",
+        "EXCLUDED.volume",
         "ai.ai_briefings",
         "config.allocation_targets",
         "config.job_logs",
@@ -9576,6 +10484,7 @@
         "backend/src/jobs/syncBinance.test.ts",
         "backend/src/jobs/refreshMutualFundNavs.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/syncConfigured.test.ts",
@@ -9585,6 +10494,10 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9624,6 +10537,10 @@
         "F01",
         "F13"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9664,6 +10581,10 @@
         "F01",
         "F13"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9716,6 +10637,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -9724,6 +10646,10 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9776,6 +10702,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -9784,6 +10711,10 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9819,12 +10750,17 @@
         "backend/src/lib/market/generateThemes.test.ts",
         "backend/src/lib/market/createBasket.test.ts",
         "backend/src/lib/jobs/ingestionRepo.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/watchlist/evaluate.test.ts",
         "backend/postman/listRoutes.test.ts",
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9879,6 +10815,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -9887,6 +10824,10 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -9947,6 +10888,7 @@
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/seedTrackedUniverses.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -9955,6 +10897,10 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -10012,6 +10958,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -10020,6 +10967,10 @@
         "backend/postman/generateCollection.test.ts"
       ],
       "findings": [],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -10076,6 +11027,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -10086,6 +11038,10 @@
       "findings": [
         "F16"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -10143,6 +11099,7 @@
         "backend/src/lib/marketProviders/marketOhlc.test.ts",
         "backend/src/lib/marketProviders/cryptoBulkCache.test.ts",
         "backend/src/jobs/backfillMutualFundNavHistory.test.ts",
+        "backend/src/routes/apiReliability.test.ts",
         "backend/src/routes/apiAudit.test.ts",
         "backend/src/routes/ai/recommendationLineage.test.ts",
         "backend/src/routes/portfolio/transactionIntegrity.test.ts",
@@ -10153,6 +11110,10 @@
       "findings": [
         "F16"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     },
     {
@@ -10204,6 +11165,10 @@
       "findings": [
         "F16"
       ],
+      "reliability_review": [
+        "S2-01"
+      ],
+      "failure_boundary": "Shared typed error handler; stable code/retryable and correlated request ID; success/partial payloads keep domain-specific states",
       "review": "Source/contract reviewed; test references are evidence links, not a claim of live success for every endpoint"
     }
   ]

@@ -1,6 +1,7 @@
+import {logger} from "../logger";
 import {evaluateWindow,isImmutableRecommendationVersion} from "./decisionMetrics";
 import { prisma } from "../../prisma";
-import { resolvePositionsPriceMap, positionMarketValueInr } from "../prices";
+import { hasValuationInput, resolvePositionsPriceMap, positionMarketValueInr } from "../prices";
 import { getHistoricalFxToInr, toInr } from "../fx";
 import { inferCurrency } from "../currency";
 import type { Position, Transaction, Asset, recommendation_outcomes } from "../../generated/prisma";
@@ -58,15 +59,18 @@ const DEFAULT_CONFIG: IntelConfig = {
 /** Port of _get_config: loads ProviderConfig("financial_intelligence"), falling
  * back to defaults for any missing/unparseable key. */
 export async function getIntelConfig(): Promise<IntelConfig> {
-  const config = { ...DEFAULT_CONFIG };
-  try {
-    const provider = await prisma.providerConfig.findUnique({ where: { providerName: "financial_intelligence" } });
-    if (provider?.config) {
-      const parsed = JSON.parse(provider.config);
-      Object.assign(config, parsed);
-    }
-  } catch {
-    // Matches Python's bare except: pass.
+  const config={...DEFAULT_CONFIG};
+  const provider=await prisma.providerConfig.findUnique({where:{providerName:"financial_intelligence"}});
+  if(provider?.config){
+    try{
+      const parsed=JSON.parse(provider.config);
+      if(!parsed || typeof parsed!=='object' || Array.isArray(parsed))throw new Error('Invalid configuration');
+      for(const key of Object.keys(DEFAULT_CONFIG) as Array<keyof IntelConfig>){
+        if(parsed[key]===undefined)continue;
+        if(typeof parsed[key]==='number' && Number.isFinite(parsed[key]) && parsed[key]>=0)config[key]=parsed[key];
+        else logger.warn({event:'intelligence.config_invalid',field:key},'Invalid reference configuration value ignored');
+      }
+    }catch{logger.warn({event:'intelligence.config_invalid'},'Malformed intelligence configuration; documented reference defaults used');}
   }
   return config;
 }
@@ -82,17 +86,9 @@ const DEFAULT_ALLOCATION_TARGETS: Record<string, number> = {
 
 /** Port of _get_allocation_targets. */
 export async function getAllocationTargets(): Promise<Record<string, number>> {
-  try {
-    const targets = await prisma.allocation_targets.findMany();
-    if (targets.length > 0) {
-      const out: Record<string, number> = {};
-      for (const t of targets) out[t.asset_class] = t.target_pct / 10000.0;
-      return out;
-    }
-  } catch {
-    // Matches Python's bare except: pass.
-  }
-  return { ...DEFAULT_ALLOCATION_TARGETS };
+  const targets=await prisma.allocation_targets.findMany();
+  if(targets.length)return Object.fromEntries(targets.map(t=>[t.asset_class,t.target_pct/10000]));
+  return {...DEFAULT_ALLOCATION_TARGETS};
 }
 
 function sectorOf(metadata: unknown): string {
@@ -439,14 +435,16 @@ export async function getPortfolioRiskSummary(portfolioId: string): Promise<Risk
 }
 
 export interface CashDeploymentOpportunities {
-  cash_balance: number;
-  cash_ratio: number;
+  cash_balance: number | null;
+  cash_ratio: number | null;
+  unavailable_reason?:string;
   suggestions: string[];
 }
 
 /** Port of get_cash_deployment_opportunities. */
 export async function getCashDeploymentOpportunities(portfolioId: string): Promise<CashDeploymentOpportunities> {
   const snapshot = await prisma.snapshots.findUnique({ where: { portfolio_id: portfolioId } });
+  if(snapshot?.cash_balance==null || snapshot?.market_value==null)return {cash_balance:null,cash_ratio:null,suggestions:[],unavailable_reason:'Verified uninvested cash and a complete portfolio valuation are required. No cash deployment recommendation was generated.'};
   const positions = await prisma.position.findMany({ where: { portfolioId } });
   const priceMap = await resolvePositionsPriceMap(positions);
 
@@ -599,9 +597,10 @@ export async function getConfidenceCalibration(): Promise<Record<string, Calibra
 // ── Investor Health Score / Goal Progress ───────────────────────────────────
 
 export interface InvestorHealthScore {
-  investor_health_score: number;
-  diversification_score: number;
-  allocation_discipline_score: number;
+  unavailable_reason?:string;
+  investor_health_score: number | null;
+  diversification_score: number | null;
+  allocation_discipline_score: number | null;
   recommendation_outcomes_score: number | null;
   activity_consistency_score: number;
   position_count: number;
@@ -609,64 +608,28 @@ export interface InvestorHealthScore {
 
 /** Port of get_investor_health_score. */
 export async function getInvestorHealthScore(portfolioId: string): Promise<InvestorHealthScore> {
-  const divData = await getPortfolioDiversificationScore(portfolioId);
-  const sDiv = divData.diversification_score;
-
-  const snapshot = await prisma.snapshots.findUnique({ where: { portfolio_id: portfolioId } });
-  const positions = await prisma.position.findMany({ where: { portfolioId } });
-  const priceMap = await resolvePositionsPriceMap(positions);
-
-  const netWorth = snapshot ? Number(snapshot.market_value ?? 0) + Number(snapshot.cash_balance ?? 0) : 10000.0;
-
-  const classTarget = await getAllocationTargets();
-  const alloc: Record<string, number> = {};
-  for (const pos of positions) {
-    if (!pos.assetId) continue;
-    const asset = await prisma.asset.findUnique({ where: { id: pos.assetId } });
-    if (!asset) continue;
-    const val = await positionMarketValueInr(pos, priceMap.get(pos.id)!);
-    const clsKey = classKey(asset.assetClass);
-    alloc[clsKey] = (alloc[clsKey] ?? 0.0) + val;
+  const positions=await prisma.position.findMany({where:{portfolioId}});
+  const priceMap=await resolvePositionsPriceMap(positions);
+  const unpriced=positions.filter(p=>!hasValuationInput(p,priceMap.get(p.id)!)).map(p=>p.symbol);
+  if(!positions.length || unpriced.length)return {investor_health_score:null,diversification_score:null,allocation_discipline_score:null,recommendation_outcomes_score:null,activity_consistency_score:0,position_count:positions.length,unavailable_reason:positions.length?"Health scoring needs valuation inputs for every holding; cost basis is not a market price.":"Import holdings before calculating portfolio health."};
+  const sDiv=(await getPortfolioDiversificationScore(portfolioId)).diversification_score;
+  const alloc:Record<string,number>={};let investedValue=0;
+  for(const pos of positions){
+    const asset=pos.assetId?await prisma.asset.findUnique({where:{id:pos.assetId}}):null;
+    const value=await positionMarketValueInr(pos,priceMap.get(pos.id)!);investedValue+=value;
+    if(asset){const key=classKey(asset.assetClass);alloc[key]=(alloc[key]??0)+value;}
   }
-
-  let totalDrift = 0.0;
-  for (const [cls, target] of Object.entries(classTarget)) {
-    const currPct = netWorth > 0 ? (alloc[cls] ?? 0.0) / netWorth : 0.0;
-    totalDrift += Math.abs(currPct - target);
-  }
-  const sDiscipline = Math.max(0.0, 100.0 - totalDrift * 50.0);
-
-  const qualityMetrics = await getRecommendationQualityMetrics();
-  const hasOutcomesData = qualityMetrics.total_recommendations > 0;
-  const sOutcomes = hasOutcomesData ? qualityMetrics.acceptance_rate * 100.0 : null;
-
-  const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
-  const recentTxns = await prisma.transaction.count({
-    where: { portfolioId, transactionDate: { gte: ninetyDaysAgo } },
-  });
-  const sConsistency = Math.min(100.0, recentTxns * 33.3);
-
-  // Composite score is a weighted average over whichever components have
-  // real data, renormalizing the base weights (0.3/0.3/0.2/0.2) over just
-  // the available ones — never a fabricated neutral substitute for a
-  // missing one.
-  const weightedTerms: [number, number][] = [
-    [0.3, sDiv],
-    [0.3, sDiscipline],
-    [0.2, sConsistency],
-  ];
-  if (hasOutcomesData && sOutcomes !== null) weightedTerms.push([0.2, sOutcomes]);
-  const totalWeight = weightedTerms.reduce((acc, [w]) => acc + w, 0);
-  const compositeScore = weightedTerms.reduce((acc, [w, v]) => acc + w * v, 0) / totalWeight;
-
-  return {
-    investor_health_score: round1(compositeScore),
-    diversification_score: round1(sDiv),
-    allocation_discipline_score: round1(sDiscipline),
-    recommendation_outcomes_score: sOutcomes !== null ? round1(sOutcomes) : null,
-    activity_consistency_score: round1(sConsistency),
-    position_count: positions.length,
-  };
+  const targets=await getAllocationTargets();
+  const drift=Object.entries(targets).reduce((sum,[cls,target])=>sum+Math.abs((investedValue>0?(alloc[cls]??0)/investedValue:0)-target),0);
+  const sDiscipline=Math.max(0,100-drift*50);
+  const outcomes=await prisma.recommendation_outcomes.findMany({where:{status:'applied',realized_impact:{not:null},recommendations:{asset_id:{in:positions.flatMap(p=>p.assetId?[p.assetId]:[])}}},select:{realized_impact:true}});
+  const observed=outcomes.map(o=>Number(o.realized_impact)).filter(Number.isFinite);
+  const sOutcomes=observed.length?100*observed.filter(v=>v>0).length/observed.length:null;
+  const now=new Date(),since=new Date(now.getTime()-90*86400000);
+  const activity=await prisma.transaction.findMany({where:{portfolioId,kind:'trade',OR:[{broker:null},{broker:{notIn:['nps','epf']}}],transactionType:{in:['BUY','SELL']},transactionDate:{gte:since,lte:now}},select:{transactionDate:true}});
+  const sConsistency=Math.min(100,new Set(activity.map(t=>t.transactionDate.toISOString().slice(0,10))).size*33.3);
+  const terms:Array<[number,number]>=[[.3,sDiv],[.3,sDiscipline],[.2,sConsistency]];if(sOutcomes!=null)terms.push([.2,sOutcomes]);
+  return {investor_health_score:round1(terms.reduce((n,[w,v])=>n+w*v,0)/terms.reduce((n,[w])=>n+w,0)),diversification_score:round1(sDiv),allocation_discipline_score:round1(sDiscipline),recommendation_outcomes_score:sOutcomes==null?null:round1(sOutcomes),activity_consistency_score:round1(sConsistency),position_count:positions.length};
 }
 
 export interface GoalProgressMetrics {
@@ -943,9 +906,10 @@ export function clampTrendDates(days: number, transactions: Transaction[]): Date
 
 export interface HealthTrendPoint {
   date: string;
-  investor_health_score: number;
-  diversification_score: number;
-  allocation_discipline_score: number;
+  unavailable_reason?:string;
+  investor_health_score: number | null;
+  diversification_score: number | null;
+  allocation_discipline_score: number | null;
   activity_consistency_score: number;
 }
 

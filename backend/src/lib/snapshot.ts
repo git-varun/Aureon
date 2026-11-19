@@ -1,5 +1,5 @@
 import { prisma } from "../prisma";
-import { resolvePositionsPriceMap } from "./prices";
+import {hasValuationInput, resolvePositionsPriceMap } from "./prices";
 import { getFxRates, convertWithFx } from "./fx";
 import { clampTrendDates, getPortfolioStateAtDate, indexPriceHistoryByAsset } from "./ai/intelligence";
 
@@ -36,7 +36,7 @@ export async function generatePortfolioSnapshot(portfolioId: string): Promise<Sn
   for (const pos of positions) {
     const pp = prices.get(pos.id)!;
     const price = pp.price;
-    if(!pos.wallet.startsWith("futures_") && (price==null || !Number.isFinite(price) || pp.price_source==="cost_basis")){unpriced.add(pos.symbol);costComplete=false;continue;}
+    if(!hasValuationInput(pos,pp)){unpriced.add(pos.symbol);costComplete=false;continue;}
     if(["statement","epf_estimated","imported"].includes(pp.price_source) || Number(pos.avgBuyPrice)<=0)costComplete=false;
     const qty = Number(pos.quantity);
     let val: number;

@@ -1,3 +1,4 @@
+import {withDeadline} from "../asyncDeadline";
 import os from "os";
 import Redis from "ioredis";
 import { aiProviderStatus } from "../ai/providers/claudeQueue";
@@ -8,7 +9,7 @@ import { checkScheduledJobsHealth } from "./scheduleHealth";
 import { PROVIDER_HEALTH_CHECKS } from "../settings/providerHealth";
 import { logger } from "../logger";
 
-const redis = new Redis(process.env.REDIS_URL!);
+const redis = new Redis(process.env.REDIS_URL!,{connectTimeout:2000,maxRetriesPerRequest:1,enableOfflineQueue:false});
 redis.on("error", (err) => logger.error({ err }, "monitoring: redis connection error"));
 
 function safeJsonLoad<T>(data: string | null | undefined, fallback: T): T {
@@ -21,13 +22,13 @@ function safeJsonLoad<T>(data: string | null | undefined, fallback: T): T {
 
 /** Port of MonitoringRepository.ping_postgres. */
 async function pingPostgres(): Promise<void> {
-  await prisma.$queryRaw`SELECT 1`;
+  await withDeadline(prisma.$queryRaw`SELECT 1`);
 }
 
 /** Port of check_redis_health. */
 async function checkRedisHealth(): Promise<boolean> {
   try {
-    const pong = await redis.ping();
+    const pong = await withDeadline(redis.ping());
     return pong === "PONG";
   } catch {
     return false;
@@ -42,10 +43,10 @@ async function checkRedisHealth(): Promise<boolean> {
  * of Celery's inspect().ping() — not a stand-in "always healthy" value. */
 async function checkBullmqWorkers(): Promise<string> {
   try {
-    const [quoteWorkers, alertWorkers] = await Promise.all([quotesQueue.getWorkers(), watchlistAlertsQueue.getWorkers()]);
-    return quoteWorkers.length + alertWorkers.length > 0 ? "healthy" : "degraded (no workers active)";
+    const [quoteWorkers, alertWorkers] = await withDeadline(Promise.all([quotesQueue.getWorkers(), watchlistAlertsQueue.getWorkers()]));
+    return quoteWorkers.length > 0 && alertWorkers.length > 0 ? "healthy" : "degraded (no workers active)";
   } catch (e) {
-    return `unknown: ${(e as Error).message}`;
+    logger.warn({event:"monitoring.worker_check_failed",err:e},"Worker diagnostics unavailable");return "unknown";
   }
 }
 
@@ -57,15 +58,15 @@ export async function getDependenciesStatus(): Promise<Record<string, string>> {
   try {
     await pingPostgres();
   } catch (e) {
-    postgresStatus = `unhealthy: ${(e as Error).message}`;
+    logger.warn({event:"monitoring.database_unavailable",err:e},"Database health check failed");postgresStatus = "unhealthy";
   }
 
   const redisStatus = (await checkRedisHealth()) ? "healthy" : "unhealthy";
   const bullmqStatus = await checkBullmqWorkers();
-  const scheduledJobsStatus = await checkScheduledJobsHealth();
+  const scheduledJobsStatus = await withDeadline(checkScheduledJobsHealth()).catch(err=>{logger.warn({event:"monitoring.schedule_check_failed",err},"Schedule diagnostics unavailable");return "unknown";});
 
-  const ai = await aiProviderStatus();
-  return { postgresql: postgresStatus, redis: redisStatus, ingestion_workers: bullmqStatus, ai_worker: ai.worker_connected ? "healthy" : ai.provider === "claude_cli" ? "offline" : "not required", scheduledJobs: scheduledJobsStatus };
+  const ai = await withDeadline(aiProviderStatus()).catch(err=>{logger.warn({event:"monitoring.ai_check_failed",err},"AI diagnostics unavailable");return {worker_connected:false,provider:"unknown"};});
+  return { postgresql: postgresStatus, redis: redisStatus, ingestion_workers: bullmqStatus, ai_worker: ai.worker_connected ? "healthy" : ai.provider === "claude_cli" ? "offline" : ai.provider === "unknown" ? "unknown" : "not required", scheduledJobs: scheduledJobsStatus };
 }
 
 /** Port of MonitoringService.get_provider_health — quote-provider half only.
@@ -149,7 +150,7 @@ export async function getAssetHealth(assetId: string) {
  * quote-provider-only subset (see getProviderHealth's note). */
 export async function getAggregateHealth() {
   const deps = await getDependenciesStatus();
-  const providers = await getProviderHealth();
+  const providers = await withDeadline(getProviderHealth()).catch(err=>{logger.warn({event:"monitoring.providers_unavailable",err},"Provider diagnostics unavailable");return [];});
   const providersSummary: Record<string, string | null> = {};
   for (const p of providers) providersSummary[p.provider_name] = p.status;
 
@@ -172,19 +173,19 @@ export async function getHealth() {
   try {
     await pingPostgres();
   } catch (e) {
-    postgresStatus = `unhealthy: ${(e as Error).message}`;
+    logger.warn({event:"monitoring.database_unavailable",err:e},"Database health check failed");postgresStatus = "unhealthy";
   }
   const redisStatus = (await checkRedisHealth()) ? "healthy" : "unhealthy";
   const bullmqStatus = await checkBullmqWorkers();
-  const scheduledJobsStatus = await checkScheduledJobsHealth();
+  const scheduledJobsStatus = await withDeadline(checkScheduledJobsHealth()).catch(err=>{logger.warn({event:"monitoring.schedule_check_failed",err},"Schedule diagnostics unavailable");return "unknown";});
 
-  const providers = await getProviderHealth();
+  const providers = await withDeadline(getProviderHealth()).catch(err=>{logger.warn({event:"monitoring.providers_unavailable",err},"Provider diagnostics unavailable");return [];});
   const providersSummary: Record<string, string> = {};
   for (const p of providers) providersSummary[p.provider_name] = p.status ?? "unknown";
 
   try {
     for (const aiProvider of ["gemini", "groq"]) {
-      const cfg = await prisma.providerConfig.findUnique({ where: { providerName: aiProvider } });
+      const cfg = await withDeadline(prisma.providerConfig.findUnique({ where: { providerName: aiProvider } }));
       if (!cfg) continue;
       const storedKeys = safeJsonLoad<Record<string, string>>(cfg.encryptedKeys, {});
       const hasKey = Boolean(storedKeys.api_key);
@@ -199,12 +200,12 @@ export async function getHealth() {
         // "test key" button uses (PROVIDER_HEALTH_CHECKS) so /health tells the
         // truth about whether the key actually works.
         const check = PROVIDER_HEALTH_CHECKS[aiProvider];
-        const healthy = check ? await check() : null;
+        const healthy = check ? await withDeadline(check()) : null;
         providersSummary[aiProvider] = healthy === false ? "unhealthy" : healthy === true ? "healthy" : "configured";
       }
     }
   } catch (e) {
-    providersSummary.ai_check_error = (e as Error).message;
+    logger.warn({event:"monitoring.provider_check_failed",err:e},"AI provider check failed");providersSummary.ai_check_error = "Provider diagnostics unavailable";
   }
 
   let migrationVersion = "none";
@@ -226,7 +227,7 @@ export async function getHealth() {
   const isHealthy =
     postgresStatus === "healthy" &&
     redisStatus === "healthy" &&
-    bullmqStatus.includes("healthy") &&
+    bullmqStatus === "healthy" &&
     scheduledJobsStatus === "healthy";
 
   return {
@@ -271,17 +272,19 @@ export async function computeHealthScore() {
     await pingPostgres();
     checks.database = { status: "HEALTHY", latency_ms: Math.round((performance.now() - dbStart) * 100) / 100 };
   } catch (e) {
-    checks.database = { status: "UNHEALTHY", error: (e as Error).message };
+    logger.warn({event:"monitoring.score_dependency_failed",dependency:"database",err:e},"Health-score dependency unavailable");
+    checks.database = { status: "UNHEALTHY", error: "Dependency unavailable" };
     score -= 30.0;
   }
 
   const redisStart = performance.now();
   try {
-    const pong = await redis.ping();
+    const pong = await withDeadline(redis.ping());
     if (pong !== "PONG") throw new Error("unexpected PING reply");
     checks.redis = { status: "HEALTHY", latency_ms: Math.round((performance.now() - redisStart) * 100) / 100 };
   } catch (e) {
-    checks.redis = { status: "UNHEALTHY", error: (e as Error).message };
+    logger.warn({event:"monitoring.score_dependency_failed",dependency:"redis",err:e},"Health-score dependency unavailable");
+    checks.redis = { status: "UNHEALTHY", error: "Dependency unavailable" };
     score -= 30.0;
   }
 
@@ -318,85 +321,35 @@ export interface ObservabilityFilters {
   offset?: number;
 }
 
-/** Port of MonitoringService.get_observability, minus the error-fingerprint
- * source. ErrorFingerprinter is in-process state fed by four FastAPI
- * exception handlers in main.py; porting it means adding fingerprint/
- * category/severity/retryable fields to errorHandler.ts's already-ported,
- * already-verified error response contract — a change to Phase 1-8 surface,
- * not an additive Phase 9 one. Flagged as a separate decision rather than
- * folded in here; this endpoint merges task_runs (written by the still-live
- * Python worker) and audit_logs (written by both backends) only. */
-export async function getObservability(filters: ObservabilityFilters) {
-  const limit = filters.limit ?? 50;
-  const offset = filters.offset ?? 0;
-
-  if (filters.status !== undefined && !["STARTED", "SUCCESS", "FAILED"].includes(filters.status)) {
-    throw new RangeError(`invalid status filter: ${filters.status}`);
-  }
-
-  const taskRuns = await prisma.task_runs.findMany({
-    where: {
-      ...(filters.taskName ? { task_name: filters.taskName } : {}),
-      ...(filters.status ? { status: filters.status as never } : {}),
-      ...(filters.since || filters.until
-        ? { started_at: { ...(filters.since ? { gte: filters.since } : {}), ...(filters.until ? { lte: filters.until } : {}) } }
-        : {}),
-    },
-    orderBy: { started_at: "desc" },
-    take: limit,
-    skip: offset,
-  });
-
-  const auditLogs = await prisma.auditLog.findMany({
-    where: {
-      ...(filters.action ? { action: filters.action } : {}),
-      ...(filters.since || filters.until
-        ? { createdAt: { ...(filters.since ? { gte: filters.since } : {}), ...(filters.until ? { lte: filters.until } : {}) } }
-        : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    skip: offset,
-  });
-
-  const events: Array<{ source: string; timestamp: string; summary: string; detail: Record<string, unknown> }> = [];
-  for (const t of taskRuns) {
-    events.push({
-      source: "task_run",
-      timestamp: t.started_at.toISOString(),
-      summary: `${t.task_name} [${t.status}]` + (t.asset_id ? ` asset=${t.asset_id}` : ""),
-      detail: {
-        task_name: t.task_name,
-        task_id: t.task_id,
-        asset_id: t.asset_id,
-        status: t.status,
-        error_message: t.error_message,
-        duration_ms: t.duration_ms,
-        started_at: t.started_at.toISOString(),
-        ended_at: t.ended_at ? t.ended_at.toISOString() : null,
-      },
-    });
-  }
-  for (const a of auditLogs) {
-    events.push({
-      source: "audit_log",
-      timestamp: a.createdAt.toISOString(),
-      summary: `${a.action} ${a.entityType}` + (a.entityId ? `#${a.entityId}` : ""),
-      detail: {
-        actor_id: a.actorId,
-        action: a.action,
-        entity_type: a.entityType,
-        entity_id: a.entityId,
-        details: a.details,
-        created_at: a.createdAt.toISOString(),
-      },
-    });
-  }
-
-  events.sort((x, y) => (x.timestamp < y.timestamp ? 1 : x.timestamp > y.timestamp ? -1 : 0));
-
-  return {
-    events: events.slice(0, limit),
-    pagination: { limit, offset },
-  };
+/** One stable, globally paginated stream: current jobs, task execution and audit actions. */
+export async function getObservability(filters:ObservabilityFilters){
+  const limit=filters.limit??50,offset=filters.offset??0,status=filters.status?.toUpperCase()??null;
+  if(!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>1000000)throw new RangeError('Invalid observability pagination');
+  if(status && !['STARTED','PENDING','RUNNING','SUCCESS','FAILED','SKIPPED'].includes(status))throw new RangeError('Invalid status filter');
+  if(filters.since&&filters.until&&filters.since>filters.until)throw new RangeError('since must be on or before until');
+  const task=filters.taskName??null,action=filters.action??null,since=filters.since??null,until=filters.until??null;
+  const rows=await prisma.$queryRaw<Array<{source:string;event_id:string;timestamp:Date;summary:string;detail:Record<string,unknown>}>>`
+    WITH events AS (
+      SELECT 'task_run' AS source,id::text AS event_id,started_at AS timestamp,
+        task_name || ' [' || status::text || ']' AS summary,
+        jsonb_build_object('task_name',task_name,'task_id',task_id,'asset_id',asset_id,'status',status,'error_message',error_message,'duration_ms',duration_ms,'ended_at',ended_at) AS detail
+      FROM system.task_runs
+      WHERE ${action}::text IS NULL AND (${task}::text IS NULL OR task_name=${task})
+        AND (${status}::text IS NULL OR status::text=${status})
+        AND (${since}::timestamptz IS NULL OR started_at>=${since}) AND (${until}::timestamptz IS NULL OR started_at<=${until})
+      UNION ALL
+      SELECT 'job_log',id::text,started_at,job_name || ' [' || status::text || ']',
+        jsonb_build_object('job_name',job_name,'task_id',task_id,'status',status,'error_message',error_message,'duration_ms',duration_ms,'result_summary',result_summary,'ended_at',ended_at)
+      FROM config.job_logs
+      WHERE ${action}::text IS NULL AND (${task}::text IS NULL OR job_name=${task})
+        AND (${status}::text IS NULL OR status::text=${status} OR (${status}='STARTED' AND status::text IN ('PENDING','RUNNING')))
+        AND (${since}::timestamptz IS NULL OR started_at>=${since}) AND (${until}::timestamptz IS NULL OR started_at<=${until})
+      UNION ALL
+      SELECT 'audit_log',id::text,created_at AT TIME ZONE 'UTC',action || ' ' || entity_type,
+        jsonb_build_object('actor_id',actor_id,'action',action,'entity_type',entity_type,'entity_id',entity_id,'details',details)
+      FROM system.audit_logs
+      WHERE ${task}::text IS NULL AND ${status}::text IS NULL AND (${action}::text IS NULL OR action=${action})
+        AND (${since}::timestamptz IS NULL OR created_at>=(${since}::timestamptz AT TIME ZONE 'UTC')) AND (${until}::timestamptz IS NULL OR created_at<=(${until}::timestamptz AT TIME ZONE 'UTC'))
+    ) SELECT * FROM events ORDER BY timestamp DESC,source ASC,event_id ASC LIMIT ${limit} OFFSET ${offset}`;
+  return {events:rows.map(row=>({...row,timestamp:row.timestamp.toISOString(),detail:{...row.detail,...(row.source==='audit_log'?{created_at:row.timestamp.toISOString()}:{started_at:row.timestamp.toISOString(),ended_at:typeof row.detail.ended_at==='string'?new Date(row.detail.ended_at).toISOString():null})}})),pagination:{limit,offset}};
 }

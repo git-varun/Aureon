@@ -1,3 +1,4 @@
+import {ValidationError} from "../../lib/errors";
 import { Router } from "express";
 import {integerQuery,dateQuery, requireUuidParam } from "../../lib/validation";
 import {
@@ -93,8 +94,7 @@ monitoringRouter.get("/observability", async (req, res, next) => {
     );
   } catch (e) {
     if (e instanceof RangeError) {
-      res.status(400).json({ detail: e.message });
-      return;
+      throw new ValidationError(e.message);
     }
     next(e);
   }

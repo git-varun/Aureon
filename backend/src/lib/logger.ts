@@ -8,11 +8,11 @@ const sensitiveFields = [
   'access_token', 'accessToken', 'refresh_token', 'refreshToken', 'authorization', 'cookie',
   'encryptedKeys', 'encrypted_keys', 'DATABASE_URL', 'REDIS_URL', 'SECRET_KEY',
   'images', 'statement_rows', 'raw_text', 'prompt', 'prompt_text', 'question', 'answer', 'responseText', 'response_text',
-  'evidence', 'payload', 'context_payload', 'retrieval_metadata', 'history', 'headers', 'body',
+  'data', 'evidence', 'payload', 'context_payload', 'retrieval_metadata', 'history', 'headers', 'body',
 ];
 export const logOptions: pino.LoggerOptions = {
   level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
-  redact: {paths: sensitiveFields.flatMap(key => [key, `*.${key}`]), censor: '[REDACTED]'},
+  redact: {paths: sensitiveFields.flatMap(key => [key, `*.${key}`, `*.*.${key}`, `*.*.*.${key}`]), censor: '[REDACTED]'},
   serializers: {
     // Error messages may contain provider URLs or user content. Keep type,
     // code and source frames; exclude even multiline exception messages.

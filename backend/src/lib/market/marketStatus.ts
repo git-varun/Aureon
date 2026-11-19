@@ -1,3 +1,5 @@
+import {withDeadline} from "../asyncDeadline";
+import {logger} from "../logger";
 import {analysisQueue} from "../ai/analysisJobs";
 import {claudeCompletionQueue} from "../ai/providers/claudeQueue";
 import {prisma} from '../../prisma';
@@ -14,7 +16,12 @@ export async function getMarketCoverage(region='ALL') {
     disclosure:'Coverage describes stored observations, not an exchange-wide live feed. Gainers/losers require a prior trading-day close; stale or missing comparisons are omitted.'};
 }
 export async function getMarketServiceStatus(){
- const queues=await Promise.all([quotesQueue,scheduledJobsQueue,claudeCompletionQueue,analysisQueue].map(async q=>({name:q.name,workers:(await q.getWorkers()).length,...await q.getJobCounts('waiting','active','failed')})));
- const jobs=await prisma.jobLog.findMany({where:{status:{in:['RUNNING','PENDING']}},select:{jobName:true,status:true,startedAt:true,resultSummary:true},take:20,orderBy:{startedAt:'desc'}});
- return {queues,jobs:jobs.map(j=>({...j,age_seconds:Math.round((Date.now()-j.startedAt.getTime())/1000)})),checked_at:new Date().toISOString()};
+ const queues=await Promise.all([quotesQueue,scheduledJobsQueue,claudeCompletionQueue,analysisQueue].map(async q=>{
+   try{const [workers,counts]=await withDeadline(Promise.all([q.getWorkers(),q.getJobCounts('waiting','active','failed')]));return {name:q.name,workers:workers.length,...counts,status:'available'};}
+   catch(err){logger.warn({event:'monitoring.queue_unavailable',queue:q.name,err},'Queue diagnostics unavailable');return {name:q.name,workers:null,waiting:null,active:null,failed:null,status:'unavailable'};}
+ }));
+ let jobs:Array<{jobName:string;status:string;startedAt:Date;resultSummary:unknown}>=[],jobsStatus='available';
+ try{jobs=await withDeadline(prisma.jobLog.findMany({where:{status:{in:['RUNNING','PENDING']}},select:{jobName:true,status:true,startedAt:true,resultSummary:true},take:20,orderBy:{startedAt:'desc'}}));}
+ catch(err){jobsStatus='unavailable';logger.warn({event:'monitoring.jobs_unavailable',err},'Active job diagnostics unavailable');}
+ return {queues,jobs:jobs.map(j=>({...j,age_seconds:Math.round((Date.now()-j.startedAt.getTime())/1000)})),jobs_status:jobsStatus,status:queues.some(q=>q.status==='unavailable')||jobsStatus==='unavailable'?'partial':'available',checked_at:new Date().toISOString()};
 }

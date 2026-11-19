@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
 import { getCurrentUser } from "../../lib/users";
 import {objectBody,requireUuidParam} from "../../lib/validation";
-import { RequestValidationError } from "../../lib/errors";
+import {NotFoundError, RequestValidationError } from "../../lib/errors";
 import type { web_notifications } from "../../generated/prisma";
 
 export const notificationsRouter = Router();
@@ -70,8 +70,7 @@ notificationsRouter.put("/:id/read", async (req, res) => {
   const user = await getCurrentUser();
   const found = await markAsRead(req.params.id, user.id);
   if (!found) {
-    res.status(404).json({ detail: `Notification ${req.params.id} not found` });
-    return;
+    throw new NotFoundError('Notification not found');
   }
   res.json({ message: "Notification marked as read" });
 });

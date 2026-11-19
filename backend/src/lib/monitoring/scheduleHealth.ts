@@ -27,7 +27,7 @@ const STALENESS_MULTIPLIER = 1.5;
 
 export interface ScheduledJobHealth {
   job_name: string;
-  status: "healthy" | "stale" | "never_run";
+  status: "healthy" | "stale" | "never_run" | "disabled";
   minutes_since_last_success: number | null;
   expected_interval_minutes: number;
 }
@@ -38,7 +38,10 @@ export interface ScheduledJobHealth {
 export async function getScheduledJobHealth(): Promise<ScheduledJobHealth[]> {
   const results: ScheduledJobHealth[] = [];
 
+  const configs=await prisma.jobConfig.findMany({select:{jobName:true,enabled:true}});
+  const disabled=new Set(configs.filter(c=>!c.enabled).map(c=>c.jobName));
   for (const { jobName, intervalMinutes } of SCHEDULED_JOBS) {
+    if(disabled.has(jobName)){results.push({job_name:jobName,status:"disabled",minutes_since_last_success:null,expected_interval_minutes:intervalMinutes});continue;}
     const lastSuccess = await prisma.jobLog.findFirst({
       where: { jobName, status: "SUCCESS" },
       orderBy: { startedAt: "desc" },
@@ -74,7 +77,7 @@ export async function getScheduledJobHealth(): Promise<ScheduledJobHealth[]> {
  * so it slots into getDependenciesStatus/getHealth's existing shape. */
 export async function checkScheduledJobsHealth(): Promise<string> {
   const jobs = await getScheduledJobHealth();
-  const problems = jobs.filter((j) => j.status !== "healthy");
+  const problems = jobs.filter((j) => j.status !== "healthy" && j.status !== "disabled");
   if (problems.length === 0) return "healthy";
   return problems
     .map((j) =>

@@ -23,7 +23,8 @@ export function requireQueryParam(value: unknown, paramName: string): string {
   if (value === undefined) {
     throw new RequestValidationError(`${paramName} is required`);
   }
-  return String(value);
+  if(typeof value!=="string")throw new RequestValidationError(`${paramName} must be a single text value`);
+  return value;
 }
 
 /** Reject malformed query shapes before they become Prisma pagination/date inputs. */
@@ -40,8 +41,17 @@ export function objectBody(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+/** Calendar validation precedes Date parsing so 30 February cannot roll into March.
+ * Date-only and offset-less legacy timestamps use UTC; explicit offsets are honored. */
+export function parseApiDate(value:unknown,name:string):Date {
+  if(typeof value!=="string")throw new RequestValidationError(`${name} must be a valid ISO date or timestamp`);
+  const match=value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})?)?$/);
+  const day=value.slice(0,10),calendar=new Date(day+'T00:00:00Z');
+  if(!match || !Number.isFinite(calendar.getTime()) || calendar.toISOString().slice(0,10)!==day || (match[4]!==undefined && (Number(match[4])>23 || Number(match[5])>59 || Number(match[6]??0)>59)))throw new RequestValidationError(`${name} must be a valid ISO date or timestamp`);
+  const result=new Date(value.length===10 || match[7]?value:value.replace(' ','T')+'Z');
+  if(!Number.isFinite(result.getTime()))throw new RequestValidationError(`${name} must be a valid ISO date or timestamp`);
+  return result;
+}
 export function dateQuery(value: unknown, name: string): Date | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'string' || !value.trim() || Number.isNaN(Date.parse(value))) throw new RequestValidationError(`${name} must be a valid date`);
-  return new Date(value);
+  return value===undefined?undefined:parseApiDate(value,name);
 }
