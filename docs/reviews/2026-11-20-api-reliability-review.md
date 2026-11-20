@@ -114,3 +114,11 @@ Historical entry points now require dated prior observations (maximum price age 
 Evidence: Astra's six focused backend files / 35 tests passed; integration checks passed 21 tests plus three chart/monitoring browser cases. The preceding exact durable-job commit passed the full backend suite (88 files / 393 tests) and full browser suite (78 cases). Final combined totals will be recorded after remaining work.
 
 Astra also reviewed an observability privacy edge: a multiline exception message could imitate a stack frame. The logger now removes the entire standard error header/message before retaining actual source frames and omits frames for unknown formats. Its regression verifies the fake frame is absent while real source context remains. Monitoring clarifies that quote-provider state is recorded, with a separate link for connection checks.
+
+### 6. O07 — destructive transaction boundary and reset receipts — partially implemented
+
+Reset and v4 restore share a fixed schema-qualified, sorted personal-table lock list, acquired as the first SQL inside the atomic destructive transaction. Ordinary database writes wait; plain reads remain available. Lock timeout/deadlock/serialization failures return a correlated retryable conflict, with no partial restore/reset commit. Reset cache invalidation happens after commit; cache cleanup or lock-release failure no longer hides the committed operation or its original failure. Redis backup receipts and reset ownership release use atomic compare-and-delete.
+
+Fixture-only evidence: 15 focused tests passed, including normal writes waiting while reads continue, two destructive boundaries serializing, a real five-second lock timeout occurring before any deletion, preserving original rows, single-use receipt concurrency and successor-lock ownership.
+
+This is a database transaction boundary, not a complete operation-epoch fence. A long-running provider request or operation that read data before reset can still return after it commits. Those active-work/queued-context semantics remain open; neither reset nor restore is claimed race-free across all asynchronous work. No real reset or financial restore was performed to test this change.

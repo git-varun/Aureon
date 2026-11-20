@@ -13,10 +13,9 @@ export async function tryAcquireResetLock(token: string, ttlSeconds: number): Pr
   return result === "OK";
 }
 
-/** Port of release_reset_lock — compare-then-delete. */
+/** Port of release_reset_lock — atomic ownership-checked release. */
 export async function releaseResetLock(token: string): Promise<void> {
-  const current = await redis.get(RESET_LOCK_KEY);
-  if (current === token) await redis.del(RESET_LOCK_KEY);
+  await redis.eval("if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end",1,RESET_LOCK_KEY,token);
 }
 
 function backupReceiptKey(): string {
@@ -33,12 +32,8 @@ export async function storeBackupReceipt(receipt: string, ttlSeconds = 600): Pro
   }
 }
 
-/** Port of consume_backup_receipt — single-use GET-compare-then-DELETE. */
+/** Port of consume_backup_receipt — atomic single-use ownership-checked consume. */
 export async function consumeBackupReceipt(receipt: string): Promise<boolean> {
-  const current = await redis.get(backupReceiptKey());
-  if (current === receipt) {
-    await redis.del(backupReceiptKey());
-    return true;
-  }
-  return false;
+  if(typeof receipt!=="string"||!receipt)return false;
+  return await redis.eval("if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end",1,backupReceiptKey(),receipt)===1;
 }

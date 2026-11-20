@@ -1,3 +1,5 @@
+import {lockPersonalDataWrites} from "./destructiveWrite";
+import {logger} from "../logger";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
 import type { Prisma } from "../../generated/prisma";
@@ -56,8 +58,7 @@ async function resetPortfolio(tx: Tx) {
     // require_archived=false equivalent: hard-delete regardless of archive
     // status — do not reuse the /portfolios/:id route's archive-first gate.
     await tx.portfolio.delete({ where: { id: p.id } });
-    await invalidateIntelligenceRecommendations(p.id);
-    await invalidateIntelligenceOutcomes(p.id);
+
   }
   return {
     portfolios_cleared: counts.portfolios, transactions_cleared: counts.transactions,
@@ -117,8 +118,7 @@ async function resetRecommendationHistory(tx: Tx) {
   await tx.recommendations.deleteMany({});
   const portfolios = await tx.portfolio.findMany();
   for (const p of portfolios) {
-    await invalidateIntelligenceRecommendations(p.id);
-    await invalidateIntelligenceOutcomes(p.id);
+
   }
   return { recommendations_cleared: counts.recommendations, recommendation_explanations_cleared: counts.recommendation_explanations, recommendation_outcomes_cleared: counts.recommendation_outcomes };
 }
@@ -172,7 +172,10 @@ export async function runReset(scopes: string[], ownerId: string, actorId: strin
     // back every scope's deletes, matching Python's single db.commit() at
     // the very end of reset() (data_reset.py:132-139) with no intermediate
     // commits between scopes.
-    return await prisma.$transaction(async (tx) => {
+    let affectedPortfolios:string[]=[];
+    const result=await prisma.$transaction(async (tx) => {
+      await lockPersonalDataWrites(tx);
+      if(scopes.includes("portfolio"))affectedPortfolios=(await tx.portfolio.findMany({select:{id:true}})).map(p=>p.id);
       const results: Record<string, unknown> = {};
       // Order follows Python's reset() exactly: portfolio, recommendation_history,
       // watchlists, ai_history, custom_themes.
@@ -185,7 +188,9 @@ export async function runReset(scopes: string[], ownerId: string, actorId: strin
       await logAuditAction(tx, "data_reset", "system", actorId, null, { scopes, results });
       return results;
     }, { timeout: RESET_TRANSACTION_TIMEOUT_MS });
+    await Promise.all(affectedPortfolios.map(async id=>{try{await invalidateIntelligenceRecommendations(id);await invalidateIntelligenceOutcomes(id);}catch(err){logger.warn({event:"reset.cache_invalidation_failed",err},"Reset committed; cache cleanup will require a retry");}}));
+    return result;
   } finally {
-    await releaseResetLock(token);
+    try{await releaseResetLock(token);}catch(err){logger.error({event:"reset.lock_release_failed",err},"Reset lock cleanup failed; ownership expires by TTL");}
   }
 }

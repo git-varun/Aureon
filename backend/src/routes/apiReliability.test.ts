@@ -28,6 +28,7 @@ beforeAll(async()=>{
  app.get('/fixture/:kind',req=>{
   if(req.params.kind==='validation')throw new RequestValidationError('Check the supplied field');
   if(req.params.kind==='provider')throw new ProviderError('Provider unavailable');
+  if(req.params.kind==='busy')throw new Prisma.PrismaClientKnownRequestError('PRIVATE_LOCK_DETAIL',{code:'P2010',clientVersion:'test',meta:{code:'55P03'}});
   if(req.params.kind==='duplicate')throw new Prisma.PrismaClientKnownRequestError('private database details',{code:'P2002',clientVersion:'test'});
   throw new Error('PRIVATE_ERROR_CONTENT');
  });
@@ -50,7 +51,7 @@ afterAll(async()=>{
 });
 describe('API reliability and observability review',()=>{
  it('returns one correlated error contract, including duplicate-write and unknown errors',async()=>{
-  for(const [kind,status,code] of [['validation',422,'INVALID_REQUEST'],['provider',502,'PROVIDER_UNAVAILABLE'],['duplicate',409,'CONFLICT'],['unknown',500,'INTERNAL_ERROR']] as const){
+  for(const [kind,status,code] of [['validation',422,'INVALID_REQUEST'],['provider',502,'PROVIDER_UNAVAILABLE'],['duplicate',409,'CONFLICT'],['busy',409,'DATA_BUSY'],['unknown',500,'INTERNAL_ERROR']] as const){
    const response=await fetch(base+'/fixture/'+kind);expect(response.status).toBe(status);const body=await response.json();expect(body).toMatchObject({code,request_id:response.headers.get('x-request-id')});expect(JSON.stringify(body)).not.toContain('PRIVATE_ERROR_CONTENT');expect(JSON.stringify(body)).not.toContain('private database details');
   }
  });

@@ -22,7 +22,10 @@ export const errorHandler:ErrorRequestHandler=(err,req,res,_next)=>{
   else if(err instanceof ProviderError){status=502;code='PROVIDER_UNAVAILABLE';detail=err.message;retryable=true;}
   else if(err instanceof Prisma.PrismaClientInitializationError){status=503;code='DATABASE_UNAVAILABLE';detail='Database temporarily unavailable';retryable=true;}
   else if(err instanceof Prisma.PrismaClientKnownRequestError){
-    if(err.code==='P2002'){status=409;code='CONFLICT';detail='A record with these unique values already exists';}
+    const databaseCode=typeof err.meta?.code==='string'?err.meta.code:null;
+    if(err.code==='P2034'||['55P03','40P01','40001'].includes(databaseCode??'')){status=409;code='DATA_BUSY';detail='Another data operation is in progress. Retry after it finishes';retryable=true;}
+    else if(err.code==='P2028'){status=503;code='DATABASE_BUSY';detail='The data operation exceeded its transaction deadline. Retry after other work finishes';retryable=true;}
+    else if(err.code==='P2002'){status=409;code='CONFLICT';detail='A record with these unique values already exists';}
     else if(err.code==='P2003'){status=409;code='RELATED_RECORD_CONFLICT';detail='The operation conflicts with related records. Refresh and review the dependencies';}
     else if(err.code==='P2025'){status=404;code='NOT_FOUND';detail='The requested record no longer exists';}
     else if(['P1001','P1002','P1017','P2024'].includes(err.code)){status=503;code='DATABASE_UNAVAILABLE';detail='Database temporarily unavailable';retryable=true;}
