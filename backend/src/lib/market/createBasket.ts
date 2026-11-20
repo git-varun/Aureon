@@ -1,19 +1,26 @@
 import {randomUUID} from 'node:crypto';
 import * as z from 'zod';
 import {prisma} from '../../prisma';
-import {RequestValidationError} from '../errors';
+import {resolveAssetIdentities} from './assetIdentity';
+import {NotFoundError,RequestValidationError} from '../errors';
 
 const inputSchema=z.object({name:z.string().trim().min(1).max(80),description:z.string().max(2000).optional(),source_id:z.string().max(40).optional(),weights:z.record(z.string().min(1).max(40),z.number().finite().positive())}).strict();
 /** Save an explicitly reviewed research basket atomically; no trades or AI calls. */
 export async function validateResearchBasket(input:unknown){
  const checked=inputSchema.safeParse(input);
  if(!checked.success)throw new RequestValidationError('Enter a name and positive weights for catalog symbols up to 40 characters.');
- const value=checked.data,entries=Object.entries(value.weights).map(([symbol,weight])=>[symbol.trim().toUpperCase(),weight] as const);
- if(!entries.length||entries.length>100||new Set(entries.map(([symbol])=>symbol)).size!==entries.length||Math.abs(entries.reduce((sum,[,weight])=>sum+weight,0)-1)>.00011)throw new RequestValidationError('Use 1–100 distinct assets with weights totaling 100%.');
- const assets=await prisma.asset.findMany({where:{symbol:{in:entries.map(([symbol])=>symbol)}},select:{symbol:true}});
- const known=new Set(assets.map(asset=>asset.symbol));
- if(entries.some(([symbol])=>!known.has(symbol)))throw new RequestValidationError('Every basket asset must exist in the catalog. Refresh the catalog or remove unknown symbols.');
- return {...value,weights:Object.fromEntries(entries)};
+ const value=checked.data,entries=Object.entries(value.weights);
+ if(!entries.length||entries.length>100||Math.abs(entries.reduce((sum,[,weight])=>sum+weight,0)-1)>.00011)throw new RequestValidationError('Use 1–100 distinct assets with weights totaling 100%.');
+ const identities=await resolveAssetIdentities(entries.map(([symbol])=>symbol));
+ const weights=new Map<string,number>();
+ for(const [raw,weight] of entries) {
+   const asset=identities.get(raw)!;
+   if(asset instanceof NotFoundError)throw new RequestValidationError('Every basket asset must exist in the catalog. Refresh the catalog or remove unknown symbols.');
+   if(asset instanceof Error)throw asset;
+   if(weights.has(asset.symbol))throw new RequestValidationError('Use distinct assets. Two basket entries identify the same catalog asset.');
+   weights.set(asset.symbol,weight);
+ }
+ return {...value,weights:Object.fromEntries(weights)};
 }
 export async function createResearchBasket(input:unknown,userId:string){
  const value=await validateResearchBasket(input),entries=Object.entries(value.weights);

@@ -132,7 +132,7 @@ assetsRouter.get("/assets/:symbol/technicals", async (req, res) => {
 // endpoints. Live-only, like /fundamentals; not cached (Yahoo has no formal
 // budget in this codebase, unlike the AlphaVantage/CoinGecko routes here).
 assetsRouter.get("/assets/:symbol/analyst-signals", async (req, res) => {
-    res.json(await getAnalystSignals(req.params.symbol.toUpperCase().trim()));
+    res.json(await getAnalystSignals(req.params.symbol));
 });
 
 // Port of assets.py's generate_signal_for_symbol — this endpoint was never
@@ -172,6 +172,6 @@ assetsRouter.get("/assets/:symbol/statements/:type", async (req, res) => {
   if (!VALID_STATEMENT_TYPES.has(type)) {
     throw new ValidationError(`Unknown statement type: ${type}`);
   }
-  const data = await getStatement(req.params.symbol.toUpperCase().trim(), type as StatementType);
+  const data = await getStatement(req.params.symbol, type as StatementType);
   res.json(data);
 });

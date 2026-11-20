@@ -7,7 +7,7 @@ import { v4 as uuidv4, v5 as uuidv5 } from "uuid";
 import { prisma } from "../../prisma";
 import { NotFoundError, ValidationError, RequestValidationError } from "../../lib/errors";
 import { parseApiDate, objectBody, requireUuidParam } from "../../lib/validation";
-import { ensureAssetExists } from "../../lib/assets";
+import { ensureAssetExists,ensureAssetWithSnapshot } from "../../lib/assets";
 import { recalculatePosition } from "../../lib/positions";
 import { invalidatePortfolioCaches } from "../../lib/portfolioCache";
 import { upload } from "../../lib/uploadMiddleware";
@@ -106,23 +106,20 @@ async function upsertBrokerSnapshot(
   portfolioId: string,
   runId: string,
   broker: string,
-  symbol: string,
+  asset: {id:string;symbol:string},
   quantity: number,
   price: number,
   transactionDate: Date,
   wallet = "spot",
 ): Promise<void> {
-  // Resolve the asset so the row carries assetId — read-time currency inference
-  // (inferCurrency in transactions.ts) keys off the asset's assetClass, and
-  // suffix-less symbols (EPF/NPS/CAS mutual funds) otherwise fall through to USD.
-  const asset = await tx.asset.findUnique({ where: { symbol: symbol.toUpperCase().trim() } });
+  const {symbol} = asset;
   const existing = await tx.transaction.findFirst({
     where: { portfolioId, symbol, kind: "broker_snapshot", broker, wallet },
   });
   if (existing) {
     await tx.transaction.update({
       where: { id: existing.id },
-      data: { quantity, price, transactionDate, importRunId: runId, assetId: asset?.id ?? null, updatedAt: new Date() },
+      data: { quantity, price, transactionDate, importRunId: runId, assetId: asset.id, updatedAt: new Date() },
     });
   } else {
     await tx.transaction.create({
@@ -130,7 +127,7 @@ async function upsertBrokerSnapshot(
         id: uuidv4(),
         portfolioId,
         symbol,
-        assetId: asset?.id ?? null,
+        assetId: asset.id,
         transactionType: "BUY",
         quantity,
         price,
@@ -163,18 +160,18 @@ async function importGrowwHoldingsPayloads(
   await lockLedgerImport(tx, portfolioId);
   const symbolsToRecalc = new Set<string>();
   for (const p of payloads) {
-    const assetId = await ensureAssetExists(tx, p.symbol, p.name, p.asset_type);
-    await upsertBrokerSnapshot(tx, portfolioId, runId, broker, p.symbol, p.quantity, p.avg_buy_price, new Date());
+    const asset = await ensureAssetWithSnapshot(tx, p.symbol, p.name, p.asset_type);
+    await upsertBrokerSnapshot(tx, portfolioId, runId, broker, asset, p.quantity, p.avg_buy_price, new Date());
 
     if (p.current_price) {
       await tx.latestQuote.upsert({
-        where: { symbol: p.symbol },
-        create: { symbol: p.symbol, assetId, price: p.current_price, volume: null, provider: `${broker}_import`, createdAt: new Date(), updatedAt: new Date() },
+        where: { symbol: asset.symbol },
+        create: { symbol: asset.symbol, assetId:asset.id, price: p.current_price, volume: null, provider: `${broker}_import`, createdAt: new Date(), updatedAt: new Date() },
         update: {}, // An undated export must not overwrite an existing dated market observation.
       });
     }
 
-    symbolsToRecalc.add(p.symbol);
+    symbolsToRecalc.add(asset.symbol);
   }
   for (const sym of symbolsToRecalc) await recalculatePosition(tx, portfolioId, sym);
   return payloads.length;
@@ -346,9 +343,9 @@ importsRouter.post("/:id/import/cdsl", upload.single("file"), async (req: Reques
     await prisma.$transaction(async (tx) => {
       await lockLedgerImport(tx, portfolio.id);
       for (const p of holdings) {
-        await ensureAssetExists(tx, p.symbol, p.name, p.asset_type);
-        await upsertBrokerSnapshot(tx, portfolio.id, runId, "cas_cdsl", p.symbol, p.quantity, p.avg_buy_price, new Date(), p.wallet);
-        await recalculatePosition(tx, portfolio.id, p.symbol, p.wallet);
+        const asset=await ensureAssetWithSnapshot(tx, p.symbol, p.name, p.asset_type);
+        await upsertBrokerSnapshot(tx, portfolio.id, runId, "cas_cdsl", asset, p.quantity, p.avg_buy_price, new Date(), p.wallet);
+        await recalculatePosition(tx, portfolio.id, asset.symbol, p.wallet);
       }
     });
 

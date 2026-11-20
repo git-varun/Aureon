@@ -4,7 +4,7 @@ import {inferExchangeRegion} from "../currency";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
 import {loadTechnicalHistories,technicalsForHistory} from "./assets";
-import {resolveAssetIdentities} from "./assetIdentity";
+import {findAssetIdentity,resolveAssetIdentities} from "./assetIdentity";
 import { serializeStoredFundamentals } from "../marketProviders/fundamentals";
 import { NotFoundError, ValidationError } from "../errors";
 import { SYSTEM_THEMES, type SystemTheme } from "./constants";
@@ -416,7 +416,8 @@ export async function deleteTheme(themeId: string, userId: string): Promise<void
 
 /** Port of MarketService.get_themes_for_symbol. */
 export async function getThemesForSymbol(symbolRaw: string, customThemes: Record<string, CustomTheme>) {
-  const symbol = symbolRaw.toUpperCase().trim();
+  const asset = await findAssetIdentity(symbolRaw);
+  const symbol = asset?.symbol ?? symbolRaw.trim().toUpperCase();
   const matched=[...Object.values(SYSTEM_THEMES),...Object.values(customThemes)].filter(t=>t.symbols.includes(symbol));
   if(!matched.length)return [];
   const history=await loadThemeHistory(matched.flatMap(t=>t.symbols),90);

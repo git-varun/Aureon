@@ -12,7 +12,7 @@ const RECALC_TRANSACTION_TYPES = new Set(["BUY", "SELL", "BONUS", "SPLIT", "VALU
  * row accordingly. broker_trade rows are never used for quantity — see the
  * Python docstring — only via _apply_trade_cost_basis elsewhere. */
 export async function recalculatePosition(tx: Tx, portfolioId: string, symbolRaw: string, wallet = "spot"): Promise<void> {
-  const symbol = symbolRaw.toUpperCase().trim();
+  const symbol = symbolRaw.trim();
 
   let txns = await tx.transaction.findMany({
     where: {
@@ -114,7 +114,7 @@ export async function recalculatePosition(tx: Tx, portfolioId: string, symbolRaw
  * sync itself, and Restore) — recalculatePosition alone falls back to the
  * broker_snapshot row's placeholder price, which is not a real cost basis. */
 export async function applyTradeCostBasis(tx: Tx, portfolioId: string, symbolRaw: string, wallet = "spot"): Promise<void> {
-  const symbol = symbolRaw.toUpperCase().trim();
+  const symbol = symbolRaw.trim();
   const pos = await tx.position.findFirst({ where: { portfolioId, symbol, wallet } });
   if (!pos) return;
 

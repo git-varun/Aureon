@@ -15,3 +15,16 @@ describe("research asset identity", () => {
     expect((await resolveAssetIdentity(names[0])).symbol).toBe(names[0]);
   });
 });
+
+it('matches unique case-folded provider IDs and requires exact spelling for collisions',async()=>{
+ const raw='fold_'+randomUUID().slice(0,8).toLowerCase(), mixed=raw.replace('fold','Fold');
+ const id=randomUUID(),other=randomUUID(),now=new Date(),data={name:'Coin',assetClass:'crypto',createdAt:now,updatedAt:now};
+ try {
+  await prisma.asset.create({data:{...data,id,symbol:raw}});
+  expect((await resolveAssetIdentity(raw.toUpperCase())).id).toBe(id);
+  await prisma.asset.create({data:{...data,id:other,symbol:mixed}});
+  expect((await resolveAssetIdentity(raw)).id).toBe(id);
+  expect((await resolveAssetIdentity(mixed)).id).toBe(other);
+  await expect(resolveAssetIdentity(raw.toUpperCase())).rejects.toThrow('Ambiguous');
+ } finally {await prisma.asset.deleteMany({where:{id:{in:[id,other]}}});}
+});

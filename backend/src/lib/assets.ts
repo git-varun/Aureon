@@ -1,3 +1,4 @@
+import {findAssetIdentity} from "./market/assetIdentity";
 import { v5 as uuidv5 } from "uuid";
 import type { Prisma } from "../generated/prisma";
 
@@ -9,15 +10,15 @@ const UUID_NAMESPACE_DNS = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
  * Deterministic asset_id from the symbol; always ensures the canonical `assets` identity, even when
  * no display name is supplied, but always ensures an `asset_snapshot` row exists
  * (transactions.asset_id FKs to asset_snapshot.asset_id, not assets.id). */
-export async function ensureAssetExists(
+export async function ensureAssetWithSnapshot(
   tx: Tx,
   symbolRaw: string,
   name?: string,
   assetClass = "equity",
   tier?: number,
-): Promise<string> {
-  const symbol = symbolRaw.toUpperCase().trim();
-  let asset = await tx.asset.findUnique({ where: { symbol } });
+) {
+  let asset = await findAssetIdentity(symbolRaw,tx);
+  const symbol = asset?.symbol ?? symbolRaw.trim().toUpperCase();
   if (!asset) {
     // Portfolios lock their own ledgers, but share the catalog. A competing
     // import or catalog refresh may have inserted its own ID for this symbol.
@@ -59,5 +60,9 @@ export async function ensureAssetExists(
     });
   }
 
-  return assetId;
+  return {id:assetId,symbol};
+}
+
+export async function ensureAssetExists(tx: Tx, symbol: string, name?: string, assetClass="equity", tier?: number) {
+  return (await ensureAssetWithSnapshot(tx,symbol,name,assetClass,tier)).id;
 }

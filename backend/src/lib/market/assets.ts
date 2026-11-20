@@ -1,5 +1,5 @@
 import {recommendationPolicy} from "../ai/recommendationPolicy";
-import {resolveAssetIdentity} from "./assetIdentity";
+import {resolveAssetIdentities,resolveAssetIdentity} from "./assetIdentity";
 import type {Prisma} from "../../generated/prisma";
 import {prisma} from "../../prisma";
 import {NotFoundError, ValidationError} from "../errors";
@@ -162,23 +162,24 @@ export async function getBatch(symbolsRaw: string[]): Promise<Record<string, Bat
   const symbols = [...new Set(symbolsRaw.map((s) => s.trim()).filter((s) => s))].sort();
   if (symbols.length === 0) return {};
 
-  const [assets, quotes] = await Promise.all([
-    prisma.asset.findMany({ where: { symbol: { in: [...new Set([...symbols,...symbols.map(s=>s.toUpperCase())])] } } }),
-    prisma.latestQuote.findMany({ where: { symbol: { in: [...new Set([...symbols,...symbols.map(s=>s.toUpperCase())])] } } }),
+  const identities = await resolveAssetIdentities(symbols);
+  const assets = [...identities.values()].flatMap(asset => {
+    if (asset instanceof NotFoundError) return [];
+    if (asset instanceof Error) throw asset;
+    return [asset];
+  });
+  const [quotes, snapshots] = await Promise.all([
+    prisma.latestQuote.findMany({where:{symbol:{in:assets.map(a=>a.symbol)}}}),
+    prisma.assetSnapshot.findMany({where:{assetId:{in:assets.map(a=>a.id)}}}),
   ]);
-  const assetsBySymbol = new Map(assets.flatMap(a=>[[a.symbol,a],[a.symbol.toUpperCase(),a]] as const));
-  const quotesBySymbol = new Map(quotes.flatMap(q=>[[q.symbol,q],[q.symbol.toUpperCase(),q]] as const));
-
-  const assetIds = assets.map((a) => a.id);
-  const snapshots = assetIds.length
-    ? await prisma.assetSnapshot.findMany({ where: { assetId: { in: assetIds } } })
-    : [];
+  const quotesBySymbol = new Map(quotes.map(q=>[q.symbol,q]));
   const snapshotsByAssetId = new Map(snapshots.map((s) => [s.assetId, s]));
 
   const results: Record<string, BatchResult> = {};
   for (const symbol of symbols) {
-    const assetRow = assetsBySymbol.get(symbol) ?? assetsBySymbol.get(symbol.toUpperCase()) ?? null;
-    const quote = quotesBySymbol.get(symbol) ?? quotesBySymbol.get(symbol.toUpperCase()) ?? null;
+    const identity = identities.get(symbol);
+    const assetRow = identity && !(identity instanceof Error) ? identity : null;
+    const quote = assetRow && quotesBySymbol.get(assetRow.symbol);
     const price = quote && quote.price !== null && Number(quote.price) !== 0 ? Number(quote.price) : null;
 
     let assetOut: BatchAssetOut | null = null;
@@ -196,10 +197,10 @@ export async function getBatch(symbolsRaw: string[]): Promise<Record<string, Bat
     }
 
     let signalOut: SignalResult | null = null;
-    if (assetRow && recommendationPolicy(assetRow.assetClass,symbol).signals && !isUnresolvableForSignal(symbol)) {
+    if (assetRow && recommendationPolicy(assetRow.assetClass,assetRow.symbol).signals && !isUnresolvableForSignal(assetRow.symbol)) {
       const snap = assetRow ? snapshotsByAssetId.get(assetRow.id) : null;
       if (snap && snap.rsi !== null) {
-        signalOut = {...signalFromRsi(symbol, Number(snap.rsi)),created_at:toPythonIsoString(snap.updatedAt)};
+        signalOut = {...signalFromRsi(assetRow.symbol, Number(snap.rsi)),created_at:toPythonIsoString(snap.updatedAt)};
       }
     }
 

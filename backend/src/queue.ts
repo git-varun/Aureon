@@ -195,7 +195,7 @@ export async function registerGenerateSnapshotHistorySchedule(): Promise<void> {
   );
 }
 
-interface ScheduledJobData { logId?: number; symbol?: string; requestId?: string; portfolioId?: string }
+interface ScheduledJobData { logId?: number; symbol?: string; assetId?: string; requestId?: string; portfolioId?: string }
 type HandlerName = (typeof MANUAL_HANDLERS)[keyof typeof MANUAL_HANDLERS] | "refreshThemeAssets" | "assetPriceHistory";
 type Handler = (logId: number | null, data?: ScheduledJobData) => Promise<void>;
 function requiredLogId(logId: number | null): number {
@@ -215,7 +215,7 @@ const SCHEDULED_JOB_HANDLERS: Record<HandlerName, Handler> = {
   },
   assetPriceHistory: (id, data) => {
     if (!data?.symbol) throw new Error("Price history job requires a symbol");
-    return runAssetHistory(requiredLogId(id), data.symbol);
+    return runAssetHistory(requiredLogId(id), data.symbol, data.assetId);
   },
   sweepStaleJobLogs: sweepStaleJobLogsTask,
   refreshTrackedUniverse: refreshTrackedUniverseTask,

@@ -4,7 +4,7 @@ import { prisma } from "../../prisma";
 import { NotFoundError, RequestValidationError, ConflictError } from "../../lib/errors";
 import {isAuthoritativeTransaction, hasUnvaluedIncome} from "../../lib/transactionPolicy";
 import { parseApiDate, integerQuery, objectBody, requireUuidParam } from "../../lib/validation";
-import { ensureAssetExists } from "../../lib/assets";
+import { ensureAssetWithSnapshot } from "../../lib/assets";
 import { recalculatePosition } from "../../lib/positions";
 import { inferCurrency } from "../../lib/currency";
 import { invalidatePortfolioCaches } from "../../lib/portfolioCache";
@@ -82,11 +82,10 @@ transactionsRouter.post("/:id/transactions", async (req, res) => {
   const portfolio = await prisma.portfolio.findUnique({ where: { id: req.params.id } });
   if (!portfolio) throw new NotFoundError("Portfolio not found");
 
-  const symbol = (body.symbol as string).toUpperCase().trim();
   const transactionType = (body.transaction_type as string).toUpperCase().trim();
 
   const txn = await prisma.$transaction(async (tx) => {
-    const assetId = await ensureAssetExists(tx, symbol);
+    const {id:assetId,symbol} = await ensureAssetWithSnapshot(tx, body.symbol as string);
     const created = await tx.transaction.create({
       data: {
         id: uuidv4(),
@@ -231,13 +230,13 @@ transactionsRouter.put("/:id/transactions/:txnId", async (req, res) => {
   if (isAuthoritativeTransaction(existing)) throw new ConflictError("Source transaction is read-only. Reconcile corrections against the source statement or broker.");
 
   const oldSymbol = existing.symbol;
-  const newSymbol = typeof body.symbol === "string" ? body.symbol.toUpperCase().trim() : undefined;
 
   const updated = await prisma.$transaction(async (tx) => {
     const data: Record<string, unknown> = { updatedAt: new Date() };
-    if (newSymbol !== undefined) {
-      data.symbol = newSymbol;
-      data.assetId = await ensureAssetExists(tx, newSymbol);
+    if (typeof body.symbol === "string") {
+      const asset=await ensureAssetWithSnapshot(tx,body.symbol);
+      data.symbol = asset.symbol;
+      data.assetId = asset.id;
     }
     if (typeof body.transaction_type === "string") data.transactionType = body.transaction_type.toUpperCase().trim();
     if (typeof body.quantity === "number") data.quantity = body.quantity;
@@ -258,8 +257,8 @@ transactionsRouter.put("/:id/transactions/:txnId", async (req, res) => {
     // Recalculate old and new symbol positions — matches update_transaction's
     // ordering exactly.
     await recalculatePosition(tx, existing.portfolioId, oldSymbol);
-    if (newSymbol !== undefined && newSymbol !== oldSymbol) {
-      await recalculatePosition(tx, existing.portfolioId, newSymbol);
+    if (saved.symbol !== oldSymbol) {
+      await recalculatePosition(tx, existing.portfolioId, saved.symbol);
     }
     return saved;
   });

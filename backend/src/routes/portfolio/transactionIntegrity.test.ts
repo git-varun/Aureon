@@ -66,3 +66,28 @@ describe('financial source integrity',()=>{
   expect((await prisma.asset.findUniqueOrThrow({where:{symbol}})).metadata).toMatchObject({isin:'INF277KA1976',currency:'INR',fixture:true});
  });
 });
+
+it('records case-sensitive catalog identities and recalculates each exact ledger on edits',async()=>{
+ const now=new Date(),raw='coin-'+randomUUID().slice(0,8),upper=raw.toUpperCase(),india='IN'+randomUUID().slice(0,6).toUpperCase();
+ const symbols=[raw,upper,india+'.NS',india+'.BO'],assets=symbols.map(()=>randomUUID());
+ const post=(symbol:string)=>fetch(base,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol,transaction_type:'BUY',quantity:2,price:10,transaction_date:'2026-11-19'})});
+ try {
+  await prisma.asset.createMany({data:symbols.slice(0,3).map((symbol,i)=>({id:assets[i],symbol,name:symbol,assetClass:i===0?'crypto':'equity',createdAt:now,updatedAt:now}))});
+  const first=await post(raw);expect(first.status).toBe(201);
+  const row=await first.json() as {id:string;symbol:string};expect(row.symbol).toBe(raw);
+  expect(await prisma.position.findFirstOrThrow({where:{portfolioId,symbol:raw}})).toMatchObject({assetId:assets[0]});
+  const edit=await fetch(base+'/'+row.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol:upper})});
+  expect(edit.status).toBe(200);
+  expect(await prisma.transaction.findUniqueOrThrow({where:{id:row.id}})).toMatchObject({assetId:assets[1],symbol:upper});
+  expect(await prisma.position.count({where:{portfolioId,symbol:raw}})).toBe(0);
+  expect(await prisma.position.findFirstOrThrow({where:{portfolioId,symbol:upper}})).toMatchObject({assetId:assets[1]});
+  expect((await (await post(india)).json() as {symbol:string}).symbol).toBe(symbols[2]);
+  await prisma.asset.create({data:{id:assets[3],symbol:symbols[3],name:'Other exchange',assetClass:'equity',createdAt:now,updatedAt:now}});
+  expect((await post(india)).status).toBe(400);
+ } finally {
+  await prisma.transaction.deleteMany({where:{portfolioId,symbol:{in:symbols}}});
+  await prisma.position.deleteMany({where:{portfolioId,symbol:{in:symbols}}});
+  await prisma.assetSnapshot.deleteMany({where:{assetId:{in:assets}}});
+  await prisma.asset.deleteMany({where:{id:{in:assets}}});
+ }
+});

@@ -1,3 +1,5 @@
+import {findAssetIdentity} from "../market/assetIdentity";
+import {Prisma} from "../../generated/prisma";
 import type {news as NewsRecord} from "../../generated/prisma";
 import { SentimentIntensityAnalyzer } from "vader-sentiment";
 import { prisma } from "../../prisma";
@@ -32,7 +34,8 @@ async function isProviderAvailable(name: string): Promise<boolean> {
 
 /** Port of NewsService.fetch_and_store. */
 export async function fetchAndStore(symbolRaw: string): Promise<number> {
-  const symbol = symbolRaw.toUpperCase().trim();
+  const asset = await findAssetIdentity(symbolRaw);
+  const symbol = asset?.symbol ?? symbolRaw.trim().toUpperCase();
   logger.info({event:"news.fetch_started",symbol},"News refresh started");
 
   const allPayloads: NormalizedNews[] = [];
@@ -81,10 +84,8 @@ export async function fetchAndStore(symbolRaw: string): Promise<number> {
   // fuzzy matching (deliberately avoided here, see the MF scheme-match
   // lesson) and no reliance on the drifting timestamp.
   const dedupSince = new Date(Date.now() - CROSS_PROVIDER_DEDUP_WINDOW_MS);
-  const recentTitled = await prisma.news.findMany({
-    where: { symbols: { contains: symbol }, published_at: { gte: dedupSince } },
-    select: { title: true },
-  });
+  const recentTitled = await prisma.$queryRaw<Array<{title:string}>>`SELECT title FROM news.news n
+    WHERE n.published_at >= ${dedupSince} AND ${newsForIdentity(symbol,asset?.id)}`;
   const seenTitleKeys = new Set(recentTitled.map((r) => normalizeNewsTitle(r.title)));
 
   let newCount = 0;
@@ -146,25 +147,11 @@ export function normalizeNewsTitle(title: string): string {
 
 /** Port of NewsService._link_news_assets. */
 export async function linkNewsAssets(symbol: string): Promise<void> {
-  const asset = await prisma.asset.findUnique({ where: { symbol } });
+  const asset = await findAssetIdentity(symbol);
   if (!asset) return;
-
-  const recentNews = await getRecentNews(symbol,50);
-  for (const article of recentNews) {
-    const exists = await prisma.news_assets.findUnique({
-      where: { news_id_asset_id: { news_id: article.id, asset_id: asset.id } },
-    });
-    if (exists) continue;
-    try {
-      await prisma.news_assets.create({ data: { news_id: article.id, asset_id: asset.id } });
-    } catch (e) {
-      // Concurrent fetch_news cycle linked the same (news_id, asset_id)
-      // between our findUnique check and this create — the pair is unique,
-      // so treat the race as already-linked rather than aborting the cycle
-      // mid-loop (same guard fetchAndStore's news.create already has above).
-      if (!isUniqueConstraintError(e)) throw e;
-    }
-  }
+  await prisma.$executeRaw`INSERT INTO news.news_assets(news_id,asset_id)
+    SELECT id,${asset.id}::uuid FROM news.news n WHERE ${symbolToken(asset.symbol)}
+    ORDER BY published_at DESC NULLS LAST,id DESC LIMIT 50 ON CONFLICT DO NOTHING`;
 }
 
 function serializeNews(r: {
@@ -189,10 +176,23 @@ function serializeNews(r: {
   };
 }
 
-/** Port of NewsService.get_recent_news. */
+function symbolToken(symbol:string) {
+  return Prisma.sql`${symbol}=ANY(regexp_split_to_array(trim(coalesce(n.symbols,'')), '\\s*,\\s*'))`;
+}
+
+function newsForIdentity(symbol:string,assetId?:string) {
+  const token=symbolToken(symbol);
+  return assetId ? Prisma.sql`(${token} OR EXISTS (SELECT 1 FROM news.news_assets link
+    WHERE link.asset_id=${assetId}::uuid AND link.news_id=n.id))` : token;
+}
+
+/** Known assets use relational links or exact legacy symbol tokens. */
 export async function getRecentNews(symbol: string, limit = 10) {
-  const canonical=symbol.trim().toUpperCase();
-  const rows = await prisma.$queryRaw<NewsRecord[]>`SELECT * FROM news.news WHERE ${canonical}=ANY(string_to_array(replace(UPPER(COALESCE(symbols,'')),' ',''),',')) ORDER BY published_at DESC NULLS LAST LIMIT ${limit}`;
+  const asset=await findAssetIdentity(symbol);
+  const predicate=asset ? newsForIdentity(asset.symbol,asset.id)
+    : Prisma.sql`(${symbolToken(symbol.trim())} OR ${symbolToken(symbol.trim().toUpperCase())})`;
+  const rows=await prisma.$queryRaw<NewsRecord[]>`SELECT n.* FROM news.news n WHERE ${predicate}
+    ORDER BY n.published_at DESC NULLS LAST,n.id DESC LIMIT ${limit}`;
   return rows.map(serializeNews);
 }
 

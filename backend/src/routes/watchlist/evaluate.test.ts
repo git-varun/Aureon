@@ -42,3 +42,18 @@ describe('explicit watchlist evaluation',()=>{
  });
 
 });
+
+it('adds and removes a provider ID independently of an uppercase catalog ticker',async()=>{
+ const raw='coin-'+randomUUID().slice(0,8),tick=raw.toUpperCase(),now=new Date();
+ await prisma.asset.createMany({data:[raw,tick].map((symbol,i)=>({id:randomUUID(),symbol,name:symbol,assetClass:i?'equity':'crypto',createdAt:now,updatedAt:now}))});
+ try {
+  for(const symbol of [raw,tick])expect((await fetch(base+'/'+id+'/symbols',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol})})).status).toBe(200);
+  expect((await fetch(base+'/'+id+'/symbols/'+raw+'/alert',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({price:12})})).status).toBe(200);
+  expect(await prisma.watchlistSymbol.findFirstOrThrow({where:{watchlistId:id,symbol:tick}})).toMatchObject({alertPrice:null});
+  expect((await fetch(base+'/'+id+'/symbols/'+raw,{method:'DELETE'})).status).toBe(200);
+  expect(await prisma.watchlistSymbol.count({where:{watchlistId:id,symbol:tick}})).toBe(1);
+ } finally {
+  await prisma.watchlistSymbol.deleteMany({where:{watchlistId:id,symbol:{in:[raw,tick]}}});
+  await prisma.asset.deleteMany({where:{symbol:{in:[raw,tick]}}});
+ }
+});

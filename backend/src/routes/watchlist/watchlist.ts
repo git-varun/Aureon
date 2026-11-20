@@ -1,3 +1,4 @@
+import {findAssetIdentity} from "../../lib/market/assetIdentity";
 import { evaluateWatchlistAlerts } from "../../jobs/evaluateWatchlistAlerts";
 import { isResetInProgress } from "../../lib/marketProviders/redisRateLimit";
 import { Router } from "express";
@@ -45,9 +46,11 @@ async function getWatchlistOr404(watchlistId: string, userId: string): Promise<W
   return wl;
 }
 
-function findSymbolOr404(wl: WatchlistWithSymbols, symbol: string): WatchlistSymbol {
-  const upper = symbol.toUpperCase();
-  const ws = wl.watchlistSymbols.find((s) => s.symbol === upper);
+async function findSymbolOr404(wl: WatchlistWithSymbols, symbol: string): Promise<WatchlistSymbol> {
+  const exact = wl.watchlistSymbols.find(s=>s.symbol===symbol.trim());
+  if(exact) return exact;
+  const asset=await findAssetIdentity(symbol);
+  const ws=wl.watchlistSymbols.find(s=>s.symbol===(asset?.symbol ?? symbol.trim().toUpperCase()));
   if (!ws) throw new NotFoundError(`Symbol ${symbol} not in watchlist`);
   return ws;
 }
@@ -134,17 +137,16 @@ watchlistRouter.post("/:id/symbols", async (req, res) => {
   if (typeof symbol !== "string" || (symbol.trim().length === 0 || symbol.length > 100)) {
     throw new RequestValidationError("symbol is required");
   }
-  const symUpper = symbol.toUpperCase().trim();
-
-  if (wl.watchlistSymbols.some((s) => s.symbol === symUpper)) {
-    throw new ConflictError(`${symUpper} is already in the watchlist`);
-  }
-
   const updated = await prisma.$transaction(async (tx) => {
+    const asset=await findAssetIdentity(symbol,tx);
+    const canonical=asset?.symbol ?? symbol.trim().toUpperCase();
+    if (wl.watchlistSymbols.some(s=>s.symbol===canonical)) {
+      throw new ConflictError(`${canonical} is already in the watchlist`);
+    }
     await tx.watchlistSymbol.create({
-      data: { id: uuidv4(), watchlistId: wl.id, symbol: symUpper, createdAt: new Date() },
+      data: { id: uuidv4(), watchlistId: wl.id, symbol: canonical, createdAt: new Date() },
     });
-    await getOrCreateAsset(tx, symUpper);
+    await getOrCreateAsset(tx, canonical);
     return tx.watchlists.findUniqueOrThrow({ where: { id: wl.id }, include: { watchlistSymbols: true } });
   });
   res.json(await serializeWithAssetInfo(updated));
@@ -154,7 +156,7 @@ watchlistRouter.post("/:id/symbols", async (req, res) => {
 watchlistRouter.delete("/:id/symbols/:symbol", async (req, res) => {
   const user = await getCurrentUser();
   const wl = await getWatchlistOr404(req.params.id, user.id);
-  const ws = findSymbolOr404(wl, req.params.symbol);
+  const ws = await findSymbolOr404(wl, req.params.symbol);
 
   await prisma.watchlistSymbol.delete({ where: { id: ws.id } });
   const updated = await prisma.watchlists.findUniqueOrThrow({ where: { id: wl.id }, include: { watchlistSymbols: true } });
@@ -165,7 +167,7 @@ watchlistRouter.delete("/:id/symbols/:symbol", async (req, res) => {
 watchlistRouter.put("/:id/symbols/:symbol/alert", async (req, res) => {
   const user = await getCurrentUser();
   const wl = await getWatchlistOr404(req.params.id, user.id);
-  const ws = findSymbolOr404(wl, req.params.symbol);
+  const ws = await findSymbolOr404(wl, req.params.symbol);
   const price = req.body?.price;
   if (typeof price !== "number" || !Number.isFinite(price) || price <= 0) {
     throw new RequestValidationError("price must be a finite positive number");
@@ -188,7 +190,7 @@ watchlistRouter.put("/:id/symbols/:symbol/alert", async (req, res) => {
 watchlistRouter.delete("/:id/symbols/:symbol/alert", async (req, res) => {
   const user = await getCurrentUser();
   const wl = await getWatchlistOr404(req.params.id, user.id);
-  const ws = findSymbolOr404(wl, req.params.symbol);
+  const ws = await findSymbolOr404(wl, req.params.symbol);
 
   await prisma.watchlistSymbol.update({
     where: { id: ws.id },
