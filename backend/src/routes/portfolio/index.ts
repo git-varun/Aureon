@@ -1,3 +1,4 @@
+import {rememberRouteMount} from "../../lib/httpMiddleware";
 import { Router } from "express";
 import { portfoliosRouter } from "./portfolios";
 import { positionsRouter } from "./positions";
@@ -8,9 +9,9 @@ import { syncRouter } from "./sync";
 
 export const portfolioRouter = Router();
 
-portfolioRouter.use("/portfolios", portfoliosRouter);
-portfolioRouter.use("/portfolios", positionsRouter);
-portfolioRouter.use("/portfolios", transactionsRouter);
-portfolioRouter.use("/portfolios", importsRouter);
-portfolioRouter.use("/", backupRouter);
-portfolioRouter.use("/", syncRouter);
+portfolioRouter.use("/portfolios", rememberRouteMount, portfoliosRouter);
+portfolioRouter.use("/portfolios", rememberRouteMount, positionsRouter);
+portfolioRouter.use("/portfolios", rememberRouteMount, transactionsRouter);
+portfolioRouter.use("/portfolios", rememberRouteMount, importsRouter);
+portfolioRouter.use("/", rememberRouteMount, backupRouter);
+portfolioRouter.use("/", rememberRouteMount, syncRouter);

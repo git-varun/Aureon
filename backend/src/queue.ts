@@ -1,3 +1,11 @@
+import {SCHEDULED_JOBS} from "./lib/jobs/scheduleRegistry";
+import { MANUAL_HANDLERS } from "./lib/settings/jobDispatch";
+import { syncZerodhaTask } from "./jobs/syncZerodha";
+import { syncGrowwTask } from "./jobs/syncGroww";
+import { syncBinanceTask } from "./jobs/syncBinance";
+import { validateDataQualityTask } from "./jobs/validateDataQuality";
+import { backfillMutualFundNavHistoryTask } from "./jobs/backfillMutualFundNavHistory";
+import { backfillBinanceSpotTask } from "./jobs/backfillBinanceSpot";
 import {requestContext} from "./lib/requestContext";
 import {logger} from "./lib/logger";
 import {runAssetHistory} from "./lib/market/historyJobs";
@@ -187,11 +195,28 @@ export async function registerGenerateSnapshotHistorySchedule(): Promise<void> {
   );
 }
 
-// Job-name -> handler map, not one Worker per job — q_scheduled_jobs is
-// meant to carry every cron-driven job cut over from Celery beat (see
-// migration plan Task 3), so a future job landing here only needs an entry
-// added, not a whole new Worker/queue wiring.
-const SCHEDULED_JOB_HANDLERS: Record<string, (logId?: number | null) => Promise<void>> = {
+interface ScheduledJobData { logId?: number; symbol?: string; requestId?: string; portfolioId?: string }
+type HandlerName = (typeof MANUAL_HANDLERS)[keyof typeof MANUAL_HANDLERS] | "refreshThemeAssets" | "assetPriceHistory";
+type Handler = (logId: number | null, data?: ScheduledJobData) => Promise<void>;
+function requiredLogId(logId: number | null): number {
+  if (logId === null) throw new Error("Manually queued job requires a run log");
+  return logId;
+}
+
+const SCHEDULED_JOB_HANDLERS: Record<HandlerName, Handler> = {
+  syncZerodha: id => syncZerodhaTask(requiredLogId(id)),
+  syncGroww: id => syncGrowwTask(requiredLogId(id)),
+  syncBinance: id => syncBinanceTask(requiredLogId(id)),
+  validateDataQuality: validateDataQualityTask,
+  backfillMutualFundNavHistory: backfillMutualFundNavHistoryTask,
+  backfillBinanceSpot: (id, data) => {
+    if (!data?.portfolioId) throw new Error("Binance backfill requires a portfolio ID");
+    return backfillBinanceSpotTask(requiredLogId(id), data.portfolioId);
+  },
+  assetPriceHistory: (id, data) => {
+    if (!data?.symbol) throw new Error("Price history job requires a symbol");
+    return runAssetHistory(requiredLogId(id), data.symbol);
+  },
   sweepStaleJobLogs: sweepStaleJobLogsTask,
   refreshTrackedUniverse: refreshTrackedUniverseTask,
   refreshMutualFundNavs: refreshMutualFundNavsTask,
@@ -214,21 +239,67 @@ const SCHEDULED_JOB_HANDLERS: Record<string, (logId?: number | null) => Promise<
   generateSnapshotHistory: generateSnapshotHistoryTask,
 };
 
-export function startScheduledJobsWorker(): Worker<{logId?: number;symbol?:string;requestId?:string} | undefined, void> {
-  return new Worker<{logId?: number;symbol?:string;requestId?:string} | undefined, void>(
-    SCHEDULED_JOBS_QUEUE_NAME,
-    async (job: Job<{logId?: number;symbol?:string;requestId?:string} | undefined>) => requestContext.run({requestId:job.data?.requestId,jobId:job.id},async()=>{
-      if(job.name==='assetPriceHistory') {
-        if(!job.data?.logId || !job.data.symbol)throw new Error('Price history job needs log ID and symbol');
-        await prisma.jobLog.update({where:{id:job.data.logId},data:{status:'RUNNING',startedAt:new Date()}});
-        await runAssetHistory(job.data.logId,job.data.symbol);return;
+/** Claim a durable run exactly once. A recovered RUNNING entry can already have
+ * committed effects, so an operator must review it before starting a fresh run. */
+async function claimRun(logId: number, taskId: string | undefined) {
+  if (!taskId) throw new Error("Queued run has no task ID");
+  const claim = await prisma.jobLog.updateMany({where: {id: logId, taskId, status: "PENDING"},
+    data: {status: "RUNNING", startedAt: new Date()}});
+  if (claim.count) return true;
+
+  const previous = await prisma.jobLog.findFirstOrThrow({where: {id: logId, taskId}});
+  if (previous.status === "SUCCESS" || previous.status === "SKIPPED") return false;
+  if (previous.status === "RUNNING") {
+    const interrupted = "Worker execution was interrupted. Review partial results before retrying this job.";
+    const result = await prisma.jobLog.updateMany({where: {id: logId, taskId, status: "RUNNING"},
+      data: {status: "FAILED", endedAt: new Date(), errorMessage: interrupted}});
+    if (result.count) {
+      logger.error({event: "job.interrupted", log_id: logId, task_id: taskId}, "Worker recovered an interrupted run");
+      throw new Error(interrupted);
+    }
+    const latest = await prisma.jobLog.findUniqueOrThrow({where: {id: logId}});
+    if (latest.status === "SUCCESS" || latest.status === "SKIPPED") return false;
+  }
+  throw new Error("The logged job already failed. Start a new run to retry.");
+}
+
+export async function processScheduledJob(job: Pick<Job<ScheduledJobData | undefined>, "data" | "id" | "name" | "repeatJobKey">) {
+  return requestContext.run({requestId: job.data?.requestId, jobId: job.id}, async () => {
+    let logId = job.data?.logId ?? null;
+    if(logId===null){
+      const jobName=SCHEDULED_JOBS.find(entry=>MANUAL_HANDLERS[entry.jobName as keyof typeof MANUAL_HANDLERS]===job.name)?.jobName;
+      if(!job.repeatJobKey || !job.id || !jobName)throw new Error('Queued job requires a valid run log or registered periodic occurrence');
+      const taskId=job.id;
+      const run=await prisma.$transaction(async tx=>{
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('periodic_job_run'),hashtext(${taskId}))`;
+        const existing=await tx.jobLog.findFirst({where:{taskId},orderBy:{id:'desc'}});
+        return existing??await tx.jobLog.create({data:{jobName,taskId,status:'PENDING'}});
+      });
+      logId=run.id;
+    }
+    if(!await claimRun(logId,job.id))return;
+    try {
+      if (!Object.hasOwn(SCHEDULED_JOB_HANDLERS, job.name)) {
+        logger.error({event: "job.handler_missing", job: job.name, job_id: job.id}, "No scheduled job handler registered");
+        throw new Error("Unknown scheduled job handler");
       }
-      const handler = SCHEDULED_JOB_HANDLERS[job.name];
-      if (!handler){logger.error({event:"job.handler_missing",job:job.name,job_id:job.id},"No scheduled job handler registered");throw new Error("Unknown scheduled job handler");}
-      const logId = job.data?.logId;
-      if (logId) await prisma.jobLog.update({where: {id: logId}, data: {status: "RUNNING", startedAt: new Date()}});
-      await handler(logId);
-    }),
-    { connection },
-  );
+      await SCHEDULED_JOB_HANDLERS[job.name as HandlerName](logId, job.data);
+    } catch (err) {
+      // Covers failures before a runner enters its lifecycle wrapper. Guard the
+      // update so richer terminal information already recorded by the runner survives.
+      if (logId !== null) {
+        try {
+          await prisma.jobLog.updateMany({where: {id: logId, taskId: job.id, status: "RUNNING"},
+            data: {status: "FAILED", endedAt: new Date(), errorMessage: "Worker execution failed. Check the correlated application logs."}});
+        } catch (persistError) {
+          logger.error({event: "job.failure_persistence_failed", log_id: logId, err: persistError}, "Could not finalize failed run");
+        }
+      }
+      throw err;
+    }
+  });
+}
+
+export function startScheduledJobsWorker(): Worker<ScheduledJobData | undefined, void> {
+  return new Worker<ScheduledJobData | undefined, void>(SCHEDULED_JOBS_QUEUE_NAME, processScheduledJob, {connection});
 }

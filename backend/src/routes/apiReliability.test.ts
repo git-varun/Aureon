@@ -32,6 +32,7 @@ beforeAll(async()=>{
   throw new Error('PRIVATE_ERROR_CONTENT');
  });
  const nested=express.Router();nested.get('/ok',(_req,res)=>res.json({ok:true}));nested.get('/slow',(_req,res)=>res.flushHeaders());nested.get('/:id',req=>{if(req.params.id==='bad')throw new RequestValidationError('Invalid fixture');throw new ProviderError('Fixture unavailable');});
+ const barrel=express.Router();barrel.use('/inner',rememberRouteMount,nested);app.use('/barrel',rememberRouteMount,barrel);
  app.use('/api/v1/monitoring',rememberRouteMount,monitoringRouter);app.use('/nested',rememberRouteMount,nested);app.use('/monitoring',rememberRouteMount,monitoringRouter);
  app.use('/transactions',transactionsRouter);app.use('/intelligence',intelligenceRouter);app.use(apiNotFound,errorHandler);
  server=app.listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));base=`http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -104,7 +105,8 @@ describe('API reliability and observability review',()=>{
  it('captures template-only request metadata across nested error unwinding',async()=>{
   const response=await fetch(base+'/nested/bad?secret=PRIVATE_QUERY');await response.text();
   const event=getApiActivity().events.find(e=>e.request_id===response.headers.get('x-request-id'));
-  expect(event).toMatchObject({route:'/nested/:id',status:422,aborted:false});expect(JSON.stringify(event)).not.toContain('PRIVATE_QUERY');
+  expect(event).toMatchObject({route:'/nested/:id',status:422,aborted:false});
+  const deeper=await fetch(base+'/barrel/inner/bad');await deeper.text();expect(getApiActivity().events.find(e=>e.request_id===deeper.headers.get('x-request-id'))).toMatchObject({route:'/barrel/inner/:id',status:422});expect(JSON.stringify(event)).not.toContain('PRIVATE_QUERY');
   const unknown=await fetch(base+'/PRIVATE_PATH?secret=PRIVATE_QUERY');await unknown.text();
   expect(getApiActivity().events.find(e=>e.request_id===unknown.headers.get('x-request-id'))?.route).toBe('unmatched');
  });
