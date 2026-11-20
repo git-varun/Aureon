@@ -116,10 +116,6 @@ async function resetRecommendationHistory(tx: Tx) {
   // transactions.recommendation_id automatically, matching Python's
   // behavior (Python doesn't null it out explicitly either — the DB does).
   await tx.recommendations.deleteMany({});
-  const portfolios = await tx.portfolio.findMany();
-  for (const p of portfolios) {
-
-  }
   return { recommendations_cleared: counts.recommendations, recommendation_explanations_cleared: counts.recommendation_explanations, recommendation_outcomes_cleared: counts.recommendation_outcomes };
 }
 
@@ -175,7 +171,7 @@ export async function runReset(scopes: string[], ownerId: string, actorId: strin
     let affectedPortfolios:string[]=[];
     const result=await prisma.$transaction(async (tx) => {
       await lockPersonalDataWrites(tx);
-      if(scopes.includes("portfolio"))affectedPortfolios=(await tx.portfolio.findMany({select:{id:true}})).map(p=>p.id);
+      if(scopes.includes("portfolio")||scopes.includes("recommendation_history"))affectedPortfolios=(await tx.portfolio.findMany({select:{id:true}})).map(p=>p.id);
       const results: Record<string, unknown> = {};
       // Order follows Python's reset() exactly: portfolio, recommendation_history,
       // watchlists, ai_history, custom_themes.
