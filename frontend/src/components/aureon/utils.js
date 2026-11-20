@@ -98,7 +98,7 @@ export const needsModal = (rec) => {
 // Shared by ConcentrationCard (dashboard) and PfConcentrationSection (portfolio) —
 // both consume GET /intelligence/concentration via apiService.getPortfolioConcentration.
 export const concentrationFromRaw = (raw) => {
-    if (!raw) return null;
+    if (!raw || raw.unavailable_reason) return null;
     const allocs = raw.stock_allocations || {};
     if (!Object.keys(allocs).length) return null;
     const sorted = Object.entries(allocs).sort((a, b) => b[1] - a[1]);
@@ -109,4 +109,19 @@ export const concentrationFromRaw = (raw) => {
     const score = Math.round(Math.max(0, Math.min(100, (1 - hhi) * 100)));
     const label = score >= 70 ? 'Well spread' : score >= 45 ? 'Moderate' : 'Concentrated';
     return { score, label, hhi, topHolding, topPct, holdingCount };
+};
+
+export const valuationBasisNote = raw => {
+    const sources = raw?.coverage?.sources || [];
+    const labels = [...new Set(sources.flatMap(s => {
+        if (s.source === 'statement') return ['dated statement balances'];
+        if (s.source === 'epf_estimated') return ['estimated EPF balances'];
+        if (s.source === 'imported') return ['undated import values'];
+        if (s.source === 'manual') return ['manual valuations'];
+        if (s.source === 'derivative_equity') return ['derivative margin and unrealized P&L'];
+        if (s.age_status === 'stale') return ['stale quotes'];
+        return [];
+    }))];
+    if (raw?.coverage?.fx?.source === 'stale') labels.push('last available FX rates' + (raw.coverage.fx.observed_at ? ' from ' + raw.coverage.fx.observed_at.slice(0, 10) : ''));
+    return labels.length ? 'Includes ' + labels.join(', ') + '.' : '';
 };

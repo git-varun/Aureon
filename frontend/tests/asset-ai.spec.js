@@ -1194,3 +1194,23 @@ test('unavailable observability is not shown as an empty history',async({page})=
     await expect(page.getByRole('button',{name:'Retry event history',exact:true})).toBeVisible();
     await expect(page.getByText('No saved events match these filters.',{exact:true})).toHaveCount(0);
 });
+
+test('portfolio trends leave missing observations as gaps and show the valuation basis', async ({page})=>{
+    await fixture(page);
+    const points = [
+        {date:'2026-11-16',investor_health_score:40},
+        {date:'2026-11-17',investor_health_score:null,unavailable_reason:'Historical holdings are incomplete for XYZ.'},
+        {date:'2026-11-18',investor_health_score:65},
+    ].map(p=>({...p,methodology:'Dated holdings and observed prices.'}));
+    await page.route('**/api/v1/intelligence/portfolio-health/trend*',r=>r.fulfill({json:points}));
+    await page.route('**/api/v1/intelligence/diversification/trend*',r=>r.fulfill({json:points.map(p=>({...p,diversification_score:null,unavailable_reason:'Historical FX is missing.'}))}));
+    await page.goto('/portfolio');
+    await expect(page.getByText('2 of 3 days valued')).toBeVisible();
+    const chart=page.locator('svg').filter({has:page.locator('text').filter({hasText:'Nov 16'})});
+    expect(await chart.locator('path').getAttribute('d')).toMatch(/^M[^L]+M[^L]+$/);
+    await expect(page.getByText('Historical holdings are incomplete for XYZ.',{exact:true})).toBeVisible();
+    await expect(page.getByText('Dated holdings and observed prices.',{exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Diversification',exact:true}).click();
+    await expect(page.getByText('Historical FX is missing.',{exact:true})).toBeVisible();
+    await expect(page.getByText('2 of 3 days valued')).toHaveCount(0);
+});

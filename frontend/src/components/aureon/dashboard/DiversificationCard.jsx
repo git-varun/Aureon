@@ -1,3 +1,4 @@
+import {valuationBasisNote} from '../utils';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiService } from '@/api/apiService';
@@ -47,7 +48,7 @@ export function DiversificationCard() {
       )}
 
       {status === 'error' && <Cerr msg={error?.message} retry={refetch} />}
-      {status === 'empty' && <Cmt msg="Diversification data unavailable" />}
+      {status === 'empty' && <Cmt msg={raw?.unavailable_reason || "Diversification data unavailable"} />}
 
       {status === 'ready' && data && (
         <>
@@ -72,6 +73,7 @@ export function DiversificationCard() {
               </div>
             ))}
           </div>
+          <small className="research-note">{[raw.methodology, valuationBasisNote(raw)].filter(Boolean).join(' ')}</small>
         </>
       )}
     </div>

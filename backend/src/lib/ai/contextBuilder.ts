@@ -2,6 +2,7 @@ import { prisma } from "../../prisma";
 import { Prisma, type AssetFundamentals } from "../../generated/prisma";
 import { buildPortfolioEvidence, buildAssetEvidence } from "./assetEvidence";
 import {
+  allocationBasis,
   getInvestorHealthScore,
   getPortfolioDiversificationScore,
   getPortfolioConcentrationAnalysis,
@@ -70,17 +71,18 @@ export async function buildIntelligenceContext(portfolioIdArg?: string | null, u
 
   const userId = userIdArg ?? DEFAULT_USER_ID;
 
-  const health = await getInvestorHealthScore(portfolioId);
-  const div = await getPortfolioDiversificationScore(portfolioId);
-  const conc = await getPortfolioConcentrationAnalysis(portfolioId);
-  const cash = await getCashDeploymentOpportunities(portfolioId);
-  const risk = await getPortfolioRiskSummary(portfolioId);
+  const basis = await allocationBasis(portfolioId);
+  const health = await getInvestorHealthScore(portfolioId, basis);
+  const div = await getPortfolioDiversificationScore(portfolioId, basis);
+  const conc = await getPortfolioConcentrationAnalysis(portfolioId, basis);
+  const cash = await getCashDeploymentOpportunities(portfolioId, basis);
+  const risk = await getPortfolioRiskSummary(portfolioId, basis);
   const quality = await getRecommendationQualityMetrics();
   const performance = await getRecommendationPerformance();
   const scorecard = await getRecommendationScorecard();
   const calibration = await getConfidenceCalibration();
   const rulePerf = await getRulePerformance();
-  const goals = await getGoalProgressMetrics(portfolioId, userId);
+  const goals = await getGoalProgressMetrics(portfolioId, userId, basis);
 
   const briefings = await prisma.ai_briefings.findMany({ orderBy: { created_at: "desc" }, take: 3 });
 
@@ -88,17 +90,20 @@ export async function buildIntelligenceContext(portfolioIdArg?: string | null, u
 
   const lines: string[] = [
     "=== PORTFOLIO INTELLIGENCE & ANALYTICS CONTEXT ===",
-    `Investor Health Score: ${health.investor_health_score} (Diversification: ${health.diversification_score}, Discipline: ${health.allocation_discipline_score}, Outcomes: ${outcomesStr}, Consistency: ${health.activity_consistency_score})`,
-    `Portfolio Diversification Score: ${div.diversification_score} (HHI: ${div.hhi})`,
-    `Risk Class: ${risk.risk_class} (Crypto %: ${risk.crypto_percentage}%, Equity %: ${risk.equity_percentage}%)`,
+    health.unavailable_reason || `Investor Health Score: ${health.investor_health_score} (Diversification: ${health.diversification_score}, Discipline: ${health.allocation_discipline_score}, Outcomes: ${outcomesStr}, Consistency: ${health.activity_consistency_score})`,
+    div.unavailable_reason || `Portfolio Diversification Score: ${div.diversification_score} (HHI: ${div.hhi})`,
+    risk.unavailable_reason || `Heuristic risk class: ${risk.risk_class} (Crypto %: ${risk.crypto_percentage}%, Equity %: ${risk.equity_percentage}%)`,
+    div.methodology,
+    conc.methodology,
+    `Valuation sources: ${JSON.stringify(conc.coverage.sources)}`,
     "Concentration Warnings:",
   ];
   for (const w of conc.warnings) lines.push(`  - ${w}`);
-  if (conc.warnings.length === 0) lines.push("  - No concentration warnings.");
+  if (conc.warnings.length === 0) lines.push(conc.unavailable_reason || "  - No configured concentration threshold exceeded.");
 
   lines.push("Cash Deployment Suggestions:");
   for (const s of cash.suggestions) lines.push(`  - ${s}`);
-  if (cash.suggestions.length === 0) lines.push("  - No cash opportunities detected.");
+  if (cash.suggestions.length === 0) lines.push(cash.unavailable_reason || "  - No cash suggestions from configured rules.");
 
   lines.push("Goal Progress:");
   const wealthGoals = goals.wealth_goals;

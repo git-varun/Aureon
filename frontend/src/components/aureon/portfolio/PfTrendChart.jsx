@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useId } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useCardData } from '@/hooks/useCardData';
 import { apiService } from '@/api/apiService';
 import { usePortfolio } from '@/contexts/PortfolioContext';
@@ -12,9 +12,6 @@ const METRICS = [
 ];
 
 export function PfTrendChart({ refreshTick }) {
-  // useId() ids contain colons, which CSS's url(#...) fragment syntax can't
-  // reference without escaping — strip them rather than fight CSS escaping rules.
-  const gradId = 'pfTrendGrad-' + useId().replace(/:/g, '');
   const { activePortfolioId } = usePortfolio();
   const [range, setRange] = useState(90);
   const [metric, setMetric] = useState('health');
@@ -35,7 +32,7 @@ export function PfTrendChart({ refreshTick }) {
   const rangeBar = (
     <div style={{ display:'flex', gap:2, padding:3, borderRadius:7, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.06)' }}>
       {RANGES.map(([lbl,n]) => (
-        <button key={lbl} onClick={() => { setRange(n); refetchBoth(); }} style={{ padding:'5px 11px', fontSize:11.5, borderRadius:5, border:'none', cursor:'pointer', fontFamily:'var(--font-ui)', background:range===n?'rgba(255,255,255,0.09)':'transparent', color:range===n?'var(--ink-00)':'var(--ink-40)' }}>{lbl}</button>
+        <button key={lbl} onClick={() => setRange(n)} style={{ padding:'5px 11px', fontSize:11.5, borderRadius:5, border:'none', cursor:'pointer', fontFamily:'var(--font-ui)', background:range===n?'rgba(255,255,255,0.09)':'transparent', color:range===n?'var(--ink-00)':'var(--ink-40)' }}>{lbl}</button>
       ))}
     </div>
   );
@@ -63,29 +60,30 @@ export function PfTrendChart({ refreshTick }) {
     </div>
   );
 
-  const points = active.data;
-  if (!points?.length) return (
+  const points = Array.isArray(active.data) ? active.data : [];
+  const observations = points.flatMap((point, i) => Number.isFinite(point[field]) ? [{i, value: point[field]}] : []);
+  const gapReason = points.find(p => p.unavailable_reason)?.unavailable_reason;
+  if (!observations.length) return (
     <div style={{ borderRadius:12, background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.06)', padding:'16px 20px' }}>
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
         {metricBar}{rangeBar}
       </div>
       <EmptyState
         title="Not enough history yet"
-        body="Trend data appears once this portfolio has real transaction and price history behind it — check back after a few days of activity, or widen the range."
+        body={gapReason || "Dated holdings and prices are required to calculate this trend."}
       />
     </div>
   );
 
   const w=900, h=190, pad={l:44,r:16,t:10,b:28};
-  const vals = points.map(p => p[field]);
+  const vals = observations.map(p => p.value);
   const min=Math.min(...vals), max=Math.max(...vals), rng=max-min||1;
   const x=i=>pad.l+(i/(points.length-1||1))*(w-pad.l-pad.r);
   const y=v=>pad.t+(1-(v-min)/rng)*(h-pad.t-pad.b);
-  const d=points.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p[field]).toFixed(1)).join(' ');
-  const fill=d+` L ${x(points.length-1).toFixed(1)} ${h-pad.b} L ${x(0).toFixed(1)} ${h-pad.b} Z`;
+  const d = observations.map(({i, value}, n) =>
+    (n && observations[n-1].i === i-1 ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(value).toFixed(1)).join(' ');
   const c = color;
-  const last = vals[vals.length-1], first = vals[0];
-  const delta = last - first;
+  const delta = observations.length === points.length && observations.length > 1 ? vals.at(-1) - vals[0] : null;
   const ticks=[min,min+rng*0.5,max];
   const fd=dt=>new Date(dt).toLocaleDateString('en-US',{month:'short',day:'numeric'});
   return (
@@ -93,20 +91,20 @@ export function PfTrendChart({ refreshTick }) {
       <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:10, gap:10, flexWrap:'wrap' }}>
         <div style={{ display:'flex', alignItems:'center', gap:10 }}>
           {metricBar}
-          <span style={{ fontFamily:'var(--font-mono)', fontSize:13, color:delta>=0?'var(--sage-500)':'var(--crimson-500)', fontWeight:500 }}>{delta>=0?'▲':'▼'} {Math.abs(delta).toFixed(1)}</span>
-          <span style={{ fontSize:11.5, color:'var(--ink-50)' }}>{points.length} points</span>
+          {delta !== null && <span style={{ fontFamily:'var(--font-mono)', fontSize:13, color:delta>=0?'var(--sage-500)':'var(--crimson-500)', fontWeight:500 }}>{delta>=0?'▲':'▼'} {Math.abs(delta).toFixed(1)}</span>}
+          <span style={{ fontSize:11.5, color:'var(--ink-50)' }}>{observations.length} of {points.length} days valued</span>
         </div>
         {rangeBar}
       </div>
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ width:'100%', height:190, display:'block' }}>
-        <defs><linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={c} stopOpacity="0.14"/><stop offset="100%" stopColor={c} stopOpacity="0.01"/></linearGradient></defs>
         {ticks.map((t,i) => (<g key={i}><line x1={pad.l} x2={w-pad.r} y1={y(t)} y2={y(t)} stroke="rgba(255,255,255,0.04)"/><text x={pad.l-7} y={y(t)+4} textAnchor="end" fontSize="9.5" fontFamily="var(--font-mono)" fill="var(--ink-50)">{t.toFixed(0)}</text></g>))}
-        <path d={fill} fill={`url(#${gradId})`}/>
         <path d={d} fill="none" stroke={c} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-        <circle cx={x(points.length-1)} cy={y(last)} r="3.5" fill={c} stroke="var(--canvas)" strokeWidth="1.5"/>
+        {observations.filter((p,n) => n === observations.length-1 || (observations[n-1]?.i !== p.i-1 && observations[n+1]?.i !== p.i+1)).map(p => <circle key={p.i} cx={x(p.i)} cy={y(p.value)} r="3.5" fill={c}/>)}
         {points[0] && <text x={pad.l} y={h-5} fontSize="9.5" fontFamily="var(--font-mono)" fill="var(--ink-50)">{fd(points[0].date)}</text>}
-        <text x={w-pad.r} y={h-5} textAnchor="end" fontSize="9.5" fontFamily="var(--font-mono)" fill="var(--ink-50)">today</text>
+        <text x={w-pad.r} y={h-5} textAnchor="end" fontSize="9.5" fontFamily="var(--font-mono)" fill="var(--ink-50)">{fd(points.at(-1).date)}</text>
       </svg>
+      {gapReason && <p className="research-note">{gapReason}</p>}
+      {points[0]?.methodology && <p className="research-note">{points[0].methodology}</p>}
     </div>
   );
 }

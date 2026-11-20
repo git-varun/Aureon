@@ -1,3 +1,4 @@
+import {valuationBasisNote} from '../utils';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiService } from '@/api/apiService';
@@ -96,6 +97,7 @@ export function PortfolioHealthCard() {
               </div>
             ))}
           </div>
+          <small className="research-note">{['Heuristic score using allocation, activity and available outcomes.', valuationBasisNote(raw)].filter(Boolean).join(' ')}</small>
         </>
       )}
     </div>

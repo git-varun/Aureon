@@ -54,7 +54,7 @@ async function loadFxRates(): Promise<FxObservation & {source:FxSource}> {
     return last ? {...last,source:"stale"} : {rates:{INR:1},observed_at:"",source:"unavailable"};
   }
 }
-async function getFxRatesWithSource(): Promise<FxObservation & {source:FxSource}> {
+export async function getFxRatesWithSource(): Promise<FxObservation & {source:FxSource}> {
   if (!pending) pending = loadFxRates().finally(() => {pending=undefined;});
   return pending;
 }

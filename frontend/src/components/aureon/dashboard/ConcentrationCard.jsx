@@ -2,7 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiService } from '@/api/apiService';
 import { usePortfolio } from '@/contexts/PortfolioContext';
-import { concentrationFromRaw } from '../utils';
+import { concentrationFromRaw, valuationBasisNote } from '../utils';
 import { Sk, RBtn, Cerr, Cmt, CS, Eyebrow } from '../ui';
 
 export function ConcentrationCard() {
@@ -46,7 +46,7 @@ export function ConcentrationCard() {
       )}
 
       {status === 'error' && <Cerr msg={error?.message} retry={refetch} />}
-      {status === 'empty' && <Cmt msg="Concentration data unavailable" />}
+      {status === 'empty' && <Cmt msg={raw?.unavailable_reason || "Concentration data unavailable"} />}
 
       {status === 'ready' && data && (
         <>
@@ -74,6 +74,7 @@ export function ConcentrationCard() {
               </div>
             ))}
           </div>
+          <small className="research-note">{['Score based on holding weights (1 minus HHI).', valuationBasisNote(raw)].filter(Boolean).join(' ')}</small>
         </>
       )}
     </div>

@@ -16,11 +16,14 @@ export const logOptions: pino.LoggerOptions = {
   serializers: {
     // Error messages may contain provider URLs or user content. Keep type,
     // code and source frames; exclude even multiline exception messages.
-    err: (err: Error & {code?: string}) => ({
-      type: err?.name || 'Error', code: err?.code,
-      frames: typeof err?.stack === 'string'
-        ? err.stack.split('\n').filter(line => /^\s+at\s/.test(line)).slice(0, 8).join('\n') : undefined,
-    }),
+    err: (err: Error & {code?: string}) => {
+      // A multiline message can impersonate a frame. Strip its entire exact
+      // header first; unknown stack formats omit frames rather than leaking it.
+      const header=err instanceof Error?Error.prototype.toString.call(err)+'\n':null;
+      const frames=header && typeof err.stack==='string' && err.stack.startsWith(header)
+        ?err.stack.slice(header.length).split('\n').filter(line=>/^\s+at\s/.test(line)).slice(0,8).join('\n'):undefined;
+      return {type:err?.name||'Error',code:err?.code,frames};
+    },
   },
   mixin: () => {
     const context = requestContext.getStore();

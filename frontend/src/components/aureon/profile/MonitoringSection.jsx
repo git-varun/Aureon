@@ -34,7 +34,7 @@ export default function MonitoringSection(){
         <header className="monitor-heading"><div><h2>Monitoring</h2><p>Dependency checks, recent API requests and saved execution history.</p></div><button className="du3-cta ghost" onClick={refresh} disabled={[...queries,events].some(q=>q.isFetching)}>Refresh</button></header>
         <div className="monitor-grid">
             <Section title="Dependencies" query={queries[0]}>{data=>Object.entries(data).map(([key,value])=><div className="monitor-row" key={key}><span>{key.replaceAll('_',' ')}</span><Status value={value}/></div>)}</Section>
-            <Section title="Providers" query={queries[1]}>{data=>data.length?data.map(p=><div className="monitor-row" key={p.provider_name}><span>{p.provider_name}</span><Status value={p.status}/></div>):<p>No quote-provider health records. Configure connections in Settings.</p>}</Section>
+            <Section title="Providers" query={queries[1]}>{data=><><p className="monitor-note">Recorded quote-provider state, not a fresh connection test. <a href="#provider-list">Manage connections</a>.</p>{data.length?data.map(p=><div className="monitor-row" key={p.provider_name}><span>{p.provider_name}</span><Status value={p.status}/></div>):<p>No quote-provider health records. Configure connections in Settings.</p>}</>}</Section>
             <Section title="Transaction coverage" query={queries[3]}>{data=><><Status value={data.status}/><p>{data.message}</p><p className="monitor-note">A row count does not verify duplicate records, balances or ledger reconciliation.</p></>}</Section>
             <Section title="Position quote coverage" query={queries[4]}>{data=><><Status value={data.status}/><p>{data.message}</p></>}</Section>
         </div>

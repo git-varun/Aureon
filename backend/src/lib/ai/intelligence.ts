@@ -1,8 +1,8 @@
 import {logger} from "../logger";
 import {evaluateWindow,isImmutableRecommendationVersion} from "./decisionMetrics";
 import { prisma } from "../../prisma";
-import { hasValuationInput, resolvePositionsPriceMap, positionMarketValueInr } from "../prices";
-import { getHistoricalFxToInr, toInr } from "../fx";
+import { hasValuationInput, resolvePositionsPriceMap, positionMarketValueNative } from "../prices";
+import { getFxRatesWithSource, getHistoricalFxToInr } from "../fx";
 import { inferCurrency } from "../currency";
 import type { Position, Transaction, Asset, recommendation_outcomes } from "../../generated/prisma";
 import {
@@ -94,16 +94,17 @@ export async function getAllocationTargets(): Promise<Record<string, number>> {
 function sectorOf(metadata: unknown): string {
   if (metadata && typeof metadata === "object" && !Array.isArray(metadata)) {
     const sector = (metadata as Record<string, unknown>).sector;
-    if (typeof sector === "string") return sector;
+    if (typeof sector === "string" && sector.trim() && !["Manual","Unknown","General"].includes(sector.trim())) return sector.trim();
   }
-  return "General";
+  return "Unclassified";
 }
 
 function classKey(assetClass: string): string {
   const cls = assetClass.toLowerCase();
   if (cls === "stocks" || cls === "equity") return "stocks";
   if (cls === "bonds" || cls === "debt") return "bonds";
-  if (cls === "funds" || cls === "mutual_funds") return "funds";
+  if (cls === "funds" || cls === "mutual_funds" || cls === "mutual_fund") return "funds";
+  if (cls === "nps" || cls === "epf") return "retirement";
   return cls;
 }
 
@@ -201,238 +202,136 @@ export async function getRecommendationPerformance(): Promise<RecommendationPerf
 
 // ── Portfolio Concentration / Diversification / Risk / Cash ────────────────
 
-export interface ConcentrationAnalysis {
-  total_value: number;
-  stock_allocations: Record<string, number>;
-  sector_allocations: Record<string, number>;
-  theme_allocations: Record<string, number>;
-  warnings: string[];
-}
-
-/** Port of get_portfolio_concentration_analysis. */
-export async function getPortfolioConcentrationAnalysis(portfolioId: string): Promise<ConcentrationAnalysis> {
-  const positions = await prisma.position.findMany({ where: { portfolioId } });
-  const priceMap = await resolvePositionsPriceMap(positions);
-
-  let totalVal = 0.0;
-  const stockValues: Record<string, number> = {};
-  const sectorValues: Record<string, number> = {};
-  const themeValues: Record<string, number> = {};
-
-  for (const pos of positions) {
-    const val = await positionMarketValueInr(pos, priceMap.get(pos.id)!);
-    totalVal += val;
-
-    stockValues[pos.symbol] = (stockValues[pos.symbol] ?? 0.0) + val;
-
-    if (pos.assetId) {
-      const asset = await prisma.asset.findUnique({ where: { id: pos.assetId } });
-      if (asset) {
-        const sector = sectorOf(asset.metadata);
-        sectorValues[sector] = (sectorValues[sector] ?? 0.0) + val;
-
-        const themeWeights = await prisma.theme_weights.findMany({ where: { symbol: pos.symbol } });
-        for (const tw of themeWeights) {
-          const theme = await prisma.market_themes.findFirst({ where: { theme_id: tw.theme_id } });
-          if (theme) {
-            const themeName = theme.name;
-            const weightInTheme = Number(tw.weight);
-            themeValues[themeName] = (themeValues[themeName] ?? 0.0) + val * weightInTheme;
-          }
-        }
-      }
-    }
-  }
-
-  const warnings: string[] = [];
-  const config = await getIntelConfig();
-  const singleStockThresh = config.single_stock_concentration_threshold;
-  const sectorThresh = config.sector_concentration_threshold;
-  const themeThresh = config.theme_concentration_threshold;
-
-  if (totalVal > 0) {
-    for (const [sym, val] of Object.entries(stockValues)) {
-      const pct = (val / totalVal) * 100;
-      if (pct > singleStockThresh) {
-        warnings.push(`Single stock concentration in ${sym}: ${pct.toFixed(1)}% exceeds ${singleStockThresh}% threshold.`);
-      }
-    }
-    for (const [sec, val] of Object.entries(sectorValues)) {
-      const pct = (val / totalVal) * 100;
-      if (pct > sectorThresh) {
-        warnings.push(`Sector concentration in ${sec}: ${pct.toFixed(1)}% exceeds ${sectorThresh}% threshold.`);
-      }
-    }
-    for (const [thm, val] of Object.entries(themeValues)) {
-      const pct = (val / totalVal) * 100;
-      if (pct > themeThresh) {
-        warnings.push(`Theme concentration in ${thm}: ${pct.toFixed(1)}% exceeds ${themeThresh}% threshold.`);
-      }
-    }
-  }
-
-  const ratio = (v: number) => (totalVal > 0 ? round4(v / totalVal) : 0.0);
-
-  return {
-    total_value: round2(totalVal),
-    stock_allocations: Object.fromEntries(Object.entries(stockValues).map(([k, v]) => [k, ratio(v)])),
-    sector_allocations: Object.fromEntries(Object.entries(sectorValues).map(([k, v]) => [k, ratio(v)])),
-    theme_allocations: Object.fromEntries(Object.entries(themeValues).map(([k, v]) => [k, ratio(v)])),
-    warnings,
-  };
-}
-
-export interface DiversificationScore {
-  diversification_score: number;
-  asset_count_score: number;
-  sector_spread_score: number;
-  allocation_balance_score: number;
-  hhi: number;
+interface ValuationCoverage {
   position_count: number;
-  asset_class_count: number;
-  sector_count: number;
-  top_asset_class: string | null;
-  top_asset_class_weight: number;
+  valued_positions: number;
+  missing_symbols: string[];
+  known_value_inr: number;
+  fx: {source: string; observed_at: string | null};
+  sources: Array<{symbol: string; wallet: string; source: string; as_of: string | null; age_status: string | null}>;
 }
 
-/** Port of get_portfolio_diversification_score. */
-export async function getPortfolioDiversificationScore(portfolioId: string): Promise<DiversificationScore> {
-  const positions = await prisma.position.findMany({ where: { portfolioId } });
-  const priceMap = await resolvePositionsPriceMap(positions);
+export async function allocationBasis(portfolioId: string) {
+  const positions = await prisma.position.findMany({where: {portfolioId}});
+  const [prices, assets] = await Promise.all([
+    resolvePositionsPriceMap(positions),
+    prisma.asset.findMany({where: {symbol: {in: positions.map(p => p.symbol)}}, select: {symbol: true, assetClass: true, metadata: true}}),
+  ]);
+  const assetsBySymbol = new Map(assets.map(a => [a.symbol, a]));
+  const needsFx = positions.some(p => {
+    const price = prices.get(p.id)!;
+    return price.currency !== "INR" && hasValuationInput(p, price) && positionMarketValueNative(p, price) !== 0;
+  });
+  const fx = needsFx ? await getFxRatesWithSource() : {rates: {INR: 1} as Record<string,number>, source: "not_required", observed_at: null};
+  const stocks: Record<string, number> = {}, classes: Record<string, number> = {}, sectors: Record<string, number> = {};
+  const missing = new Set<string>();
+  const coverage: ValuationCoverage = {position_count: positions.length, valued_positions: 0, missing_symbols: [], known_value_inr: 0, fx: {source:fx.source,observed_at:fx.observed_at || null}, sources: []};
+  let negative = false;
+  for (const position of positions) {
+    const price = prices.get(position.id)!;
+    const derivative = position.wallet === "futures_usdm" || position.wallet === "futures_coinm";
+    coverage.sources.push({symbol: position.symbol, wallet: position.wallet, source: derivative ? "derivative_equity" : price.price_source,
+      as_of: (derivative ? position.updatedAt : price.quote_updated_at)?.toISOString() ?? null, age_status: derivative ? null : price.quote_age_status});
+    const native = hasValuationInput(position, price) ? positionMarketValueNative(position, price) : null;
+    const rate = price.currency === "INR" ? 1 : fx.rates[price.currency];
+    const value = native === 0 ? 0 : native !== null && rate > 0 ? native * rate : null;
+    if (value === null || !Number.isFinite(value)) { missing.add(position.symbol); continue; }
+    negative ||= value < 0;
+    coverage.known_value_inr += value;
+    coverage.valued_positions++;
+    if (value === 0) continue;
+    stocks[position.symbol] = (stocks[position.symbol] ?? 0) + value;
+    const asset = assetsBySymbol.get(position.symbol);
+    const sector = sectorOf(asset?.metadata), cls = asset?.assetClass || "unknown";
+    sectors[sector] = (sectors[sector] ?? 0) + value;
+    classes[cls] = (classes[cls] ?? 0) + value;
+  }
+  coverage.missing_symbols = [...missing];
+  let reason: string | null = null;
+  if (!positions.length) reason = "Import holdings before calculating portfolio metrics.";
+  else if (missing.size) reason = `Valuation inputs or INR conversion are missing for ${[...missing].join(", ")}.`;
+  else if (negative || coverage.known_value_inr <= 0) reason = "Allocation weights require nonnegative holding values and a positive invested total.";
+  return {positions, stocks, classes, sectors, total: coverage.known_value_inr, coverage, reason};
+}
+
+const allocationMethod = "Weights use invested holding values in INR, including reported or estimated valuations at their recorded basis. Cash outside holdings is excluded.";
+type Basis = Awaited<ReturnType<typeof allocationBasis>>;
+
+export async function getPortfolioConcentrationAnalysis(portfolioId: string, sharedBasis?: Basis) {
+  const {stocks, sectors, total, coverage, reason} = sharedBasis ?? await allocationBasis(portfolioId);
+  const base = {coverage, unavailable_reason: reason, methodology: allocationMethod};
+  const ratios = (values: Record<string, number>) => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, round4(v / total)]));
+  const warnings: string[] = [];
+  if (reason) return {...base, total_value: null, stock_allocations: {}, sector_allocations: {}, theme_allocations: {}, warnings};
+  const weights = await prisma.theme_weights.findMany({where: {symbol: {in: Object.keys(stocks)}}});
+  const themes = await prisma.market_themes.findMany({where: {theme_id: {in: [...new Set(weights.map(w => w.theme_id))]}}, select: {theme_id: true, name: true}});
+  const names = new Map(themes.map(t => [t.theme_id, t.name]));
+  const themeValues: Record<string, number> = {};
+  for (const weight of weights) {
+    const name = names.get(weight.theme_id);
+    if (name) themeValues[name] = (themeValues[name] ?? 0) + stocks[weight.symbol] * Number(weight.weight);
+  }
   const config = await getIntelConfig();
-  const assetCountThresh = config.diversification_asset_count_threshold;
-  const sectorCountThresh = config.diversification_sector_count_threshold;
-
-  const sectors = new Set<string>();
-  let totalVal = 0.0;
-  const symbolValues: Record<string, number> = {};
-  const classValues: Record<string, number> = {};
-
-  for (const pos of positions) {
-    let asset = null;
-    if (pos.assetId) {
-      asset = await prisma.asset.findUnique({ where: { id: pos.assetId } });
-      if (asset) sectors.add(sectorOf(asset.metadata));
-    }
-
-    const val = await positionMarketValueInr(pos, priceMap.get(pos.id)!);
-    totalVal += val;
-    symbolValues[pos.symbol] = (symbolValues[pos.symbol] ?? 0.0) + val;
-
-    if (asset) classValues[asset.assetClass] = (classValues[asset.assetClass] ?? 0.0) + val;
-  }
-
-  // Distinct symbols, not Position rows — a symbol held in two wallets counts
-  // once here (correct for diversification). getInvestorHealthScore.position_count
-  // counts rows; the two legitimately differ. Neither is rendered as a user-facing
-  // count (both cards only use it as a `=== 0` empty guard).
-  const assetCount = Object.keys(symbolValues).length;
-  const sCount = Math.min(100.0, assetCountThresh > 0 ? assetCount * (100.0 / assetCountThresh) : 10.0);
-  const weights = Object.values(symbolValues);
-
-  const sSector = Math.min(100.0, sectorCountThresh > 0 ? sectors.size * (100.0 / sectorCountThresh) : 20.0);
-
-  const classEntries = Object.entries(classValues);
-  let topClass: string | null = null;
-  let topClassValue = 0.0;
-  for (const [cls, val] of classEntries) {
-    if (topClass === null || val > topClassValue) {
-      topClass = cls;
-      topClassValue = val;
+  for (const [label, values, threshold] of [
+    ["Holding", stocks, config.single_stock_concentration_threshold], ["Sector", sectors, config.sector_concentration_threshold],
+    ["Theme", themeValues, config.theme_concentration_threshold],
+  ] as const) {
+    for (const [name, value] of Object.entries(values)) {
+      const pct = value * 100 / total;
+      if (name !== "Unclassified" && pct > threshold) warnings.push(`${label} concentration in ${name}: ${pct.toFixed(1)}% exceeds ${threshold}% threshold.`);
     }
   }
-  const topClassWeight = totalVal > 0 ? topClassValue / totalVal : 0.0;
-
-  let hhi = 0.0;
-  let sBalance = 0.0;
-  if (totalVal > 0) {
-    hhi = weights.reduce((acc, w) => acc + (w / totalVal) ** 2, 0);
-    sBalance = 100.0 * (1.0 - hhi);
-  }
-
-  const score = 0.3 * sCount + 0.3 * sSector + 0.4 * sBalance;
-
-  return {
-    diversification_score: round1(score),
-    asset_count_score: round1(sCount),
-    sector_spread_score: round1(sSector),
-    allocation_balance_score: round1(sBalance),
-    hhi: round4(hhi),
-    position_count: assetCount,
-    asset_class_count: classEntries.length,
-    sector_count: sectors.size,
-    top_asset_class: topClass,
-    top_asset_class_weight: round4(topClassWeight),
-  };
+  return {...base, total_value: round2(total), stock_allocations: ratios(stocks), sector_allocations: ratios(sectors), theme_allocations: ratios(themeValues), warnings};
 }
 
-export interface RiskSummary {
-  risk_class: string;
-  crypto_percentage: number;
-  stablecoin_percentage: number;
-  equity_percentage: number;
-  contributing_factors: string[];
+function diversificationComponents(weights: number[], sectorCount: number, total: number, config: IntelConfig) {
+  const assetCountScore = Math.min(100, weights.length * 100 / config.diversification_asset_count_threshold);
+  const sectorSpread = Math.min(100, sectorCount * 100 / config.diversification_sector_count_threshold);
+  const hhi = weights.reduce((sum, v) => sum + (v / total) ** 2, 0);
+  const balance = (1 - hhi) * 100;
+  return {diversification_score: round1(.3 * assetCountScore + .3 * sectorSpread + .4 * balance),
+    asset_count_score: round1(assetCountScore), sector_spread_score: round1(sectorSpread), allocation_balance_score: round1(balance), hhi: round4(hhi)};
+}
+const diversityMethod = "Heuristic score: 30% instrument count, 30% identified sector count and 40% allocation balance (1 minus HHI).";
+
+async function scoreDiversification(basis: Basis) {
+  const {stocks, classes, sectors, total, coverage} = basis;
+  const sectorCount = Object.keys(sectors).filter(s => s !== "Unclassified").length;
+  const config = await getIntelConfig();
+  const reason = basis.reason ?? (config.diversification_asset_count_threshold <= 0 || config.diversification_sector_count_threshold <= 0 ? "Positive diversification targets are required." : null);
+  const top = Object.entries(classes).sort((a, b) => b[1] - a[1])[0];
+  return {coverage, methodology: diversityMethod, unavailable_reason: reason,
+    position_count: new Set(basis.positions.map(p => p.symbol)).size, sector_count: sectorCount, asset_class_count: Object.keys(classes).filter(c => c !== "unknown").length,
+    top_asset_class: !reason && top ? top[0] : null, top_asset_class_weight: !reason && top ? round4(top[1] / total) : null,
+    ...(reason ? {diversification_score: null, asset_count_score: null, sector_spread_score: null, allocation_balance_score: null, hhi: null}
+      : diversificationComponents(Object.values(stocks), sectorCount, total, config))};
 }
 
-/** Port of get_portfolio_risk_summary. */
-export async function getPortfolioRiskSummary(portfolioId: string): Promise<RiskSummary> {
-  const positions = await prisma.position.findMany({ where: { portfolioId } });
-  const priceMap = await resolvePositionsPriceMap(positions);
+export async function getPortfolioDiversificationScore(portfolioId: string, sharedBasis?: Basis) {
+  return scoreDiversification(sharedBasis ?? await allocationBasis(portfolioId));
+}
 
-  let totalVal = 0.0;
-  let cryptoVal = 0.0;
-  let stablecoinVal = 0.0;
-  let equityVal = 0.0;
-  let bondVal = 0.0;
-  const sectors = new Set<string>();
-
-  for (const pos of positions) {
-    const val = await positionMarketValueInr(pos, priceMap.get(pos.id)!);
-    totalVal += val;
-
-    if (pos.assetId) {
-      const asset = await prisma.asset.findUnique({ where: { id: pos.assetId } });
-      if (asset) {
-        const cls = asset.assetClass.toLowerCase();
-        if (cls === "stablecoin") stablecoinVal += val;
-        else if (cls === "crypto") cryptoVal += val;
-        else if (cls === "stocks" || cls === "equity") equityVal += val;
-        else if (cls === "bonds" || cls === "debt") bondVal += val;
-
-        sectors.add(sectorOf(asset.metadata));
-      }
-    }
-  }
-
-  const cryptoPct = totalVal > 0 ? (cryptoVal / totalVal) * 100 : 0.0;
-  const stablecoinPct = totalVal > 0 ? (stablecoinVal / totalVal) * 100 : 0.0;
-  const equityPct = totalVal > 0 ? (equityVal / totalVal) * 100 : 0.0;
-
+export async function getPortfolioRiskSummary(portfolioId: string, sharedBasis?: Basis) {
+  const basis = sharedBasis ?? await allocationBasis(portfolioId);
+  const {classes, total, coverage} = basis;
+  const supported = new Set(["crypto", "stablecoin", "equity", "stocks", "debt", "bonds"]);
+  const unsupported = Object.keys(classes).filter(c => !supported.has(c));
+  const reason = basis.reason ?? (unsupported.length ? `The allocation risk rule does not classify ${unsupported.join(", ")} holdings.` : null);
+  const methodology = "Heuristic risk band based on configured crypto and equity allocation thresholds. It does not estimate volatility or drawdown.";
+  const cryptoPct = (classes.crypto ?? 0) / total * 100, equityPct = ((classes.equity ?? 0) + (classes.stocks ?? 0)) / total * 100;
+  const config = await getIntelConfig();
+  const riskClass = cryptoPct > config.risk_high_crypto_threshold || equityPct > config.risk_high_equity_threshold ? "HIGH RISK"
+    : cryptoPct < config.risk_low_crypto_threshold && equityPct < config.risk_low_equity_threshold ? "LOW RISK" : "MEDIUM RISK";
   const factors: string[] = [];
-  if (cryptoPct > 15.0) factors.push(`Significant allocation to highly volatile crypto assets (${cryptoPct.toFixed(1)}%).`);
-  if (equityPct > 60.0) factors.push(`High equity concentration (${equityPct.toFixed(1)}%), increasing market drawdown sensitivity.`);
-  if (bondVal === 0.0 && totalVal > 0) factors.push("Lack of stable income / debt buffer (bonds) to hedge equity volatility.");
-  if (sectors.size < 3 && totalVal > 0) factors.push(`Low sector spread (only ${sectors.size} sectors represented).`);
-  if (factors.length === 0) factors.push("Balanced asset allocation with appropriate defensive buffers.");
-
-  const config = await getIntelConfig();
-  let riskClass: string;
-  if (cryptoPct > config.risk_high_crypto_threshold || equityPct > config.risk_high_equity_threshold) {
-    riskClass = "HIGH RISK";
-  } else if (cryptoPct < config.risk_low_crypto_threshold && equityPct < config.risk_low_equity_threshold) {
-    riskClass = "LOW RISK";
-  } else {
-    riskClass = "MEDIUM RISK";
-  }
-
-  return {
-    risk_class: riskClass,
-    crypto_percentage: round1(cryptoPct),
-    stablecoin_percentage: round1(stablecoinPct),
-    equity_percentage: round1(equityPct),
-    contributing_factors: factors,
-  };
+  if (!reason) factors.push(`Crypto represents ${cryptoPct.toFixed(1)}% and equity ${equityPct.toFixed(1)}% of invested value.`);
+  return {risk_class: reason ? null : riskClass, unavailable_reason: reason, coverage, methodology, contributing_factors: factors,
+    crypto_percentage: basis.reason ? null : round1(cryptoPct), equity_percentage: basis.reason ? null : round1(equityPct),
+    stablecoin_percentage: basis.reason ? null : round1((classes.stablecoin ?? 0) / total * 100)};
 }
+
+export type DiversificationScore = Awaited<ReturnType<typeof getPortfolioDiversificationScore>>;
+export type ConcentrationAnalysis = Awaited<ReturnType<typeof getPortfolioConcentrationAnalysis>>;
+export type RiskSummary = Awaited<ReturnType<typeof getPortfolioRiskSummary>>;
 
 export interface CashDeploymentOpportunities {
   cash_balance: number | null;
@@ -442,12 +341,11 @@ export interface CashDeploymentOpportunities {
 }
 
 /** Port of get_cash_deployment_opportunities. */
-export async function getCashDeploymentOpportunities(portfolioId: string): Promise<CashDeploymentOpportunities> {
+export async function getCashDeploymentOpportunities(portfolioId: string, sharedBasis?: Basis): Promise<CashDeploymentOpportunities> {
   const snapshot = await prisma.snapshots.findUnique({ where: { portfolio_id: portfolioId } });
   if(snapshot?.cash_balance==null || snapshot?.market_value==null)return {cash_balance:null,cash_ratio:null,suggestions:[],unavailable_reason:'Verified uninvested cash and a complete portfolio valuation are required. No cash deployment recommendation was generated.'};
-  const positions = await prisma.position.findMany({ where: { portfolioId } });
-  const priceMap = await resolvePositionsPriceMap(positions);
-
+  const basis = sharedBasis ?? await allocationBasis(portfolioId);
+  if (basis.reason && basis.positions.length) return {cash_balance: Number(snapshot.cash_balance), cash_ratio: null, suggestions: [], unavailable_reason: basis.reason};
   const cash = snapshot?.cash_balance !== null && snapshot?.cash_balance !== undefined ? Number(snapshot.cash_balance) : 0.0;
   const mktVal = snapshot?.market_value !== null && snapshot?.market_value !== undefined ? Number(snapshot.market_value) : 0.0;
   const netWorth = cash + mktVal;
@@ -462,13 +360,9 @@ export async function getCashDeploymentOpportunities(portfolioId: string): Promi
   const classTarget = await getAllocationTargets();
 
   const alloc: Record<string, number> = {};
-  for (const pos of positions) {
-    if (!pos.assetId) continue;
-    const asset = await prisma.asset.findUnique({ where: { id: pos.assetId } });
-    if (!asset) continue;
-    const val = await positionMarketValueInr(pos, priceMap.get(pos.id)!);
-    const clsKey = classKey(asset.assetClass);
-    alloc[clsKey] = (alloc[clsKey] ?? 0.0) + val;
+  for (const [assetClass, value] of Object.entries(basis.classes)) {
+    const cls = classKey(assetClass);
+    alloc[cls] = (alloc[cls] ?? 0) + value;
   }
 
   for (const [cls, target] of Object.entries(classTarget)) {
@@ -602,22 +496,24 @@ export interface InvestorHealthScore {
   diversification_score: number | null;
   allocation_discipline_score: number | null;
   recommendation_outcomes_score: number | null;
-  activity_consistency_score: number;
+  activity_consistency_score: number | null;
+  coverage: ValuationCoverage;
   position_count: number;
 }
 
 /** Port of get_investor_health_score. */
-export async function getInvestorHealthScore(portfolioId: string): Promise<InvestorHealthScore> {
-  const positions=await prisma.position.findMany({where:{portfolioId}});
-  const priceMap=await resolvePositionsPriceMap(positions);
-  const unpriced=positions.filter(p=>!hasValuationInput(p,priceMap.get(p.id)!)).map(p=>p.symbol);
-  if(!positions.length || unpriced.length)return {investor_health_score:null,diversification_score:null,allocation_discipline_score:null,recommendation_outcomes_score:null,activity_consistency_score:0,position_count:positions.length,unavailable_reason:positions.length?"Health scoring needs valuation inputs for every holding; cost basis is not a market price.":"Import holdings before calculating portfolio health."};
-  const sDiv=(await getPortfolioDiversificationScore(portfolioId)).diversification_score;
-  const alloc:Record<string,number>={};let investedValue=0;
-  for(const pos of positions){
-    const asset=pos.assetId?await prisma.asset.findUnique({where:{id:pos.assetId}}):null;
-    const value=await positionMarketValueInr(pos,priceMap.get(pos.id)!);investedValue+=value;
-    if(asset){const key=classKey(asset.assetClass);alloc[key]=(alloc[key]??0)+value;}
+export async function getInvestorHealthScore(portfolioId: string, sharedBasis?: Basis): Promise<InvestorHealthScore> {
+  const basis = sharedBasis ?? await allocationBasis(portfolioId);
+  const {positions, total: investedValue} = basis;
+  const div = await scoreDiversification(basis);
+  const sDiv = div.diversification_score;
+  const missingClass = Object.hasOwn(basis.classes, "unknown");
+  if (sDiv === null || missingClass) return {investor_health_score:null, diversification_score:null, allocation_discipline_score:null,
+    recommendation_outcomes_score:null, activity_consistency_score:null, position_count:positions.length, unavailable_reason:div.unavailable_reason ?? "Allocation discipline requires an asset class for every valued holding.", coverage:basis.coverage};
+  const alloc: Record<string,number> = {};
+  for (const [assetClass, value] of Object.entries(basis.classes)) {
+    const key = classKey(assetClass);
+    alloc[key] = (alloc[key] ?? 0) + value;
   }
   const targets=await getAllocationTargets();
   const drift=Object.entries(targets).reduce((sum,[cls,target])=>sum+Math.abs((investedValue>0?(alloc[cls]??0)/investedValue:0)-target),0);
@@ -629,7 +525,7 @@ export async function getInvestorHealthScore(portfolioId: string): Promise<Inves
   const activity=await prisma.transaction.findMany({where:{portfolioId,kind:'trade',OR:[{broker:null},{broker:{notIn:['nps','epf']}}],transactionType:{in:['BUY','SELL']},transactionDate:{gte:since,lte:now}},select:{transactionDate:true}});
   const sConsistency=Math.min(100,new Set(activity.map(t=>t.transactionDate.toISOString().slice(0,10))).size*33.3);
   const terms:Array<[number,number]>=[[.3,sDiv],[.3,sDiscipline],[.2,sConsistency]];if(sOutcomes!=null)terms.push([.2,sOutcomes]);
-  return {investor_health_score:round1(terms.reduce((n,[w,v])=>n+w*v,0)/terms.reduce((n,[w])=>n+w,0)),diversification_score:round1(sDiv),allocation_discipline_score:round1(sDiscipline),recommendation_outcomes_score:sOutcomes==null?null:round1(sOutcomes),activity_consistency_score:round1(sConsistency),position_count:positions.length};
+  return {investor_health_score:round1(terms.reduce((n,[w,v])=>n+w*v,0)/terms.reduce((n,[w])=>n+w,0)),diversification_score:round1(sDiv),allocation_discipline_score:round1(sDiscipline),recommendation_outcomes_score:sOutcomes==null?null:round1(sOutcomes),activity_consistency_score:round1(sConsistency),coverage:basis.coverage,position_count:positions.length};
 }
 
 export interface GoalProgressMetrics {
@@ -640,10 +536,10 @@ export interface GoalProgressMetrics {
     monthly_saving: number | null;
     projected_months_to_target: number | null;
     projected_years_to_target: number | null;
-    expected_annual_return: number;
+    expected_annual_return: number | null;
   };
   allocation_goals: {
-    current_diversification_score: number;
+    current_diversification_score: number | null;
     target_diversification_score: number;
     status: string;
   };
@@ -657,9 +553,9 @@ export interface GoalProgressMetrics {
 }
 
 /** Port of get_goal_progress_metrics. */
-export async function getGoalProgressMetrics(portfolioId: string, userId: string): Promise<GoalProgressMetrics> {
+export async function getGoalProgressMetrics(portfolioId: string, userId: string, sharedBasis?: Basis): Promise<GoalProgressMetrics> {
   const snapshot = await prisma.snapshots.findUnique({ where: { portfolio_id: portfolioId } });
-  const currentNetWorth = snapshot?.market_value != null ? Number(snapshot.market_value) + Number(snapshot.cash_balance ?? 0) : null;
+  const currentNetWorth = snapshot?.market_value != null && snapshot.cash_balance != null ? Number(snapshot.market_value) + Number(snapshot.cash_balance) : null;
 
   // Saved preferences only; no invented balance or saving amount.
   const pref = await prisma.user_preferences.findUnique({ where: { user_id: userId } });
@@ -673,11 +569,12 @@ export async function getGoalProgressMetrics(portfolioId: string, userId: string
   const config = await getIntelConfig();
   let expectedAnnualReturn = config.expected_return_default;
 
-  const riskSummary = await getPortfolioRiskSummary(portfolioId);
+  const basis = sharedBasis ?? await allocationBasis(portfolioId);
+  const riskSummary = await getPortfolioRiskSummary(portfolioId, basis);
   if (riskSummary.risk_class === "HIGH RISK") expectedAnnualReturn = config.expected_return_high_risk;
   else if (riskSummary.risk_class === "LOW RISK") expectedAnnualReturn = config.expected_return_low_risk;
 
-  const divScore = (await getPortfolioDiversificationScore(portfolioId)).diversification_score;
+  const divScore = (await getPortfolioDiversificationScore(portfolioId, basis)).diversification_score;
   const targetDiv = config.diversification_target_score;
 
   return {
@@ -688,12 +585,12 @@ export async function getGoalProgressMetrics(portfolioId: string, userId: string
       monthly_saving: monthlySaving,
       projected_months_to_target: null,
       projected_years_to_target: null,
-      expected_annual_return: round1(expectedAnnualReturn * 100),
+      expected_annual_return: riskSummary.risk_class === null ? null : round1(expectedAnnualReturn * 100),
     },
     allocation_goals: {
       current_diversification_score: divScore,
       target_diversification_score: targetDiv,
-      status: divScore >= targetDiv ? "Achieved" : "In Progress",
+      status: divScore === null ? "Unavailable" : divScore >= targetDiv ? "Achieved" : "In Progress",
     },
     ytd_return_pct: null,
     monthly_saving_actual: null,
@@ -722,11 +619,12 @@ function formatDate(d: Date): string {
 }
 
 /** Port of _index_price_history_by_asset: groups PriceHistory rows by
- * asset_id and sorts each group ascending by timestamp so closestPrice can
+ * asset_id and sorts each group ascending by timestamp so closestPriorPrice can
  * binary-search instead of linearly scanning every point on every trend day. */
 export function indexPriceHistoryByAsset(priceHistory: Array<{ assetId: string; timestamp: Date; price: unknown }>): Map<string, Array<[Date, number]>> {
   const byAsset = new Map<string, Array<[Date, number]>>();
   for (const p of priceHistory) {
+    if (p.price == null || !Number.isFinite(Number(p.price)) || Number(p.price) <= 0) continue;
     const arr = byAsset.get(p.assetId) ?? [];
     arr.push([p.timestamp, Number(p.price)]);
     byAsset.set(p.assetId, arr);
@@ -735,298 +633,162 @@ export function indexPriceHistoryByAsset(priceHistory: Array<{ assetId: string; 
   return byAsset;
 }
 
-/** Port of _closest_price: bisect_left on the sorted timestamps, then picks
- * whichever of the two neighboring points is closer in time to dt. */
-function closestPrice(points: Array<[Date, number]>, dt: Date): number | null {
-  if (points.length === 0) return null;
-  const t = dt.getTime();
-  let lo = 0;
-  let hi = points.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (points[mid][0].getTime() < t) lo = mid + 1;
-    else hi = mid;
-  }
-  const candidates = [lo - 1, lo].filter((i) => i >= 0 && i < points.length);
-  let best = candidates[0];
-  let bestDiff = Math.abs(points[best][0].getTime() - t);
-  for (const i of candidates) {
-    const diff = Math.abs(points[i][0].getTime() - t);
-    if (diff < bestDiff) {
-      best = i;
-      bestDiff = diff;
-    }
-  }
-  return points[best][1];
-}
-
-/** Port of _get_portfolio_state_at_date: replays every transaction up to dt
- * to derive per-symbol quantities, then values each held position at its
- * price closest to dt, converted to INR at that date's historical FX rate.
- * Positions with no real price history as of dt are skipped from the
- * aggregate rather than fabricated in — same policy as getAssetPriceAtTime.
- *
- * Two deliberate limitations vs the live/spot path (getPortfolioConcentration
- * Analysis et al.):
- *  - crypto_futures positions are excluded entirely. The live path values
- *    them as margin + unrealizedPnl (see positionMarketValueNative /
- *    snapshot.ts), but the trade ledger this replay is built from carries
- *    neither margin, leverage nor unrealized PnL — only qty and entry price.
- *    Valuing them here at qty * mark-price would be notional, not margin, and
- *    once FX-converted would overstate them ~Nx and dominate HHI. Skipping is
- *    the same "don't fabricate" policy already applied above for missing
- *    prices. (COIN-M futures already never reach this replay — they have no
- *    BUY/SELL rows — so this only makes the omission consistent.)
- *  - historical FX falls back to today's rate when getHistoricalFxToInr has
- *    no fixing for dt (pre-1999, or a source outage). A real current rate is
- *    a disclosed approximation; dropping the position or inventing a
- *    historical rate would both be worse. */
+/** Reconstruct invested values from the recorded ledger at or before the cutoff. */
 export async function getPortfolioStateAtDate(
   dt: Date,
   transactions: Transaction[],
   priceHistoryByAsset: Map<string, Array<[Date, number]>>,
   assetsBySymbol: Map<string, Asset>,
-  strictHistory = false,
+  strictHistory = true,
 ): Promise<PortfolioState> {
-  const fxRateCache = new Map<string, number | null>();
-  async function rateToInr(currency: string): Promise<number | null> {
-    if (currency === "INR") return 1.0;
-    const cached = fxRateCache.get(currency);
-    if (cached !== undefined) return cached;
-    const historical = await getHistoricalFxToInr(currency, dt);
-    const rate = historical ?? (strictHistory ? null : await toInr(1, currency));
-    fxRateCache.set(currency, rate);
-    return rate;
-  }
-  const positions: Record<string, { quantity: number; total_cost: number; asset_id: string | null }> = {};
-  for (const tx of transactions) {
-    if (tx.transactionDate > dt) continue;
-    // broker_snapshot rows are point-in-time balance statements, not trades
-    // (Bug 9b): the live path (recalculatePosition) uses the latest snapshot
-    // AS the position quantity and never adds broker_trade rows on top of it.
-    // Accumulating them here as BUYs double-counts every broker-synced spot
-    // holding (~2x qty for crypto: the snapshot already reflects the trades).
-    // They're re-applied as an authoritative override below. (total_cost is
-    // only ever written here, never read outside PortfolioState — dropping
-    // the snapshot rows' placeholder price from it has no downstream effect.)
-    if (tx.kind === "broker_snapshot") continue;
-    const symbol = tx.symbol;
-    const qty = Number(tx.quantity);
-    const price = Number(tx.price);
-
-    if (!positions[symbol]) positions[symbol] = { quantity: 0.0, total_cost: 0.0, asset_id: tx.assetId };
-    if (positions[symbol].asset_id === null && tx.assetId) positions[symbol].asset_id = tx.assetId;
-
-    if (tx.transactionType === "BUY") {
-      positions[symbol].quantity += qty;
-      positions[symbol].total_cost += qty * price;
-    } else if (tx.transactionType === "SELL") {
-      positions[symbol].quantity = Math.max(0.0, positions[symbol].quantity - qty);
+  const latestSnapshot = new Map<string, Transaction>(), manual = new Map<string, number>();
+  const holdings = new Map<string, {symbol: string; assetId: string | null}>();
+  const valuations = new Map<string, number>(), missing = new Set<string>();
+  const snapshotOnly = new Set<string>();
+  for (const t of transactions) {
+    const key = JSON.stringify([t.symbol, t.wallet ?? "spot"]);
+    if (t.kind === "broker_snapshot" || t.kind === "broker_trade" || ["epf", "nps"].includes(t.broker ?? "")) snapshotOnly.add(key);
+    holdings.set(key, {symbol: t.symbol, assetId: t.assetId});
+    if (t.transactionDate > dt) continue;
+    if (t.kind === "broker_snapshot") {
+      const previous = latestSnapshot.get(key);
+      if (!previous || previous.transactionDate <= t.transactionDate) latestSnapshot.set(key, t);
+      continue;
+    }
+    if (t.kind !== "trade" || ["epf","nps"].includes(t.broker ?? "")) continue;
+    const quantity = manual.get(key) ?? 0;
+    if (["BUY","BONUS"].includes(t.transactionType)) manual.set(key, quantity + Number(t.quantity));
+    else if (t.transactionType === "SELL") {
+      if (quantity < Number(t.quantity)) missing.add(`${t.symbol} (opening quantity unknown)`);
+      manual.set(key, Math.max(0, quantity - Number(t.quantity)));
+    } else if (t.transactionType === "SPLIT") manual.set(key, quantity * Number(t.price));
+    if (t.broker === "manual" && t.transactionType === "VALUATION" && formatDate(t.transactionDate) === formatDate(dt)) {
+      valuations.set(key, Number(t.price));
     }
   }
 
-  // Authoritative broker_snapshot override, mirroring recalculatePosition: for
-  // any symbol whose latest sync is on or before dt, its quantity is the sum
-  // of that symbol's broker_snapshot rows across wallets (spot + earn), not
-  // the trade replay. For dt earlier than the sync the snapshot rows are
-  // filtered out here and the trade replay above stands unchanged — so this
-  // only corrects the recent end of the trajectory, not its history.
-  const snapshotBySymbol: Record<string, { quantity: number; asset_id: string | null }> = {};
-  for (const tx of transactions) {
-    if (tx.kind !== "broker_snapshot" || tx.transactionDate > dt) continue;
-    if (!snapshotBySymbol[tx.symbol]) snapshotBySymbol[tx.symbol] = { quantity: 0.0, asset_id: null };
-    snapshotBySymbol[tx.symbol].quantity += Number(tx.quantity);
-    if (snapshotBySymbol[tx.symbol].asset_id === null && tx.assetId) snapshotBySymbol[tx.symbol].asset_id = tx.assetId;
-  }
-  for (const [symbol, snap] of Object.entries(snapshotBySymbol)) {
-    if (!positions[symbol]) positions[symbol] = { quantity: 0.0, total_cost: 0.0, asset_id: snap.asset_id };
-    positions[symbol].quantity = snap.quantity;
-    if (positions[symbol].asset_id === null) positions[symbol].asset_id = snap.asset_id;
-  }
-
-  let totalVal = 0.0;
-  const stockValues: Record<string, number> = {};
-  const sectorValues: Record<string, number> = {};
-  const weights: number[] = [];
-  const sectors = new Set<string>();
-  const missingPrices: string[] = [];
-
-  for (const [sym, pos] of Object.entries(positions)) {
-    if (pos.quantity <= 0) continue;
-    const asset = assetsBySymbol.get(sym);
-    if (asset?.assetClass === "crypto_futures") continue;
-
-    const assetId = pos.asset_id ?? asset?.id ?? null;
-    let price: number | null = null;
-    if (assetId && priceHistoryByAsset.has(assetId)) {
-      const series = priceHistoryByAsset.get(assetId)!;
-      if (strictHistory) {
-        const end = new Date(dt); end.setUTCHours(23, 59, 59, 999);
-        const prior = series.filter(([ts]) => ts <= end).at(-1);
-        price = prior && end.getTime() - prior[0].getTime() <= 7 * 86400000 ? prior[1] : null;
-      } else price = closestPrice(series, dt);
+  const positions: PortfolioState["positions"] = {}, stockValues: Record<string,number> = {}, sectorValues: Record<string,number> = {};
+  const sectors = new Set<string>(), fx = new Map<string,number|null>();
+  for (const [key, identity] of holdings) {
+    const {symbol} = identity, snap = latestSnapshot.get(key);
+    let quantity = manual.get(key);
+    let observedPrice = valuations.get(key);
+    if (quantity === undefined && snapshotOnly.has(key)) {
+      if (!snap || formatDate(snap.transactionDate) !== formatDate(dt)) {
+        missing.add(`${symbol} (dated balance unavailable)`);
+        continue;
+      }
+      quantity = Number(snap.quantity);
+      if (snap.broker === "epf" || snap.broker === "nps") observedPrice = Number(snap.price);
     }
-    if (price === null) { missingPrices.push(sym); continue; }
-
-    const currency = inferCurrency(asset?.assetClass ?? null, sym, asset?.metadata ?? null);
-    const rate=await rateToInr(currency);
-    if(rate==null){missingPrices.push(`${sym} (historical ${currency}/INR unavailable)`);continue;}
-    const val = pos.quantity * price * rate;
-    totalVal += val;
-    stockValues[sym] = val;
-    weights.push(val);
-
-    if (asset) {
-      const sector = sectorOf(asset.metadata);
-      sectors.add(sector);
-      sectorValues[sector] = (sectorValues[sector] ?? 0.0) + val;
+    if (!quantity) continue;
+    if (quantity < 0) {missing.add(`${identity.symbol} (negative holding quantity)`); continue;}
+    const asset = assetsBySymbol.get(symbol), assetId = asset?.id ?? identity.assetId;
+    const previous = positions[symbol]?.quantity ?? 0;
+    positions[symbol] = {quantity: previous + quantity, asset_id: assetId, total_cost: 0};
+    if (asset?.assetClass === "crypto_futures" || snap?.wallet.startsWith("futures_")) {
+      missing.add(`${symbol} (historical derivative equity unavailable)`); continue;
     }
+    const series = (assetId && priceHistoryByAsset.get(assetId)) || [];
+    const price = observedPrice ?? closestPriorPrice(series, dt, strictHistory ? 7 * 86400000 : Infinity);
+    if (price == null || !Number.isFinite(price) || price <= 0) { missing.add(symbol); continue; }
+    const currency = inferCurrency(asset?.assetClass ?? null, symbol, asset?.metadata ?? null);
+    if (!fx.has(currency)) fx.set(currency, currency === "INR" ? 1 : await getHistoricalFxToInr(currency, dt));
+    const rate = fx.get(currency);
+    if (!rate || !Number.isFinite(rate) || rate <= 0) {missing.add(`${symbol} (historical ${currency}/INR unavailable)`); continue;}
+    const value = quantity * price * rate, sector = sectorOf(asset?.metadata);
+    stockValues[symbol] = (stockValues[symbol] ?? 0) + value;
+    sectorValues[sector] = (sectorValues[sector] ?? 0) + value;
+    if (sector !== "Unclassified") sectors.add(sector);
   }
+  const weights = Object.values(stockValues);
+  return {total_value: weights.reduce((sum,v) => sum + v,0), missing_prices:[...missing], positions, stock_values:stockValues, sector_values:sectorValues, sectors, weights};
+}
 
-  return { total_value: totalVal, missing_prices: missingPrices, positions, stock_values: stockValues, sector_values: sectorValues, sectors, weights };
+function closestPriorPrice(series: Array<[Date, number]>, cutoff: Date, maxAge: number) {
+  let lo = 0, hi = series.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (series[mid][0] <= cutoff) lo = mid + 1; else hi = mid;
+  }
+  const prior = series[lo - 1];
+  return prior && cutoff.getTime() - prior[0].getTime() <= maxAge ? prior[1] : null;
 }
 
 /** Port of _clamp_trend_dates: builds the day-by-day date list for a trend
  * series, clamped to the portfolio's actual start so no point predates its
  * first real transaction. Returns [] when there are no transactions at all. */
 export function clampTrendDates(days: number, transactions: Transaction[]): Date[] {
-  if (transactions.length === 0) return [];
-  const now = new Date();
-  const earliestTxnDate = transactions.reduce(
-    (min, t) => (t.transactionDate < min ? t.transactionDate : min),
-    transactions[0].transactionDate,
-  );
-  const requestedStart = new Date(now.getTime() - (days - 1) * 86400000);
-  const start = requestedStart > earliestTxnDate ? requestedStart : earliestTxnDate;
-  const totalDays = Math.max(1, Math.floor((now.getTime() - start.getTime()) / 86400000) + 1);
+  if (!transactions.length) return [];
+  const now = Date.now();
+  const first = transactions.reduce((min,t) => Math.min(min,t.transactionDate.getTime()),Infinity);
+  if (first > now) return [];
+  const start = new Date(Math.max(first, now - (days - 1) * 86400000));
+  start.setUTCHours(0,0,0,0);
   const dates: Date[] = [];
-  for (let i = totalDays - 1; i >= 0; i--) dates.push(new Date(now.getTime() - i * 86400000));
+  for (let time = start.getTime(); time <= now; time += 86400000) dates.push(new Date(Math.min(time + 86400000 - 1, now)));
   return dates;
 }
 
-export interface HealthTrendPoint {
-  date: string;
-  unavailable_reason?:string;
-  investor_health_score: number | null;
-  diversification_score: number | null;
-  allocation_discipline_score: number | null;
-  activity_consistency_score: number;
-}
+const trendMethod = "Reconstructed from dated holdings, prior prices (up to seven days old) and historical INR rates available for each date (a prior business-day fixing may apply). Scores use current reference thresholds; historical health excludes undated recommendation outcomes.";
 
-/** Port of get_portfolio_health_trend. Known gap, deliberately deferred:
- * getPortfolioStateAtDate reconstructs the pre-sync trajectory from the
- * trade ledger and lets the broker_snapshot balance override at its sync
- * date, so a broker-synced holding still steps up at that date rather than
- * being reconstructed backward from it. Display-skew, not fabrication. */
-export async function getPortfolioHealthTrend(portfolioId: string, days: number): Promise<HealthTrendPoint[]> {
-  const transactions = await prisma.transaction.findMany({ where: { portfolioId }, orderBy: { transactionDate: "asc" } });
-  const dates = clampTrendDates(days, transactions);
-  if (dates.length === 0) return [];
-
-  const symbols = [...new Set(transactions.map((t) => t.symbol))];
-  const assets = symbols.length > 0 ? await prisma.asset.findMany({ where: { symbol: { in: symbols } } }) : [];
-  const assetsBySymbol = new Map(assets.map((a) => [a.symbol, a]));
-  const assetIds = assets.map((a) => a.id);
-
-  const priceHistory = assetIds.length > 0 ? await prisma.priceHistory.findMany({ where: { assetId: { in: assetIds } } }) : [];
-  const priceHistoryByAsset = indexPriceHistoryByAsset(priceHistory);
-
-  // Hoisted out of the per-day loop, matching Python's fix for the same
-  // N+1: allocation targets don't vary by date.
-  const classTarget = await getAllocationTargets();
-
-  const trend: HealthTrendPoint[] = [];
+async function portfolioTrend(portfolioId: string, days: number) {
+  const [txns, current] = await Promise.all([
+    prisma.transaction.findMany({where:{portfolioId}, orderBy:[{transactionDate:"asc"},{id:"asc"}]}),
+    prisma.position.findMany({where:{portfolioId},select:{symbol:true,wallet:true}}),
+  ]);
+  const dates = clampTrendDates(days, txns);
+  if (!dates.length) return [];
+  const assets = await prisma.asset.findMany({where:{symbol:{in:[...new Set(txns.map(t=>t.symbol))]}}});
+  const assetsBySymbol = new Map(assets.map(a=>[a.symbol,a]));
+  const cutoff = new Date(dates[0]); cutoff.setUTCHours(0,0,0,0); cutoff.setUTCDate(cutoff.getUTCDate()-7);
+  const history = await prisma.priceHistory.findMany({where:{assetId:{in:assets.map(a=>a.id)}, timestamp:{gte:cutoff,lte:new Date()},price:{gt:0}},
+    select:{assetId:true,timestamp:true,price:true}});
+  const series = indexPriceHistoryByAsset(history);
+  const [targets, config] = await Promise.all([getAllocationTargets(), getIntelConfig()]);
+  const sources = new Set(txns.filter(t=>["trade","broker_snapshot"].includes(t.kind)).map(t=>JSON.stringify([t.symbol,t.wallet])));
+  const unsupported = current.filter(p=>p.wallet.startsWith("futures_") || !sources.has(JSON.stringify([p.symbol,p.wallet]))).map(p=>p.symbol);
+  const points = [];
+  const now = Date.now();
   for (const d of dates) {
-    const state = await getPortfolioStateAtDate(d, transactions, priceHistoryByAsset, assetsBySymbol);
-    const assetCount = Object.values(state.positions).filter((p) => p.quantity > 0).length;
-    const sCount = Math.min(100.0, assetCount * 10.0);
-    const sSector = Math.min(100.0, state.sectors.size * 20.0);
-    const hhi = state.total_value > 0 ? state.weights.reduce((acc, w) => acc + (w / state.total_value) ** 2, 0) : 0.0;
-    const sBalance = state.total_value > 0 ? 100.0 * (1.0 - hhi) : 0.0;
-    const sDiv = 0.3 * sCount + 0.3 * sSector + 0.4 * sBalance;
-
-    const alloc: Record<string, number> = {};
-    for (const [sym, val] of Object.entries(state.stock_values)) {
-      const asset = assetsBySymbol.get(sym);
-      if (!asset) continue;
-      const clsKey = classKey(asset.assetClass);
-      alloc[clsKey] = (alloc[clsKey] ?? 0.0) + val;
+    const end = new Date(d); end.setUTCHours(23,59,59,999);
+    const asOf = new Date(Math.min(end.getTime(),now));
+    const state = await getPortfolioStateAtDate(asOf,txns,series,assetsBySymbol,true);
+    const missing = [...new Set([...unsupported,...state.missing_prices])];
+    const reason = missing.length ? `Historical holdings, prices or FX are incomplete for ${missing.join(", ")}.`
+      : state.total_value <= 0 ? "No positive invested valuation can be reconstructed for this date."
+      : config.diversification_asset_count_threshold <= 0 || config.diversification_sector_count_threshold <= 0 ? "Positive diversification targets are required." : null;
+    const recentDays = new Set(txns.filter(t=>t.kind==="trade" && !["nps","epf"].includes(t.broker ?? "") && ["BUY","SELL"].includes(t.transactionType)
+      && t.transactionDate <= asOf && asOf.getTime()-t.transactionDate.getTime() <= 90*86400000).map(t=>formatDate(t.transactionDate)));
+    const consistency = round1(Math.min(100,recentDays.size*33.3));
+    const base = {date:formatDate(d), unavailable_reason:reason, methodology:trendMethod, activity_consistency_score:consistency,
+      asset_count:Object.keys(state.positions).length, sector_count:state.sectors.size};
+    if (reason) {
+      points.push({...base,investor_health_score:null,diversification_score:null,allocation_discipline_score:null,hhi:null});
+      continue;
     }
-    let totalDrift = 0.0;
-    for (const [cls, target] of Object.entries(classTarget)) {
-      const currPct = state.total_value > 0 ? (alloc[cls] ?? 0.0) / state.total_value : 0.0;
-      totalDrift += Math.abs(currPct - target);
+    const div = diversificationComponents(state.weights,state.sectors.size,state.total_value,config);
+    const alloc: Record<string,number> = {};
+    for (const [symbol,value] of Object.entries(state.stock_values)) {
+      const key = classKey(assetsBySymbol.get(symbol)?.assetClass ?? "unknown");
+      alloc[key] = (alloc[key] ?? 0) + value;
     }
-    const sDiscipline = Math.max(0.0, 100.0 - totalDrift * 50.0);
-
-    const ninetyDaysBefore = new Date(d.getTime() - 90 * 86400000);
-    const recentTxns = transactions.filter((t) => t.transactionDate >= ninetyDaysBefore && t.transactionDate <= d).length;
-    const sConsistency = Math.min(100.0, recentTxns * 33.3);
-
-    // Recommendation status isn't a dated field, so there's no real
-    // point-in-time "outcomes" signal here — excluded and renormalized,
-    // matching getInvestorHealthScore's no-fabricated-neutral-default policy.
-    const weightedTerms: Array<[number, number]> = [
-      [0.3, sDiv],
-      [0.3, sDiscipline],
-      [0.2, sConsistency],
-    ];
-    const totalWeight = weightedTerms.reduce((acc, [w]) => acc + w, 0);
-    const healthScore = weightedTerms.reduce((acc, [w, v]) => acc + w * v, 0) / totalWeight;
-
-    trend.push({
-      date: formatDate(d),
-      investor_health_score: round1(healthScore),
-      diversification_score: round1(sDiv),
-      allocation_discipline_score: round1(sDiscipline),
-      activity_consistency_score: round1(sConsistency),
-    });
+    const drift = Object.entries(targets).reduce((sum,[cls,target])=>sum+Math.abs((alloc[cls]??0)/state.total_value-target),0);
+    const discipline = Math.max(0,100-drift*50);
+    points.push({...base,hhi:div.hhi,diversification_score:div.diversification_score,allocation_discipline_score:round1(discipline),
+      investor_health_score:round1((.3*div.diversification_score+.3*discipline+.2*consistency)/.8)});
   }
-  return trend;
+  return points;
 }
 
-export interface DiversificationTrendPoint {
-  date: string;
-  diversification_score: number;
-  asset_count: number;
-  sector_count: number;
-  hhi: number;
+export async function getPortfolioHealthTrend(portfolioId: string, days: number) {
+  return (await portfolioTrend(portfolioId,days)).map(({date,investor_health_score,diversification_score,allocation_discipline_score,activity_consistency_score,unavailable_reason,methodology})=>
+    ({date,investor_health_score,diversification_score,allocation_discipline_score,activity_consistency_score,unavailable_reason,methodology}));
 }
 
-/** Port of get_diversification_trend. Same broker_snapshot sync-date step-up
- * gap as getPortfolioHealthTrend above (deliberately deferred). */
-export async function getDiversificationTrend(portfolioId: string, days: number): Promise<DiversificationTrendPoint[]> {
-  const transactions = await prisma.transaction.findMany({ where: { portfolioId }, orderBy: { transactionDate: "asc" } });
-  const dates = clampTrendDates(days, transactions);
-  if (dates.length === 0) return [];
-
-  const symbols = [...new Set(transactions.map((t) => t.symbol))];
-  const assets = symbols.length > 0 ? await prisma.asset.findMany({ where: { symbol: { in: symbols } } }) : [];
-  const assetsBySymbol = new Map(assets.map((a) => [a.symbol, a]));
-  const assetIds = assets.map((a) => a.id);
-
-  const priceHistory = assetIds.length > 0 ? await prisma.priceHistory.findMany({ where: { assetId: { in: assetIds } } }) : [];
-  const priceHistoryByAsset = indexPriceHistoryByAsset(priceHistory);
-
-  const trend: DiversificationTrendPoint[] = [];
-  for (const d of dates) {
-    const state = await getPortfolioStateAtDate(d, transactions, priceHistoryByAsset, assetsBySymbol);
-    const assetCount = Object.values(state.positions).filter((p) => p.quantity > 0).length;
-    const sCount = Math.min(100.0, assetCount * 10.0);
-    const sSector = Math.min(100.0, state.sectors.size * 20.0);
-    const hhi = state.total_value > 0 ? state.weights.reduce((acc, w) => acc + (w / state.total_value) ** 2, 0) : 0.0;
-    const sBalance = state.total_value > 0 ? 100.0 * (1.0 - hhi) : 0.0;
-    const score = 0.3 * sCount + 0.3 * sSector + 0.4 * sBalance;
-
-    trend.push({
-      date: formatDate(d),
-      diversification_score: round1(score),
-      asset_count: assetCount,
-      sector_count: state.sectors.size,
-      hhi: round4(hhi),
-    });
-  }
-  return trend;
+export async function getDiversificationTrend(portfolioId: string, days: number) {
+  return (await portfolioTrend(portfolioId,days)).map(({date,diversification_score,asset_count,sector_count,hhi,unavailable_reason,methodology})=>
+    ({date,diversification_score,asset_count,sector_count,hhi,unavailable_reason,methodology}));
 }
 
 // ── Dashboard aggregation / financial-intelligence pipeline (Task 8) ───────
@@ -1075,10 +837,11 @@ export interface DashboardAggregation {
 
 /** Port of FinancialIntelligenceService.get_dashboard_aggregation (Initiative 6). */
 export async function getDashboardAggregation(portfolioId: string, userId: string): Promise<DashboardAggregation> {
-  const health = await getInvestorHealthScore(portfolioId);
-  const div = await getPortfolioDiversificationScore(portfolioId);
-  const conc = await getPortfolioConcentrationAnalysis(portfolioId);
-  const cash = await getCashDeploymentOpportunities(portfolioId);
+  const basis = await allocationBasis(portfolioId);
+  const health = await getInvestorHealthScore(portfolioId, basis);
+  const div = await getPortfolioDiversificationScore(portfolioId, basis);
+  const conc = await getPortfolioConcentrationAnalysis(portfolioId, basis);
+  const cash = await getCashDeploymentOpportunities(portfolioId, basis);
   const quality = await getRecommendationQualityMetrics();
   const perf = await getRecommendationPerformance();
 
@@ -1096,7 +859,7 @@ export async function getDashboardAggregation(portfolioId: string, userId: strin
     });
   }
 
-  const goals = await getGoalProgressMetrics(portfolioId, userId);
+  const goals = await getGoalProgressMetrics(portfolioId, userId, basis);
 
   const briefing = await getLatestBriefing();
   let briefingSummary: LatestBriefingSummary | null = null;
