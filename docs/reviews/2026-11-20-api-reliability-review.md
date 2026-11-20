@@ -60,3 +60,34 @@ Additional confirmed limitations: schedule-health monitors four periodic jobs wh
 - Real broker accounts, paid AI requests, statement OCR, destructive recovery and provider-entitlement coverage were not exercised. The configured local database was previously empty of holdings/transactions; fixture regression is not a reconciliation of the original account history.
 
 Use `bun run audit:apis`, `bun run audit:schema` and `bun run postman:coverage` from `backend/` to regenerate/read the evidence. Run write tests only with explicitly isolated TEST_DATABASE_URL and REDIS_URL settings. This report is a source/contract and tested-failure review, not an assertion that all external-data gaps or every logical defect are resolved.
+
+
+## Astra remediation follow-up — 20 November 2026
+
+User requested GPT Astra for the remaining findings, one issue at a time. Astra reviewed monitoring first, then rejected AI history (O12), import concurrency (O08), and durable execution (O02). This section supersedes the corresponding earlier dispositions without erasing their original evidence.
+
+### 1. Observability content and API visibility — implemented
+
+- Settings → Monitoring now consumes saved task/job/audit history, with exact filters, stable ordering, a fixed upper observation time, explicit next-page availability, and independent unavailable/retry states. One failed dependency request no longer hides every panel. Partial successful jobs have a distinct PARTIAL presentation/filter. Legacy provider exception messages are categorized rather than exposed as raw response text.
+- Added `GET /api/v1/monitoring/api-activity`: at most 200 allowlisted recent requests for the current API process. Method, route template, request ID, status, duration and interrupted state are captured once; its own poll is excluded. This is explicitly a retained sample since restart, not durable history or lifetime success/latency statistics. Query values, raw unmatched URLs, headers and request/response content are excluded.
+- Route mount context survives global error unwinding. Monitoring failures can display the request ID and stable code. Normal `not required` worker state is neutral and does not degrade aggregate health.
+- Empty position quote coverage is `empty/not_applicable`, not a passing integrity assertion. Transaction row counts are labeled coverage, not reconciliation. Quote reference checks and schedule checks use batched reads. Schedule health now covers all ten registered periodic jobs (monthly cadence uses a 31-day maximum interval); it is not proof every scheduled invocation succeeded.
+- Focused evidence: 15 monitoring/API failure-path tests passed, including overflow, pagination, partial history, nested error templates, once-only completion/interruption, self-poll exclusion and non-CLI worker health; 2 monitoring browser cases passed. The route/API inventory has 157 registered operations.
+
+### 2. O12 — rejected AI results and saved format compatibility — implemented for current flows
+
+New briefings validate the bounded model contract; rejected explanation and thematic-basket schema/business outputs mark their saved generation invalid. Invalid baskets return a provider failure rather than an unexplained internal error or a caller-validation error. New single-asset envelopes record the analysis format version. Compatible unversioned history remains readable; unknown explicit versions and malformed rows remain stored with warnings, and are not reused by the worker. This does not migrate historical records or certify factual investment accuracy.
+
+Focused evidence: 14 AI/basket tests passed, including no saved basket/explanation after rejection, generation failure codes, legacy display and retry of a matching fingerprint with an unsupported stored version. Tests used mocked providers; no paid AI requests were made.
+
+### 3. O08 — concurrent import persistence and fill identities — implemented, with explicit source limits
+
+Portfolio-scoped transaction advisory locks coordinate CSV, broker snapshot/trade/event/backfill and retirement/AI statement persistence before shared position rebuilding. Shared catalog creation handles concurrent cross-portfolio insertion while retaining existing canonical IDs. Remote broker calls remain outside those locks.
+
+CSV parsing distinguishes trade IDs from order/exchange-order IDs, independent of header order. Per-fill source identities retain split fills. Rows lacking fill IDs use exact-file hash plus occurrence, so re-uploading the same bytes is safe while genuinely equal rows remain distinct. Different overlapping files without stable fill IDs cannot be reliably deduplicated: they remain importable with a visible warning, also persisted on the import run. Known fill IDs with conflicting details preserve the stored row and warn. Legacy IDs/references are not rewritten; conservative associations are persisted rather than repeatedly consuming the same historical row. Binance trade IDs remain scoped by wallet/pair; income legs also include symbol/type.
+
+Focused evidence: 22 import/retirement/statement tests passed; Astra also ran 19 parser/broker/import tests. Fixtures cover simultaneous replays, split/equal fills, legacy associations, broker and portfolio isolation, concurrent catalog insertion and overlapping Binance sync/backfill persistence. Warnings are displayed in Import Data and onboarding. This does not reconcile or delete preexisting duplicate EPF/NPS or broker records. Manual writers/reset coordination remain O07.
+
+### Remaining sequential work
+
+O02 durable job execution is being implemented separately. O01 complete recovery, O03 broader analytics coverage, O04 catalog/context query fan-out, O05 canonical symbol consolidation, O07 reset/write coordination, O10 day-change interval consistency, comprehensive O11 restore schemas, JSONL rotation/retention and large-history query-plan validation remain open until independently implemented and tested. No live broker sync, private statement import, destructive restore/reset or original-history reconciliation was performed in this follow-up.

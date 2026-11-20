@@ -39,6 +39,9 @@ const handleRequest = async (promise) => {
         const detail = flattenErrorDetail(err.response?.data?.detail) || err.response?.data?.message || err.message || 'Request failed';
         const wrapped = new Error(detail);
         wrapped.response = err.response;
+        wrapped.requestId = err.response?.data?.request_id || err.response?.headers?.['x-request-id'] || null;
+        wrapped.code = err.response?.data?.code || null;
+        wrapped.retryable = err.response?.data?.retryable ?? null;
         if (wrapped.response?.data) wrapped.response.data.detail = detail;
         throw wrapped;
     }
@@ -388,6 +391,9 @@ export const apiService = {
                 try { detail = JSON.parse(text).detail || detail; } catch { /* not JSON */ }
                 const wrapped = new Error(detail);
                 wrapped.response = err.response;
+        wrapped.requestId = err.response?.data?.request_id || err.response?.headers?.['x-request-id'] || null;
+        wrapped.code = err.response?.data?.code || null;
+        wrapped.retryable = err.response?.data?.retryable ?? null;
                 throw wrapped;
             }
             throw err;
@@ -433,6 +439,8 @@ export const apiService = {
     },
 
     // Monitoring (ops-facing health checks)
+    getObservability: (params = {}) => handleRequest(API.get('/monitoring/observability', {params})),
+    getApiActivity: () => handleRequest(API.get('/monitoring/api-activity')),
     getMonitoringDependencies: () => handleRequest(API.get('/monitoring/dependencies')),
     getMonitoringProviders: () => handleRequest(API.get('/monitoring/providers')),
     getFailedIngestions: (limit = 20) => handleRequest(API.get('/monitoring/failed-ingestions', {params: {limit}})),

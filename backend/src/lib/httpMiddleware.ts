@@ -1,7 +1,11 @@
+import {recordApiRequest} from './monitoring/apiActivity';
 import {randomUUID} from 'node:crypto';
 import type {RequestHandler} from 'express';
 import {logger} from './logger';
 import {requestContext} from './requestContext';
+
+// Keep the matched mount available after Express unwinds to the global error handler.
+export const rememberRouteMount:RequestHandler=(req,res,next)=>{res.locals.apiRouteMount=req.baseUrl;next();};
 
 export const requestLogging: RequestHandler = (req, res, next) => {
   const incoming = req.get('x-request-id');
@@ -16,9 +20,10 @@ export const requestLogging: RequestHandler = (req, res, next) => {
       finished = true;
       const data = {
         event: 'http.completed', request_id: requestId, method: req.method,
-        route: req.route ? `${req.baseUrl}${req.route.path}` : 'unmatched',
+        route: req.route ? `${res.locals.apiRouteMount??req.baseUrl}${req.route.path}` : 'unmatched',
         status: res.statusCode, duration_ms: Math.round(performance.now() - started), aborted,
       };
+      if(data.route!=='/api/v1/monitoring/api-activity')recordApiRequest({request_id:requestId,timestamp:new Date().toISOString(),method:req.method,route:data.route,status:aborted?null:res.statusCode,duration_ms:data.duration_ms,aborted});
       if (aborted || res.statusCode >= 500) logger.error(data, 'HTTP request failed');
       else if (res.statusCode >= 400) logger.warn(data, 'HTTP request rejected');
       else logger.info(data, 'HTTP request completed');

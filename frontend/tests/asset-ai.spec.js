@@ -1161,3 +1161,36 @@ test('Reliability review keeps unavailable cash and health unknown on the dashbo
     await page.goto('/dashboard');await page.getByText('Portfolio health, allocation and goals',{exact:true}).click();
     await expect(page.getByText('Verified cash is unavailable.',{exact:true})).toBeVisible();await expect(page.getByText('Valuation inputs are missing.',{exact:true})).toBeVisible();await expect(page.getByText('Cash is within normal range.',{exact:true})).toHaveCount(0);
 });
+
+test('monitoring isolates unavailable panels and shows real paginated events',async({page})=>{
+    await fixture(page);let eventReads=0;
+    await page.route('**/api/v1/monitoring/**',route=>{
+        const url=new URL(route.request().url()),path=url.pathname;
+        if(path.endsWith('/providers'))return route.fulfill({status:503,json:{detail:'Unavailable'}});
+        if(path.endsWith('/dependencies'))return route.fulfill({json:{postgresql:'healthy',ai_worker:'not required'}});
+        if(path.endsWith('/transactions/integrity'))return route.fulfill({json:{status:'empty',message:'No transactions available.'}});
+        if(path.endsWith('/positions/quote-integrity'))return route.fulfill({json:{status:'empty',message:'No positions available to check.'}});
+        if(path.endsWith('/api-activity'))return route.fulfill({json:{retained:1,capacity:200,capture_started_at:'2026-11-20T00:00:00Z',summary:{failed:1,rejected:0,aborted:0},events:[{request_id:'trace-test',timestamp:'2026-11-20T00:01:00Z',method:'GET',route:'/api/v1/assets/:symbol',status:502,duration_ms:120,aborted:false}]}});
+        if(path.endsWith('/observability')){eventReads++;const next=Number(url.searchParams.get('offset'))>0;return route.fulfill({json:{events:[{event_id:next?'second':'first',source:'job_log',timestamp:'2026-11-20T00:00:00Z',summary:next?'Second saved event':'First saved event',detail:{status:'FAILED'}}],pagination:{has_more:!next}}});}
+        return route.fulfill({json:[]});
+    });
+    await page.goto('/settings#monitoring');
+    await expect(page.getByRole('alert')).toContainText('Providers unavailable');
+    await expect(page.getByText('No positions available to check.',{exact:true})).toBeVisible();
+    await expect(page.getByText('not required',{exact:true})).toHaveClass(/neutral/);
+    await expect(page.getByText('trace-test',{exact:true})).toBeVisible();
+    await expect(page.getByText('First saved event',{exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Next events',exact:true}).click();
+    await expect(page.getByText('Second saved event',{exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Next events',exact:true})).toBeDisabled();
+    expect(eventReads).toBe(2);
+});
+
+test('unavailable observability is not shown as an empty history',async({page})=>{
+    await fixture(page);
+    await page.route('**/api/v1/monitoring/**',route=>route.fulfill({status:503,json:{detail:'Unavailable'}}));
+    await page.goto('/settings#monitoring');
+    await expect(page.getByText('Event history unavailable.',{exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Retry event history',exact:true})).toBeVisible();
+    await expect(page.getByText('No saved events match these filters.',{exact:true})).toHaveCount(0);
+});

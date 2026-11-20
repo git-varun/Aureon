@@ -6,12 +6,15 @@ import {randomUUID} from 'node:crypto';
 import {ensureAssetExists} from '../lib/assets';
 import {prisma} from '../prisma';
 import {Prisma} from '../generated/prisma';
-import {requestLogging} from '../lib/httpMiddleware';
+import {requestLogging,rememberRouteMount} from '../lib/httpMiddleware';
 import {errorHandler,apiNotFound} from '../lib/errorHandler';
 import {RequestValidationError,ProviderError} from '../lib/errors';
 import {transactionsRouter} from './portfolio/transactions';
 import {intelligenceRouter} from './ai/intelligence';
 import {getObservability} from '../lib/monitoring/monitoring';
+import {monitoringRouter} from './monitoring/monitoring';
+import {getApiActivity} from '../lib/monitoring/apiActivity';
+import {checkPositionQuoteIntegrity} from '../lib/monitoring/monitoring';
 import {parseApiDate} from '../lib/validation';
 import {wrapJobExecution} from '../lib/jobs/wrapJobExecution';
 import {requestContext} from '../lib/requestContext';
@@ -28,6 +31,8 @@ beforeAll(async()=>{
   if(req.params.kind==='duplicate')throw new Prisma.PrismaClientKnownRequestError('private database details',{code:'P2002',clientVersion:'test'});
   throw new Error('PRIVATE_ERROR_CONTENT');
  });
+ const nested=express.Router();nested.get('/ok',(_req,res)=>res.json({ok:true}));nested.get('/slow',(_req,res)=>res.flushHeaders());nested.get('/:id',req=>{if(req.params.id==='bad')throw new RequestValidationError('Invalid fixture');throw new ProviderError('Fixture unavailable');});
+ app.use('/api/v1/monitoring',rememberRouteMount,monitoringRouter);app.use('/nested',rememberRouteMount,nested);app.use('/monitoring',rememberRouteMount,monitoringRouter);
  app.use('/transactions',transactionsRouter);app.use('/intelligence',intelligenceRouter);app.use(apiNotFound,errorHandler);
  server=app.listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));base=`http://127.0.0.1:${(server.address() as AddressInfo).port}`;
  for(let n=1;n<=6;n++){
@@ -70,6 +75,7 @@ describe('API reliability and observability review',()=>{
  it('paginates all three observation sources globally, without duplicates or skipped events',async()=>{
   const filters={since:new Date('2001-01-01'),until:new Date('2001-01-02'),limit:2};
   const pages=await Promise.all([0,2,4].map(offset=>getObservability({...filters,offset})));
+  expect(pages.map(p=>p.pagination.has_more)).toEqual([true,true,false]);
   const events=pages.flatMap(p=>p.events);expect(events.map(e=>e.source)).toEqual(['audit_log','job_log','task_run','audit_log','job_log','task_run']);expect(new Set(events.map(e=>e.source+e.event_id)).size).toBe(6);
   const failed=await getObservability({...filters,limit:10,taskName:task,status:'FAILED'});expect(failed.events.map(e=>e.source)).toEqual(['job_log','task_run']);
   expect((await getObservability({...filters,limit:10,action})).events.every(e=>e.source==='audit_log')).toBe(true);
@@ -90,6 +96,40 @@ describe('API reliability and observability review',()=>{
   await prisma.recommendation_outcomes.create({data:{recommendation_id:recIds[0],status:'applied',action_taken_at:now,realized_impact:.1}});
   for(let n=0;n<3;n++)await prisma.transaction.create({data:{id:randomUUID(),portfolioId:portfolio,assetId,symbol,quantity:1,price:100,wallet:'spot',transactionType:'BUY',kind:'broker_snapshot',broker:'fixture',fees:0,taxes:0,transactionDate:now,createdAt:now,updatedAt:now}});
   expect(await getInvestorHealthScore(portfolio)).toMatchObject({recommendation_outcomes_score:100,activity_consistency_score:0,position_count:1});
+ });
+
+ it('rejects repeated or invalid observability filters instead of broadening the query',async()=>{
+  for(const query of ['task_name=a&task_name=b','status=FAILED&status=SUCCESS','action=a&action=b','status=unknown','since=2026-11-20&until=2026-11-01'])expect((await fetch(base+'/monitoring/observability?'+query)).status,query).toBe(422);
+ });
+ it('captures template-only request metadata across nested error unwinding',async()=>{
+  const response=await fetch(base+'/nested/bad?secret=PRIVATE_QUERY');await response.text();
+  const event=getApiActivity().events.find(e=>e.request_id===response.headers.get('x-request-id'));
+  expect(event).toMatchObject({route:'/nested/:id',status:422,aborted:false});expect(JSON.stringify(event)).not.toContain('PRIVATE_QUERY');
+  const unknown=await fetch(base+'/PRIVATE_PATH?secret=PRIVATE_QUERY');await unknown.text();
+  expect(getApiActivity().events.find(e=>e.request_id===unknown.headers.get('x-request-id'))?.route).toBe('unmatched');
+ });
+ it('does not call an empty portfolio quote check healthy, and batches reference reads',async()=>{
+  vi.spyOn(prisma.position,'findMany').mockResolvedValueOnce([]);const quotes=vi.spyOn(prisma.latestQuote,'findMany');
+  expect(await checkPositionQuoteIntegrity()).toMatchObject({status:'empty',quote_integrity_check:'not_applicable',position_count:0});expect(quotes).not.toHaveBeenCalled();
+ });
+
+ it('distinguishes partial completion and categorizes failures without returning provider bodies',async()=>{
+  const row=await prisma.jobLog.create({data:{jobName:task,status:'SUCCESS',startedAt:new Date('2002-01-01'),resultSummary:{status:'partial'},errorMessage:'PRIVATE_PROVIDER_BODY'}});
+  try{
+   const result=await getObservability({taskName:task,status:'PARTIAL',since:new Date('2002-01-01'),until:new Date('2002-01-02')});
+   expect(result.events).toHaveLength(1);expect(result.events[0].summary).toContain('[PARTIAL]');expect(result.events[0].detail).toMatchObject({status:'PARTIAL',error_code:'EXECUTION_FAILED'});expect(JSON.stringify(result)).not.toContain('PRIVATE_PROVIDER_BODY');
+   expect((await getObservability({taskName:task,status:'SUCCESS',since:new Date('2002-01-01'),until:new Date('2002-01-02')})).events).toHaveLength(0);
+  }finally{await prisma.jobLog.delete({where:{id:row.id}});}
+ });
+
+ it('captures successful and interrupted requests once and excludes its own telemetry poll',async()=>{
+  const success=await fetch(base+'/nested/ok');await success.text();const successId=success.headers.get('x-request-id');
+  const controller=new AbortController(),slow=await fetch(base+'/nested/slow',{signal:controller.signal}),slowId=slow.headers.get('x-request-id');controller.abort();
+  await vi.waitFor(()=>expect(getApiActivity().events.find(e=>e.request_id===slowId)).toMatchObject({aborted:true,status:null,route:'/nested/slow'}));
+  expect(getApiActivity().events.filter(e=>e.request_id===successId)).toHaveLength(1);
+  expect(getApiActivity().events.find(e=>e.request_id===successId)).toMatchObject({route:'/nested/ok',status:200});
+  const poll=await fetch(base+'/api/v1/monitoring/api-activity');await poll.text();
+  expect(getApiActivity().events.some(e=>e.request_id===poll.headers.get('x-request-id'))).toBe(false);
  });
 
 });

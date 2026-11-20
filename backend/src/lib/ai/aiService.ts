@@ -12,7 +12,7 @@ import { GEMINI_MODELS, geminiFetch, type FetchUsage } from "./providers/gemini"
 import { GROQ_MODELS, groqFetch } from "./providers/groq";
 import { buildGlobalContext, buildQaContext } from "./contextBuilder";
 import { buildAssetEvidence, type AssetEvidence } from "./assetEvidence";
-import { analysisSchema, analysisModelSchema, analysisJsonSchema, globalBriefingSchema, periodicBriefingSchema, globalBriefingModelSchema, periodicBriefingModelSchema, explanationSchema } from "./analysisContract";
+import { analysisSchema, analysisModelSchema, analysisJsonSchema, globalBriefingModelSchema, periodicBriefingModelSchema, explanationSchema } from "./analysisContract";
 import { queuedClaudeCompletion } from "./providers/claudeQueue";
 import * as z from "zod";
 import { logger } from "../logger";
@@ -167,6 +167,7 @@ function mockBriefing(briefingType: string): string {
       market_vibe: "Stable markets with selective stock buying.",
       macro_analysis: "Contagion risk remains low; tech sector leading gains.",
       global_score: 0.75,
+      missing_data: [],
       confidence_score: 0.85,
       future_projections: {
         estimated_30d_trend: "Bullish",
@@ -192,15 +193,15 @@ function mockBriefing(briefingType: string): string {
     });
   } else if (briefingType === "weekly") {
     return JSON.stringify({
-      vibe: "Constructive weekly bounce.",
+      vibe: "Constructive weekly bounce.", missing_data: [],
       macro_summary: "Declining inflation metrics supporting stock indices.",
-      directives: [{ symbol: "AAPL", action: "BUY", rationale: "High quality score combined with constructive technical indicator levels." }],
+      directives: [{ symbol: "AAPL", action: "BUY", the_why: "High quality score combined with constructive technical indicator levels." }],
     });
   } else if (briefingType === "monthly") {
     return JSON.stringify({
-      vibe: "Strong monthly close.",
+      vibe: "Strong monthly close.", missing_data: [],
       macro_summary: "Growth indicators continue to look resilient.",
-      directives: [{ symbol: "AAPL", action: "HOLD", rationale: "Stable macro variables and solid performance trends." }],
+      directives: [{ symbol: "AAPL", action: "HOLD", the_why: "Stable macro variables and solid performance trends." }],
     });
   } else if (briefingType === "recommendation_explanation") {
     return JSON.stringify({
@@ -427,7 +428,7 @@ export async function executeCompletionJson(
   throw new ProviderError(`AI provider returned malformed JSON for ${featureName} after retry`);
 }
 
-async function markGenerationValidationFailure(id:string,code:string){
+export async function markGenerationValidationFailure(id:string,code:string){
   logger.warn({event:'ai.output_rejected',generation_id:id,error_code:code},'Saved AI output failed validation');
   try{await prisma.ai_generations.update({where:{id},data:{error_message:code,updated_at:new Date()}});}
   catch(err){logger.error({event:"ai.validation_persistence_failed",generation_id:id,err},"Rejected output remains identifiable in application logs");}
@@ -452,7 +453,7 @@ export async function generateBriefing(briefingType: string, userId: string | nu
   prompt += "\nKeep the response concise (at most 180 words). Unsupported details must be omitted; never invent exact trade sizes, macro claims or predictions. Empty holdings require empty directives.";
   const { parsed, generationId } = await executeCompletionJson(prompt, briefingType, userId, payload, meta, z.toJSONSchema(modelSchema, {target: "draft-7"}));
 
-  const checked = (briefingType === "global" ? globalBriefingSchema : periodicBriefingSchema).safeParse(parsed);
+  const checked = modelSchema.safeParse(parsed);
   if (!checked.success){await markGenerationValidationFailure(generationId,"INVALID_BRIEFING_SCHEMA");throw new ProviderError("AI returned an invalid briefing");}
   const supplied = new Set((JSON.parse(context) as { assets: AssetEvidence[] }).assets.map(a => a.asset.symbol));
   if (checked.data.directives.some(d => !supplied.has(d.symbol))){await markGenerationValidationFailure(generationId,"UNSUPPORTED_ASSET");throw new ProviderError("AI recommended an asset outside the supplied portfolio");}
@@ -521,7 +522,7 @@ export async function explainRecommendation(recommendationId: string, userId: st
   const meta = { target_id: recommendationId };
 
   const { parsed, generationId } = await executeCompletionJson(prompt, "recommendation_explanation", userId, payload, meta);
-  if (!explanationSchema.safeParse(parsed).success) throw new ProviderError("AI returned an invalid recommendation explanation");
+  if (!explanationSchema.safeParse(parsed).success){await markGenerationValidationFailure(generationId,"INVALID_EXPLANATION_SCHEMA");throw new ProviderError("AI returned an invalid recommendation explanation");}
   parsed.generation_id = generationId;
 
   const rulesMatched = (parsed.rules_matched ?? {}) as Prisma.InputJsonValue;

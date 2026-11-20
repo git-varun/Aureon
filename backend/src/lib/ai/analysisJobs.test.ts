@@ -71,4 +71,18 @@ describe("durable analysis lifecycle", () => {
     const result=await getAssetAnalysisState(symbol,null);expect(result.data?.take).toBe('Valid saved answer');expect(result.warnings).toContainEqual({record_id:invalidId,code:'SAVED_ANALYSIS_SCHEMA_MISMATCH'});expect(await prisma.ai_briefings.count({where:{symbol}})).toBe(2);expect(generate).not.toHaveBeenCalled();
   });
 
+  it('stores an explicit format version and retries unsupported matching-fingerprint history',async()=>{
+    const first=await startAssetAnalysis(symbol,null,null);
+    await vi.waitFor(async()=>expect((await getAnalysisJob(first.job_id!)).status).toBe('completed'));
+    const row=await prisma.ai_briefings.findFirstOrThrow({where:{symbol}});
+    const content=row.content as Record<string,unknown>;
+    expect(content.version).toBe('asset-analysis-v2-concise');
+    await prisma.ai_briefings.update({where:{id:row.id},data:{content:{...content,version:'unknown-future-format'}}});
+    const saved=await getAssetAnalysisState(symbol,null);expect(saved.warnings).toContainEqual({record_id:row.id,code:'SAVED_ANALYSIS_VERSION_UNSUPPORTED'});
+    const retry=await startAssetAnalysis(symbol,null,null);
+    await vi.waitFor(async()=>expect((await getAnalysisJob(retry.job_id!)).status).toBe('completed'));
+    expect(generate).toHaveBeenCalledTimes(2);expect(await prisma.ai_briefings.count({where:{symbol}})).toBe(2);
+    expect((await getAssetAnalysisState(symbol,null)).data?.take).toBe('Fixture analysis');
+  });
+
 });

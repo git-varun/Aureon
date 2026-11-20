@@ -110,6 +110,7 @@ export const ENDPOINTS: Endpoint[] = [
   { method: "GET", path: "/api/v1/health/score", folder: "systemHealth", name: "Get health score", expectStatus: [200] },
 
   // --- monitoring ---
+  {method:"GET",path:"/api/v1/monitoring/api-activity",folder:"monitoring",name:"Get recent API activity",expectStatus:[200]},
   { method: "GET", path: "/api/v1/monitoring/assets/{{assetId}}/health", folder: "monitoring", name: "Get asset health", expectStatus: [200] },
   { method: "GET", path: "/api/v1/monitoring/dependencies", folder: "monitoring", name: "Get dependencies status", expectStatus: [200] },
   { method: "GET", path: "/api/v1/monitoring/failed-ingestions", folder: "monitoring", name: "Get failed ingestions", query: { limit: "50", offset: "0" }, expectStatus: [200] },

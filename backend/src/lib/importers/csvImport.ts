@@ -14,7 +14,9 @@ export interface ParsedTxnRow {
   price: number;
   date: Date;
   broker: string;
-  broker_reference: string | null;
+  trade_id: string | null;
+  order_id: string | null;
+  exchange_order_id: string | null;
   isin: string | null;
   exchange: string | null;
   name: string | null;
@@ -51,7 +53,9 @@ const COL_MAP: Record<string, string> = {
   "net price": "price",
   "buy/sell": "type",
   series: "_ignore",
-  "trade id": "_order_id",
+  "trade id": "_trade_id",
+  trade_id: "_trade_id",
+  order_id: "_order_id",
   "stock symbol": "symbol",
   "average traded price": "price",
   "stock/scrip name": "_name",
@@ -60,7 +64,8 @@ const COL_MAP: Record<string, string> = {
   segment: "_segment",
   value: "_total",
   exchange: "_exchange",
-  "exchange order id": "_order_id",
+  "exchange order id": "_exchange_order_id",
+  exchange_order_id: "_exchange_order_id",
   "execution date and time": "date",
   "order status": "_status",
   "fund name": "_name",
@@ -419,7 +424,9 @@ function rowsFromRecords(records: Array<Record<string, string>>, brokerIn?: stri
         price: parseFloat(normalised.price as string),
         date: normalised.date as Date,
         broker: broker || "import",
-        broker_reference: extras._order_id || null,
+        trade_id: extras._trade_id || null,
+        order_id: extras._order_id || null,
+        exchange_order_id: extras._exchange_order_id || null,
         isin: extras._isin || null,
         exchange: extras._exchange || null,
         name: extras._name || null,

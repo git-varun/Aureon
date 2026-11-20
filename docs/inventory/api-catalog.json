@@ -8,8 +8,8 @@
     "api_backed_features": 161,
     "local_features_not_requiring_api": 23,
     "missing_route_connections": 0,
-    "registered_endpoints": 156,
-    "api_client_methods_with_requests": 145,
+    "registered_endpoints": 157,
+    "api_client_methods_with_requests": 147,
     "production_mock_ai_paths": 0,
     "test_only_mock_ai_paths": 1,
     "removed_static_financial_substitutes": 8,
@@ -1445,6 +1445,23 @@
     {
       "id": "API-080",
       "method": "GET",
+      "fullPath": "/api/v1/monitoring/api-activity",
+      "file": "routes/monitoring/monitoring.ts",
+      "name": "Get recent API activity",
+      "group": "monitoring",
+      "query": {},
+      "body": null,
+      "expected_status": [
+        200
+      ],
+      "manual": false,
+      "client_methods": [
+        "getApiActivity"
+      ]
+    },
+    {
+      "id": "API-081",
+      "method": "GET",
       "fullPath": "/api/v1/monitoring/assets/:assetId/health",
       "file": "routes/monitoring/monitoring.ts",
       "name": "Get asset health",
@@ -1458,7 +1475,7 @@
       "client_methods": []
     },
     {
-      "id": "API-081",
+      "id": "API-082",
       "method": "GET",
       "fullPath": "/api/v1/monitoring/dependencies",
       "file": "routes/monitoring/monitoring.ts",
@@ -1475,7 +1492,7 @@
       ]
     },
     {
-      "id": "API-082",
+      "id": "API-083",
       "method": "GET",
       "fullPath": "/api/v1/monitoring/failed-ingestions",
       "file": "routes/monitoring/monitoring.ts",
@@ -1495,7 +1512,7 @@
       ]
     },
     {
-      "id": "API-083",
+      "id": "API-084",
       "method": "GET",
       "fullPath": "/api/v1/monitoring/health/aggregate",
       "file": "routes/monitoring/monitoring.ts",
@@ -1510,7 +1527,7 @@
       "client_methods": []
     },
     {
-      "id": "API-084",
+      "id": "API-085",
       "method": "GET",
       "fullPath": "/api/v1/monitoring/observability",
       "file": "routes/monitoring/monitoring.ts",
@@ -1522,10 +1539,12 @@
         200
       ],
       "manual": false,
-      "client_methods": []
+      "client_methods": [
+        "getObservability"
+      ]
     },
     {
-      "id": "API-085",
+      "id": "API-086",
       "method": "GET",
       "fullPath": "/api/v1/monitoring/positions/quote-integrity",
       "file": "routes/monitoring/monitoring.ts",
@@ -1542,7 +1561,7 @@
       ]
     },
     {
-      "id": "API-086",
+      "id": "API-087",
       "method": "GET",
       "fullPath": "/api/v1/monitoring/providers",
       "file": "routes/monitoring/monitoring.ts",
@@ -1559,7 +1578,7 @@
       ]
     },
     {
-      "id": "API-087",
+      "id": "API-088",
       "method": "GET",
       "fullPath": "/api/v1/monitoring/transactions/integrity",
       "file": "routes/monitoring/monitoring.ts",
@@ -1576,7 +1595,7 @@
       ]
     },
     {
-      "id": "API-088",
+      "id": "API-089",
       "method": "GET",
       "fullPath": "/api/v1/news",
       "file": "routes/news/news.ts",
@@ -1593,7 +1612,7 @@
       ]
     },
     {
-      "id": "API-089",
+      "id": "API-090",
       "method": "GET",
       "fullPath": "/api/v1/news/:symbol",
       "file": "routes/news/news.ts",
@@ -1610,7 +1629,7 @@
       ]
     },
     {
-      "id": "API-090",
+      "id": "API-091",
       "method": "POST",
       "fullPath": "/api/v1/news/:symbol/refresh",
       "file": "routes/news/news.ts",
@@ -1627,7 +1646,7 @@
       ]
     },
     {
-      "id": "API-091",
+      "id": "API-092",
       "method": "GET",
       "fullPath": "/api/v1/news/health",
       "file": "routes/news/news.ts",
@@ -1642,7 +1661,7 @@
       "client_methods": []
     },
     {
-      "id": "API-092",
+      "id": "API-093",
       "method": "GET",
       "fullPath": "/api/v1/notifications",
       "file": "routes/notifications/notifications.ts",
@@ -1659,7 +1678,7 @@
       ]
     },
     {
-      "id": "API-093",
+      "id": "API-094",
       "method": "POST",
       "fullPath": "/api/v1/notifications",
       "file": "routes/notifications/notifications.ts",
@@ -1678,7 +1697,7 @@
       "client_methods": []
     },
     {
-      "id": "API-094",
+      "id": "API-095",
       "method": "PUT",
       "fullPath": "/api/v1/notifications/:id/read",
       "file": "routes/notifications/notifications.ts",
@@ -1696,7 +1715,7 @@
       ]
     },
     {
-      "id": "API-095",
+      "id": "API-096",
       "method": "PUT",
       "fullPath": "/api/v1/notifications/mark-all-read",
       "file": "routes/notifications/notifications.ts",
@@ -1715,7 +1734,7 @@
       ]
     },
     {
-      "id": "API-096",
+      "id": "API-097",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/backup",
       "file": "routes/portfolio/backup.ts",
@@ -1733,7 +1752,7 @@
       ]
     },
     {
-      "id": "API-097",
+      "id": "API-098",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios",
       "file": "routes/portfolio/portfolios.ts",
@@ -1752,7 +1771,7 @@
       ]
     },
     {
-      "id": "API-098",
+      "id": "API-099",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios",
       "file": "routes/portfolio/portfolios.ts",
@@ -1773,7 +1792,7 @@
       ]
     },
     {
-      "id": "API-099",
+      "id": "API-100",
       "method": "DELETE",
       "fullPath": "/api/v1/portfolio/portfolios/:id",
       "file": "routes/portfolio/portfolios.ts",
@@ -1791,7 +1810,7 @@
       ]
     },
     {
-      "id": "API-100",
+      "id": "API-101",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios/:id",
       "file": "routes/portfolio/portfolios.ts",
@@ -1807,7 +1826,7 @@
       "client_methods": []
     },
     {
-      "id": "API-101",
+      "id": "API-102",
       "method": "PUT",
       "fullPath": "/api/v1/portfolio/portfolios/:id",
       "file": "routes/portfolio/portfolios.ts",
@@ -1826,7 +1845,7 @@
       ]
     },
     {
-      "id": "API-102",
+      "id": "API-103",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/archive",
       "file": "routes/portfolio/portfolios.ts",
@@ -1843,7 +1862,7 @@
       ]
     },
     {
-      "id": "API-103",
+      "id": "API-104",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios/:id/history",
       "file": "routes/portfolio/positions.ts",
@@ -1862,7 +1881,7 @@
       ]
     },
     {
-      "id": "API-104",
+      "id": "API-105",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/import",
       "file": "routes/portfolio/imports.ts",
@@ -1879,7 +1898,7 @@
       ]
     },
     {
-      "id": "API-105",
+      "id": "API-106",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios/:id/import/ai-review/:runId",
       "file": "routes/portfolio/imports.ts",
@@ -1897,7 +1916,7 @@
       ]
     },
     {
-      "id": "API-106",
+      "id": "API-107",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/import/cdsl",
       "file": "routes/portfolio/imports.ts",
@@ -1914,7 +1933,7 @@
       ]
     },
     {
-      "id": "API-107",
+      "id": "API-108",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/import/cdsl/ai-commit",
       "file": "routes/portfolio/imports.ts",
@@ -1931,7 +1950,7 @@
       ]
     },
     {
-      "id": "API-108",
+      "id": "API-109",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/import/cdsl/ocr-preview",
       "file": "routes/portfolio/imports.ts",
@@ -1948,7 +1967,7 @@
       ]
     },
     {
-      "id": "API-109",
+      "id": "API-110",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/import/epf",
       "file": "routes/portfolio/imports.ts",
@@ -1965,7 +1984,7 @@
       ]
     },
     {
-      "id": "API-110",
+      "id": "API-111",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/import/groww/holdings",
       "file": "routes/portfolio/imports.ts",
@@ -1980,7 +1999,7 @@
       "client_methods": []
     },
     {
-      "id": "API-111",
+      "id": "API-112",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/import/groww/mf-holdings",
       "file": "routes/portfolio/imports.ts",
@@ -1995,7 +2014,7 @@
       "client_methods": []
     },
     {
-      "id": "API-112",
+      "id": "API-113",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios/:id/import/history",
       "file": "routes/portfolio/imports.ts",
@@ -2012,7 +2031,7 @@
       ]
     },
     {
-      "id": "API-113",
+      "id": "API-114",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios/:id/import/history/:runId/review",
       "file": "routes/portfolio/imports.ts",
@@ -2030,7 +2049,7 @@
       ]
     },
     {
-      "id": "API-114",
+      "id": "API-115",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios/:id/import/history/:runId/transactions",
       "file": "routes/portfolio/imports.ts",
@@ -2048,7 +2067,7 @@
       ]
     },
     {
-      "id": "API-115",
+      "id": "API-116",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/import/nps",
       "file": "routes/portfolio/imports.ts",
@@ -2065,7 +2084,7 @@
       ]
     },
     {
-      "id": "API-116",
+      "id": "API-117",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/manual-assets",
       "file": "routes/portfolio/imports.ts",
@@ -2087,7 +2106,7 @@
       ]
     },
     {
-      "id": "API-117",
+      "id": "API-118",
       "method": "PUT",
       "fullPath": "/api/v1/portfolio/portfolios/:id/manual-assets/:symbol/valuation",
       "file": "routes/portfolio/imports.ts",
@@ -2106,7 +2125,7 @@
       ]
     },
     {
-      "id": "API-118",
+      "id": "API-119",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios/:id/positions",
       "file": "routes/portfolio/positions.ts",
@@ -2123,7 +2142,7 @@
       ]
     },
     {
-      "id": "API-119",
+      "id": "API-120",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios/:id/snapshot",
       "file": "routes/portfolio/positions.ts",
@@ -2140,7 +2159,7 @@
       ]
     },
     {
-      "id": "API-120",
+      "id": "API-121",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/snapshot",
       "file": "routes/portfolio/positions.ts",
@@ -2157,7 +2176,7 @@
       ]
     },
     {
-      "id": "API-121",
+      "id": "API-122",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/sync/binance/backfill",
       "file": "routes/portfolio/sync.ts",
@@ -2175,7 +2194,7 @@
       ]
     },
     {
-      "id": "API-122",
+      "id": "API-123",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios/:id/sync/binance/backfill/status",
       "file": "routes/portfolio/sync.ts",
@@ -2193,7 +2212,7 @@
       ]
     },
     {
-      "id": "API-123",
+      "id": "API-124",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios/:id/transactions",
       "file": "routes/portfolio/transactions.ts",
@@ -2210,7 +2229,7 @@
       ]
     },
     {
-      "id": "API-124",
+      "id": "API-125",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/transactions",
       "file": "routes/portfolio/transactions.ts",
@@ -2235,7 +2254,7 @@
       ]
     },
     {
-      "id": "API-125",
+      "id": "API-126",
       "method": "DELETE",
       "fullPath": "/api/v1/portfolio/portfolios/:id/transactions/:txnId",
       "file": "routes/portfolio/transactions.ts",
@@ -2254,7 +2273,7 @@
       ]
     },
     {
-      "id": "API-126",
+      "id": "API-127",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios/:id/transactions/:txnId",
       "file": "routes/portfolio/transactions.ts",
@@ -2270,7 +2289,7 @@
       "client_methods": []
     },
     {
-      "id": "API-127",
+      "id": "API-128",
       "method": "PUT",
       "fullPath": "/api/v1/portfolio/portfolios/:id/transactions/:txnId",
       "file": "routes/portfolio/transactions.ts",
@@ -2292,7 +2311,7 @@
       ]
     },
     {
-      "id": "API-128",
+      "id": "API-129",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/portfolios/:id/transactions/broker-coverage",
       "file": "routes/portfolio/transactions.ts",
@@ -2309,7 +2328,7 @@
       ]
     },
     {
-      "id": "API-129",
+      "id": "API-130",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/portfolios/:id/unarchive",
       "file": "routes/portfolio/portfolios.ts",
@@ -2326,7 +2345,7 @@
       ]
     },
     {
-      "id": "API-130",
+      "id": "API-131",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/restore",
       "file": "routes/portfolio/backup.ts",
@@ -2343,7 +2362,7 @@
       ]
     },
     {
-      "id": "API-131",
+      "id": "API-132",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/sync",
       "file": "routes/portfolio/sync.ts",
@@ -2362,7 +2381,7 @@
       ]
     },
     {
-      "id": "API-132",
+      "id": "API-133",
       "method": "POST",
       "fullPath": "/api/v1/portfolio/sync/configured",
       "file": "routes/portfolio/sync.ts",
@@ -2380,7 +2399,7 @@
       ]
     },
     {
-      "id": "API-133",
+      "id": "API-134",
       "method": "GET",
       "fullPath": "/api/v1/portfolio/sync/status",
       "file": "routes/portfolio/sync.ts",
@@ -2397,7 +2416,7 @@
       ]
     },
     {
-      "id": "API-134",
+      "id": "API-135",
       "method": "GET",
       "fullPath": "/api/v1/recommendation/recommendations",
       "file": "routes/ai/recommendations.ts",
@@ -2416,7 +2435,7 @@
       ]
     },
     {
-      "id": "API-135",
+      "id": "API-136",
       "method": "GET",
       "fullPath": "/api/v1/recommendation/recommendations/:id",
       "file": "routes/ai/recommendations.ts",
@@ -2432,7 +2451,7 @@
       "client_methods": []
     },
     {
-      "id": "API-136",
+      "id": "API-137",
       "method": "POST",
       "fullPath": "/api/v1/recommendation/recommendations/:id/apply",
       "file": "routes/ai/recommendations.ts",
@@ -2451,7 +2470,7 @@
       ]
     },
     {
-      "id": "API-137",
+      "id": "API-138",
       "method": "POST",
       "fullPath": "/api/v1/recommendation/recommendations/:id/dismiss",
       "file": "routes/ai/recommendations.ts",
@@ -2470,7 +2489,7 @@
       ]
     },
     {
-      "id": "API-138",
+      "id": "API-139",
       "method": "GET",
       "fullPath": "/api/v1/recommendation/recommendations/:id/lineage",
       "file": "routes/ai/recommendations.ts",
@@ -2488,7 +2507,7 @@
       ]
     },
     {
-      "id": "API-139",
+      "id": "API-140",
       "method": "POST",
       "fullPath": "/api/v1/recommendation/recommendations/:id/undo",
       "file": "routes/ai/recommendations.ts",
@@ -2505,7 +2524,7 @@
       ]
     },
     {
-      "id": "API-140",
+      "id": "API-141",
       "method": "POST",
       "fullPath": "/api/v1/recommendation/recommendations/generate",
       "file": "routes/ai/recommendations.ts",
@@ -2523,7 +2542,7 @@
       ]
     },
     {
-      "id": "API-141",
+      "id": "API-142",
       "method": "POST",
       "fullPath": "/api/v1/reset",
       "file": "routes/settings/reset.ts",
@@ -2546,7 +2565,7 @@
       ]
     },
     {
-      "id": "API-142",
+      "id": "API-143",
       "method": "GET",
       "fullPath": "/api/v1/reset/preview",
       "file": "routes/settings/reset.ts",
@@ -2565,7 +2584,7 @@
       ]
     },
     {
-      "id": "API-143",
+      "id": "API-144",
       "method": "GET",
       "fullPath": "/api/v1/reset/scopes",
       "file": "routes/settings/reset.ts",
@@ -2580,7 +2599,7 @@
       "client_methods": []
     },
     {
-      "id": "API-144",
+      "id": "API-145",
       "method": "GET",
       "fullPath": "/api/v1/signals/:symbol",
       "file": "routes/market/assets.ts",
@@ -2597,7 +2616,7 @@
       ]
     },
     {
-      "id": "API-145",
+      "id": "API-146",
       "method": "POST",
       "fullPath": "/api/v1/signals/generate/:symbol",
       "file": "routes/market/assets.ts",
@@ -2614,7 +2633,7 @@
       ]
     },
     {
-      "id": "API-146",
+      "id": "API-147",
       "method": "GET",
       "fullPath": "/api/v1/users/me",
       "file": "routes/users/users.ts",
@@ -2631,7 +2650,7 @@
       ]
     },
     {
-      "id": "API-147",
+      "id": "API-148",
       "method": "PUT",
       "fullPath": "/api/v1/users/me",
       "file": "routes/users/users.ts",
@@ -2651,7 +2670,7 @@
       ]
     },
     {
-      "id": "API-148",
+      "id": "API-149",
       "method": "GET",
       "fullPath": "/api/v1/watchlist",
       "file": "routes/watchlist/watchlist.ts",
@@ -2668,7 +2687,7 @@
       ]
     },
     {
-      "id": "API-149",
+      "id": "API-150",
       "method": "POST",
       "fullPath": "/api/v1/watchlist",
       "file": "routes/watchlist/watchlist.ts",
@@ -2687,7 +2706,7 @@
       ]
     },
     {
-      "id": "API-150",
+      "id": "API-151",
       "method": "DELETE",
       "fullPath": "/api/v1/watchlist/:id",
       "file": "routes/watchlist/watchlist.ts",
@@ -2704,7 +2723,7 @@
       ]
     },
     {
-      "id": "API-151",
+      "id": "API-152",
       "method": "PUT",
       "fullPath": "/api/v1/watchlist/:id",
       "file": "routes/watchlist/watchlist.ts",
@@ -2723,7 +2742,7 @@
       ]
     },
     {
-      "id": "API-152",
+      "id": "API-153",
       "method": "POST",
       "fullPath": "/api/v1/watchlist/:id/symbols",
       "file": "routes/watchlist/watchlist.ts",
@@ -2742,7 +2761,7 @@
       ]
     },
     {
-      "id": "API-153",
+      "id": "API-154",
       "method": "DELETE",
       "fullPath": "/api/v1/watchlist/:id/symbols/:symbol",
       "file": "routes/watchlist/watchlist.ts",
@@ -2760,7 +2779,7 @@
       ]
     },
     {
-      "id": "API-154",
+      "id": "API-155",
       "method": "DELETE",
       "fullPath": "/api/v1/watchlist/:id/symbols/:symbol/alert",
       "file": "routes/watchlist/watchlist.ts",
@@ -2778,7 +2797,7 @@
       ]
     },
     {
-      "id": "API-155",
+      "id": "API-156",
       "method": "PUT",
       "fullPath": "/api/v1/watchlist/:id/symbols/:symbol/alert",
       "file": "routes/watchlist/watchlist.ts",
@@ -2798,7 +2817,7 @@
       ]
     },
     {
-      "id": "API-156",
+      "id": "API-157",
       "method": "POST",
       "fullPath": "/api/v1/watchlist/evaluate",
       "file": "routes/watchlist/watchlist.ts",

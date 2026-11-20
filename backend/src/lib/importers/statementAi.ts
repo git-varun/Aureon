@@ -1,3 +1,4 @@
+import {lockLedgerImport} from "./ledgerImportLock";
 import {createHash,randomUUID} from "node:crypto";
 import * as z from "zod";
 import {prisma} from "../../prisma";
@@ -124,6 +125,7 @@ export async function commitStatementReview(portfolioId:string,generationIds:str
  if(reconciliation.status==="mismatch")throw new ImportParseError("Extracted holdings do not reconcile to the statement total. Review the source pages before storing ledger history; the structured extraction remains saved.");
  const runId=randomUUID(),now=new Date();
  const result=await prisma.$transaction(async tx=>{
+  await lockLedgerImport(tx,portfolioId);
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${portfolioId}),hashtext('cdsl_ai_history'))`;
   await tx.import_runs.create({data:{id:runId,portfolio_id:portfolioId,source:"cdsl_ai_history",filename,status:"RUNNING",rows_committed:0,rows_skipped:0,started_at:now,duration_ms:0,created_at:now,updated_at:now}});
   const existing=await tx.transaction.findMany({where:{portfolioId,brokerReference:{in:ready.map(rowKey)}},select:{brokerReference:true}});

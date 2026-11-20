@@ -113,20 +113,16 @@ export async function checkTransactionIntegrity() {
 
 /** Port of MonitoringService.check_position_quote_integrity. */
 export async function checkPositionQuoteIntegrity() {
-  const positions = await prisma.position.findMany({ select: { symbol: true } });
-  let orphans = 0;
-  for (const p of positions) {
-    const quote = await prisma.latestQuote.findUnique({ where: { symbol: p.symbol } });
-    if (!quote) orphans += 1;
-  }
+  const positions = await prisma.position.findMany({select: {symbol: true}});
+  const symbols=[...new Set(positions.map(p=>p.symbol))];
+  const quotes=symbols.length?await prisma.latestQuote.findMany({where:{symbol:{in:symbols}},select:{symbol:true}}):[];
+  const quoted=new Set(quotes.map(q=>q.symbol));
+  const orphans=positions.filter(p=>!quoted.has(p.symbol)).length;
   return {
-    status: orphans === 0 ? "healthy" : "warning",
-    quote_integrity_check: orphans === 0 ? "passed" : "failed",
-    orphan_positions_found: orphans,
-    message:
-      orphans === 0
-        ? "Position/quote integrity check: all position references to market quotes are valid."
-        : `Found ${orphans} position records without corresponding market quotes.`,
+    status: positions.length===0?'empty':orphans===0?'healthy':'warning',
+    quote_integrity_check:positions.length===0?'not_applicable':orphans===0?'passed':'failed',
+    position_count:positions.length,orphan_positions_found:orphans,
+    message:positions.length===0?'No positions available to check.':orphans===0?'All position symbols have a quote record. Price freshness and valuation completeness are separate checks.':`Found ${orphans} position records without a quote record.`,
   };
 }
 
@@ -154,7 +150,7 @@ export async function getAggregateHealth() {
   const providersSummary: Record<string, string | null> = {};
   for (const p of providers) providersSummary[p.provider_name] = p.status;
 
-  const isHealthy = Object.values(deps).every((status) => status === "healthy");
+  const isHealthy = Object.values(deps).every((status) => status === "healthy" || status === "not required");
 
   return {
     status: isHealthy ? "UP" : "DEGRADED",
@@ -321,11 +317,22 @@ export interface ObservabilityFilters {
   offset?: number;
 }
 
+/** Legacy execution messages can contain provider response bodies. Publish categories only. */
+export function executionErrorCode(value:unknown):string|null {
+ if(typeof value!=='string'||!value)return null;
+ if(/AUTH_REQUIRED|AUTH_FAILED|credentials|not configured|login/i.test(value))return 'CONFIGURATION_REQUIRED';
+ if(/rate.?limit|usage limit|429/i.test(value))return 'RATE_LIMITED';
+ if(/offline|no worker/i.test(value))return 'WORKER_OFFLINE';
+ if(/timeout|timed out/i.test(value))return 'TIMEOUT';
+ if(/interrupt|crash|missing|restart|stale.job/i.test(value))return 'INTERRUPTED';
+ return 'EXECUTION_FAILED';
+}
+
 /** One stable, globally paginated stream: current jobs, task execution and audit actions. */
 export async function getObservability(filters:ObservabilityFilters){
   const limit=filters.limit??50,offset=filters.offset??0,status=filters.status?.toUpperCase()??null;
   if(!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>1000000)throw new RangeError('Invalid observability pagination');
-  if(status && !['STARTED','PENDING','RUNNING','SUCCESS','FAILED','SKIPPED'].includes(status))throw new RangeError('Invalid status filter');
+  if(status && !['STARTED','PENDING','RUNNING','SUCCESS','FAILED','SKIPPED','PARTIAL'].includes(status))throw new RangeError('Invalid status filter');
   if(filters.since&&filters.until&&filters.since>filters.until)throw new RangeError('since must be on or before until');
   const task=filters.taskName??null,action=filters.action??null,since=filters.since??null,until=filters.until??null;
   const rows=await prisma.$queryRaw<Array<{source:string;event_id:string;timestamp:Date;summary:string;detail:Record<string,unknown>}>>`
@@ -338,11 +345,11 @@ export async function getObservability(filters:ObservabilityFilters){
         AND (${status}::text IS NULL OR status::text=${status})
         AND (${since}::timestamptz IS NULL OR started_at>=${since}) AND (${until}::timestamptz IS NULL OR started_at<=${until})
       UNION ALL
-      SELECT 'job_log',id::text,started_at,job_name || ' [' || status::text || ']',
-        jsonb_build_object('job_name',job_name,'task_id',task_id,'status',status,'error_message',error_message,'duration_ms',duration_ms,'result_summary',result_summary,'ended_at',ended_at)
+      SELECT 'job_log',id::text,started_at,job_name || ' [' || (CASE WHEN status::text='SUCCESS' AND result_summary->>'status'='partial' THEN 'PARTIAL' ELSE status::text END) || ']',
+        jsonb_build_object('job_name',job_name,'task_id',task_id,'status',CASE WHEN status::text='SUCCESS' AND result_summary->>'status'='partial' THEN 'PARTIAL' ELSE status::text END,'error_message',error_message,'duration_ms',duration_ms,'result_summary',result_summary,'ended_at',ended_at)
       FROM config.job_logs
       WHERE ${action}::text IS NULL AND (${task}::text IS NULL OR job_name=${task})
-        AND (${status}::text IS NULL OR status::text=${status} OR (${status}='STARTED' AND status::text IN ('PENDING','RUNNING')))
+        AND (${status}::text IS NULL OR (CASE WHEN status::text='SUCCESS' AND result_summary->>'status'='partial' THEN 'PARTIAL' ELSE status::text END)=${status} OR (${status}='STARTED' AND status::text IN ('PENDING','RUNNING')))
         AND (${since}::timestamptz IS NULL OR started_at>=${since}) AND (${until}::timestamptz IS NULL OR started_at<=${until})
       UNION ALL
       SELECT 'audit_log',id::text,created_at AT TIME ZONE 'UTC',action || ' ' || entity_type,
@@ -350,6 +357,7 @@ export async function getObservability(filters:ObservabilityFilters){
       FROM system.audit_logs
       WHERE ${task}::text IS NULL AND ${status}::text IS NULL AND (${action}::text IS NULL OR action=${action})
         AND (${since}::timestamptz IS NULL OR created_at>=(${since}::timestamptz AT TIME ZONE 'UTC')) AND (${until}::timestamptz IS NULL OR created_at<=(${until}::timestamptz AT TIME ZONE 'UTC'))
-    ) SELECT * FROM events ORDER BY timestamp DESC,source ASC,event_id ASC LIMIT ${limit} OFFSET ${offset}`;
-  return {events:rows.map(row=>({...row,timestamp:row.timestamp.toISOString(),detail:{...row.detail,...(row.source==='audit_log'?{created_at:row.timestamp.toISOString()}:{started_at:row.timestamp.toISOString(),ended_at:typeof row.detail.ended_at==='string'?new Date(row.detail.ended_at).toISOString():null})}})),pagination:{limit,offset}};
+    ) SELECT * FROM events ORDER BY timestamp DESC,source ASC,event_id ASC LIMIT ${limit+1} OFFSET ${offset}`;
+  const hasMore=rows.length>limit;
+  return {events:rows.slice(0,limit).map(row=>({...row,timestamp:row.timestamp.toISOString(),detail:{...row.detail,...(row.source==='audit_log'?{}:{error_message:undefined,error_code:executionErrorCode(row.detail.error_message)}),...(row.source==='audit_log'?{created_at:row.timestamp.toISOString()}:{started_at:row.timestamp.toISOString(),ended_at:typeof row.detail.ended_at==='string'?new Date(row.detail.ended_at).toISOString():null})}})),pagination:{limit,offset,has_more:hasMore}};
 }

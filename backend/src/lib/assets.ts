@@ -17,39 +17,32 @@ export async function ensureAssetExists(
   tier?: number,
 ): Promise<string> {
   const symbol = symbolRaw.toUpperCase().trim();
-  let assetId = uuidv5(symbol, UUID_NAMESPACE_DNS);
-
-  {
-    const asset = await tx.asset.findUnique({ where: { symbol } });
-    if (!asset) {
-      await tx.asset.create({
-        data: {
-          id: assetId,
-          symbol,
-          name: name || symbol,
-          assetClass,
-          tier: tier ?? null,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
-      });
-    } else {
-      assetId = asset.id;
-      const data: Record<string, unknown> = {};
-      if (!asset.name || asset.name === symbol) data.name = name;
-      if (tier !== undefined && asset.tier !== tier) data.tier = tier;
-      if (Object.keys(data).length > 0) {
-        await tx.asset.update({ where: { symbol }, data });
-      }
-    }
+  let asset = await tx.asset.findUnique({ where: { symbol } });
+  if (!asset) {
+    // Portfolios lock their own ledgers, but share the catalog. A competing
+    // import or catalog refresh may have inserted its own ID for this symbol.
+    await tx.asset.createMany({
+      data: {
+        id: uuidv5(symbol, UUID_NAMESPACE_DNS), symbol, name: name || symbol,
+        assetClass, tier: tier ?? null, createdAt: new Date(), updatedAt: new Date(),
+      },
+      skipDuplicates: true,
+    });
+    asset = await tx.asset.findUniqueOrThrow({ where: { symbol } });
   }
+  const assetId = asset.id;
+  const data: Prisma.AssetUpdateInput = {};
+  if (name && (!asset.name || asset.name === symbol) && name !== asset.name) data.name = name;
+  if (tier !== undefined && asset.tier !== tier) data.tier = tier;
+  if (Object.keys(data).length) await tx.asset.update({ where: { symbol }, data });
 
   const quote = await tx.latestQuote.findUnique({ where: { symbol } });
 
   const snapshot = await tx.assetSnapshot.findUnique({ where: { assetId } });
   if (!snapshot) {
     const now = new Date();
-    await tx.assetSnapshot.create({
+    await tx.assetSnapshot.createMany({
+      skipDuplicates: true,
       data: {
         assetId,
         price: quote ? quote.price : null,

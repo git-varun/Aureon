@@ -9,6 +9,8 @@ import type { ZerodhaHolding } from "./zerodha/client";
 import type { GrowwHolding } from "./groww/client";
 import type { BinanceClient, BinanceSyncData } from "./binance/client";
 import { logger } from "../logger";
+import { ProviderError } from "../errors";
+import { lockLedgerImport } from "../importers/ledgerImportLock";
 
 type Tx = Prisma.TransactionClient;
 
@@ -60,6 +62,7 @@ export function spotRefTradingPair(brokerReference: string): string | null {
  * fallback logic prefers manual history whenever it exists). Rows with
  * quantity <= 0 are skipped (fully-sold/empty). */
 export async function syncBrokerSnapshot(tx: Tx, portfolioId: string, broker: string, rows: BrokerRow[], wallet = "spot"): Promise<SyncResult> {
+  await lockLedgerImport(tx, portfolioId);
   const seenSymbols = new Set<string>();
 
   for (const row of rows) {
@@ -303,10 +306,12 @@ async function syncFuturesPositions(tx: Tx, portfolioId: string, broker: string,
 export async function importBrokerTrades(tx: Tx, portfolioId: string, broker: string, trades: Array<Record<string, unknown>>, wallet: string): Promise<number> {
   const candidates: Array<{ t: Record<string, unknown>; rawSymbol: string; brokerRef: string }> = [];
   for (const t of trades) {
-    const tradeId = t.id ?? t.orderId;
-    if (tradeId === undefined || tradeId === null) continue;
+    const tradeId = t.id ?? t.tradeId;
     const rawSymbol = String(t.symbol ?? "").toUpperCase().trim();
     if (!rawSymbol) continue;
+    if (tradeId === undefined || tradeId === null || tradeId === "") {
+      throw new ProviderError("Binance trade history omitted a fill ID. Retry the sync or review the tradebook before importing.");
+    }
     // Binance trade ids are only unique per symbol/market, not globally — the
     // dedup key must include wallet + the raw exchange symbol/pair, not just
     // the id.
@@ -315,8 +320,9 @@ export async function importBrokerTrades(tx: Tx, portfolioId: string, broker: st
   }
   if (candidates.length === 0) return 0;
 
+  await lockLedgerImport(tx, portfolioId);
   const existingRows = await tx.transaction.findMany({
-    where: { portfolioId, broker, brokerReference: { in: candidates.map((c) => c.brokerRef) } },
+    where: { portfolioId, broker, kind: "broker_trade", brokerReference: { in: candidates.map((c) => c.brokerRef) } },
     select: { brokerReference: true },
   });
   const existingRefs = new Set(existingRows.map((r) => r.brokerReference));
@@ -413,17 +419,21 @@ async function importBrokerEvents(
 ): Promise<number> {
   if (candidates.length === 0) return 0;
 
+  await lockLedgerImport(tx, portfolioId);
   const existingRows = await tx.transaction.findMany({
-    where: { portfolioId, broker, brokerReference: { in: candidates.map((c) => c.brokerRef) } },
-    select: { brokerReference: true },
+    where: { portfolioId, broker, kind, wallet, brokerReference: { in: candidates.map((c) => c.brokerRef) } },
+    select: { brokerReference: true, symbol: true, transactionType: true },
   });
-  const existingRefs = new Set(existingRows.map((r) => r.brokerReference));
+  // An exchange reference may identify several legs, e.g. a commission and
+  // realized profit from the same fill. Historical rows retain their raw refs.
+  const eventKey = (ref: string | null, symbol: string, type: string) => JSON.stringify([ref, symbol, type]);
+  const seen = new Set(existingRows.map(r => eventKey(r.brokerReference, r.symbol, r.transactionType)));
 
   let committed = 0;
-  const seenThisCall = new Set<string>();
   for (const c of candidates) {
-    if (existingRefs.has(c.brokerRef) || seenThisCall.has(c.brokerRef)) continue;
-    seenThisCall.add(c.brokerRef);
+    const key = eventKey(c.brokerRef, c.symbol, c.transactionType);
+    if (seen.has(key)) continue;
+    seen.add(key);
 
     const assetId = await ensureAssetExists(tx, c.symbol, c.symbol, c.assetClass);
     await tx.transaction.create({
@@ -929,7 +939,10 @@ export async function backfillBinanceSpot(portfolioId: string, client: BinanceCl
   }
 
   for (const appSymbol of touchedAppSymbols) {
-    await prisma.$transaction((tx) => applyTradeCostBasis(tx, portfolioId, appSymbol));
+    await prisma.$transaction(async (tx) => {
+      await lockLedgerImport(tx, portfolioId);
+      await applyTradeCostBasis(tx, portfolioId, appSymbol);
+    });
   }
 
   return {

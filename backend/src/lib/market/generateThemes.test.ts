@@ -1,6 +1,6 @@
 import {describe, it, expect, vi, afterEach} from 'vitest';
-vi.mock('../jobs/queues', () => ({scheduledJobsQueue: {add: vi.fn().mockResolvedValue({})}}));
-vi.mock('../ai/aiService', () => ({executeCompletionJson: vi.fn()}));
+vi.mock('../jobs/queues', async importOriginal => ({...await importOriginal<typeof import('../jobs/queues')>(),scheduledJobsQueue:{add:vi.fn().mockResolvedValue({})}}));
+vi.mock('../ai/aiService', async importOriginal => ({...await importOriginal<typeof import('../ai/aiService')>(),executeCompletionJson: vi.fn()}));
 import {validateBaskets, generateThematicBaskets} from './generateThemes';
 import {testPrisma} from '../../testUtils/testPrisma';
 import {v4 as uuid} from 'uuid';
@@ -26,6 +26,7 @@ describe('basket persistence', () => {
     await testPrisma.market_themes.deleteMany({where: {theme_id: {in: themeIds}}});
     await testPrisma.ai_briefings.deleteMany({where: {content: {path: ['generation_id'], equals: generationId}}});
     await testPrisma.asset.deleteMany({where: {id: {in: assetIds}}});
+    await testPrisma.ai_generations.deleteMany({where:{id:generationId}});
     await testPrisma.user.deleteMany({where: {id: userId}});
     await testPrisma.jobLog.deleteMany({where: {jobName: 'generate_thematic_baskets'}});
   });
@@ -46,4 +47,15 @@ describe('basket persistence', () => {
     expect(weights.reduce((n, w) => n + Number(w.weight), 0)).toBeCloseTo(1);
     expect(await testPrisma.ai_briefings.count({where: {content: {path: ['generation_id'], equals: generationId}}})).toBe(3);
   });
+  it('marks rejected provider output invalid without saving baskets',async()=>{
+    const now=new Date();
+    await testPrisma.user.create({data:{id:userId,email:`${userId}@test.local`,isActive:true,createdAt:now,updatedAt:now}});
+    await testPrisma.asset.createMany({data:[...allowed].map((symbol,i)=>({id:assetIds[i],symbol,name:symbol,assetClass:'equity',isTracked:true,createdAt:now,updatedAt:now})),skipDuplicates:true});
+    await testPrisma.ai_generations.create({data:{id:generationId,feature_name:'thematic_baskets',provider:'fixture',model:'fixture',prompt_text:'',response_text:'',generation_parameters:{},payload_retention_state:'metadata_only',created_at:now,updated_at:now}});
+    vi.mocked(executeCompletionJson).mockResolvedValue({parsed:{baskets:[]},generationId});
+    await expect(generateThematicBaskets(userId)).rejects.toThrow('AI returned invalid thematic baskets');
+    expect((await testPrisma.ai_generations.findUniqueOrThrow({where:{id:generationId}})).error_message).toBe('INVALID_THEMATIC_BASKETS');
+    expect(await testPrisma.market_themes.count({where:{owner_id:userId}})).toBe(0);
+  });
+
 });

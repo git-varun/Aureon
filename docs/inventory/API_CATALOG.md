@@ -1,6 +1,6 @@
 # API catalog
 
-Generated from registered route declarations and Postman contracts by `bun backend/postman/generateScreenInventory.ts`. 156 unique HTTP method + path endpoints. Base URL: `http://127.0.0.1:8010`. Local single-user API; route registration and coverage do not prove a provider has credentials, quota or data. Writes are cataloged, not automatically executed. Query/body examples are request templates, not financial records.
+Generated from registered route declarations and Postman contracts by `bun backend/postman/generateScreenInventory.ts`. 157 unique HTTP method + path endpoints. Base URL: `http://127.0.0.1:8010`. Local single-user API; route registration and coverage do not prove a provider has credentials, quota or data. Writes are cataloged, not automatically executed. Query/body examples are request templates, not financial records.
 
 ## ai
 
@@ -36,21 +36,21 @@ Generated from registered route declarations and Postman contracts by `bun backe
 | API-023 | GET | `/api/v1/assets/:symbol/technicals` | Get asset technicals | {"query":{},"body":null} | [handler](../../backend/src/routes/market/assets.ts) |
 | API-024 | GET | `/api/v1/assets/batch` | Get assets batch | {"query":{"symbols":"{{symbol}}"},"body":null} | [handler](../../backend/src/routes/market/assets.ts) |
 | API-025 | GET | `/api/v1/aureon/assets/:ticker` | Get Aureon asset | {"query":{"portfolio_id":"{{portfolioId}}"},"body":null} | [handler](../../backend/src/routes/market/assets.ts) |
-| API-144 | GET | `/api/v1/signals/:symbol` | Get signal | {"query":{},"body":null} | [handler](../../backend/src/routes/market/assets.ts) |
-| API-145 | POST | `/api/v1/signals/generate/:symbol` | Generate signal (not implemented) | {"query":{},"body":null} | [handler](../../backend/src/routes/market/assets.ts) |
+| API-145 | GET | `/api/v1/signals/:symbol` | Get signal | {"query":{},"body":null} | [handler](../../backend/src/routes/market/assets.ts) |
+| API-146 | POST | `/api/v1/signals/generate/:symbol` | Generate signal (not implemented) | {"query":{},"body":null} | [handler](../../backend/src/routes/market/assets.ts) |
 
 ## recommendations
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
 | API-026 | POST | `/api/v1/aureon/recommendations/seed` | Generate recommendations (legacy alias) | {"query":{},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
-| API-134 | GET | `/api/v1/recommendation/recommendations` | List recommendations | {"query":{"status":"active"},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
-| API-135 | GET | `/api/v1/recommendation/recommendations/:id` | Get recommendation | {"query":{},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
-| API-136 | POST | `/api/v1/recommendation/recommendations/:id/apply` | Apply recommendation | {"query":{"portfolio_id":"{{portfolioId}}"},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
-| API-137 | POST | `/api/v1/recommendation/recommendations/:id/dismiss` | Dismiss recommendation | {"query":{"reason":"not interested"},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
-| API-138 | GET | `/api/v1/recommendation/recommendations/:id/lineage` | Get saved recommendation lineage | {"query":{},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
-| API-139 | POST | `/api/v1/recommendation/recommendations/:id/undo` | Undo recommendation | {"query":{},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
-| API-140 | POST | `/api/v1/recommendation/recommendations/generate` | Generate recommendations | {"query":{},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
+| API-135 | GET | `/api/v1/recommendation/recommendations` | List recommendations | {"query":{"status":"active"},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
+| API-136 | GET | `/api/v1/recommendation/recommendations/:id` | Get recommendation | {"query":{},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
+| API-137 | POST | `/api/v1/recommendation/recommendations/:id/apply` | Apply recommendation | {"query":{"portfolio_id":"{{portfolioId}}"},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
+| API-138 | POST | `/api/v1/recommendation/recommendations/:id/dismiss` | Dismiss recommendation | {"query":{"reason":"not interested"},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
+| API-139 | GET | `/api/v1/recommendation/recommendations/:id/lineage` | Get saved recommendation lineage | {"query":{},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
+| API-140 | POST | `/api/v1/recommendation/recommendations/:id/undo` | Undo recommendation | {"query":{},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
+| API-141 | POST | `/api/v1/recommendation/recommendations/generate` | Generate recommendations | {"query":{},"body":null} | [handler](../../backend/src/routes/ai/recommendations.ts) |
 
 ## providers
 
@@ -149,127 +149,128 @@ Generated from registered route declarations and Postman contracts by `bun backe
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
-| API-080 | GET | `/api/v1/monitoring/assets/:assetId/health` | Get asset health | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
-| API-081 | GET | `/api/v1/monitoring/dependencies` | Get dependencies status | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
-| API-082 | GET | `/api/v1/monitoring/failed-ingestions` | Get failed ingestions | {"query":{"limit":"50","offset":"0"},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
-| API-083 | GET | `/api/v1/monitoring/health/aggregate` | Get aggregate health | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
-| API-084 | GET | `/api/v1/monitoring/observability` | Get observability data | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
-| API-085 | GET | `/api/v1/monitoring/positions/quote-integrity` | Check position quote integrity | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
-| API-086 | GET | `/api/v1/monitoring/providers` | Get provider health | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
-| API-087 | GET | `/api/v1/monitoring/transactions/integrity` | Check transaction integrity | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
+| API-080 | GET | `/api/v1/monitoring/api-activity` | Get recent API activity | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
+| API-081 | GET | `/api/v1/monitoring/assets/:assetId/health` | Get asset health | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
+| API-082 | GET | `/api/v1/monitoring/dependencies` | Get dependencies status | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
+| API-083 | GET | `/api/v1/monitoring/failed-ingestions` | Get failed ingestions | {"query":{"limit":"50","offset":"0"},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
+| API-084 | GET | `/api/v1/monitoring/health/aggregate` | Get aggregate health | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
+| API-085 | GET | `/api/v1/monitoring/observability` | Get observability data | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
+| API-086 | GET | `/api/v1/monitoring/positions/quote-integrity` | Check position quote integrity | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
+| API-087 | GET | `/api/v1/monitoring/providers` | Get provider health | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
+| API-088 | GET | `/api/v1/monitoring/transactions/integrity` | Check transaction integrity | {"query":{},"body":null} | [handler](../../backend/src/routes/monitoring/monitoring.ts) |
 
 ## news
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
-| API-088 | GET | `/api/v1/news` | Get recent news | {"query":{},"body":null} | [handler](../../backend/src/routes/news/news.ts) |
-| API-089 | GET | `/api/v1/news/:symbol` | Get news for symbol | {"query":{},"body":null} | [handler](../../backend/src/routes/news/news.ts) |
-| API-090 | POST | `/api/v1/news/:symbol/refresh` | Refresh provider news for symbol | {"query":{},"body":null} | [handler](../../backend/src/routes/news/news.ts) |
-| API-091 | GET | `/api/v1/news/health` | Get news module health | {"query":{},"body":null} | [handler](../../backend/src/routes/news/news.ts) |
+| API-089 | GET | `/api/v1/news` | Get recent news | {"query":{},"body":null} | [handler](../../backend/src/routes/news/news.ts) |
+| API-090 | GET | `/api/v1/news/:symbol` | Get news for symbol | {"query":{},"body":null} | [handler](../../backend/src/routes/news/news.ts) |
+| API-091 | POST | `/api/v1/news/:symbol/refresh` | Refresh provider news for symbol | {"query":{},"body":null} | [handler](../../backend/src/routes/news/news.ts) |
+| API-092 | GET | `/api/v1/news/health` | Get news module health | {"query":{},"body":null} | [handler](../../backend/src/routes/news/news.ts) |
 
 ## notifications
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
-| API-092 | GET | `/api/v1/notifications` | List notifications | {"query":{},"body":null} | [handler](../../backend/src/routes/notifications/notifications.ts) |
-| API-093 | POST | `/api/v1/notifications` | Create notification | {"query":{},"body":{"title":"Test","message":"Test notification","type":"info"}} | [handler](../../backend/src/routes/notifications/notifications.ts) |
-| API-094 | PUT | `/api/v1/notifications/:id/read` | Mark notification read | {"query":{},"body":null} | [handler](../../backend/src/routes/notifications/notifications.ts) |
-| API-095 | PUT | `/api/v1/notifications/mark-all-read` | Mark all notifications read | {"query":{},"body":["{{notificationId}}"]} | [handler](../../backend/src/routes/notifications/notifications.ts) |
+| API-093 | GET | `/api/v1/notifications` | List notifications | {"query":{},"body":null} | [handler](../../backend/src/routes/notifications/notifications.ts) |
+| API-094 | POST | `/api/v1/notifications` | Create notification | {"query":{},"body":{"title":"Test","message":"Test notification","type":"info"}} | [handler](../../backend/src/routes/notifications/notifications.ts) |
+| API-095 | PUT | `/api/v1/notifications/:id/read` | Mark notification read | {"query":{},"body":null} | [handler](../../backend/src/routes/notifications/notifications.ts) |
+| API-096 | PUT | `/api/v1/notifications/mark-all-read` | Mark all notifications read | {"query":{},"body":["{{notificationId}}"]} | [handler](../../backend/src/routes/notifications/notifications.ts) |
 
 ## backup
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
-| API-096 | GET | `/api/v1/portfolio/backup` | Export backup | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/backup.ts) |
-| API-130 | POST | `/api/v1/portfolio/restore` | Restore backup | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/backup.ts) |
+| API-097 | GET | `/api/v1/portfolio/backup` | Export backup | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/backup.ts) |
+| API-131 | POST | `/api/v1/portfolio/restore` | Restore backup | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/backup.ts) |
 
 ## portfolios
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
-| API-097 | GET | `/api/v1/portfolio/portfolios` | List portfolios | {"query":{"include_archived":"false"},"body":null} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
-| API-098 | POST | `/api/v1/portfolio/portfolios` | Create portfolio | {"query":{},"body":{"name":"{{$randomWord}} Test Portfolio","base_currency":"INR","portfolio_type":"investment"}} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
-| API-099 | DELETE | `/api/v1/portfolio/portfolios/:id` | Delete portfolio | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
-| API-100 | GET | `/api/v1/portfolio/portfolios/:id` | Get portfolio | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
-| API-101 | PUT | `/api/v1/portfolio/portfolios/:id` | Rename portfolio | {"query":{},"body":{"name":"Renamed Test Portfolio"}} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
-| API-102 | POST | `/api/v1/portfolio/portfolios/:id/archive` | Archive portfolio | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
-| API-129 | POST | `/api/v1/portfolio/portfolios/:id/unarchive` | Unarchive portfolio | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
+| API-098 | GET | `/api/v1/portfolio/portfolios` | List portfolios | {"query":{"include_archived":"false"},"body":null} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
+| API-099 | POST | `/api/v1/portfolio/portfolios` | Create portfolio | {"query":{},"body":{"name":"{{$randomWord}} Test Portfolio","base_currency":"INR","portfolio_type":"investment"}} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
+| API-100 | DELETE | `/api/v1/portfolio/portfolios/:id` | Delete portfolio | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
+| API-101 | GET | `/api/v1/portfolio/portfolios/:id` | Get portfolio | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
+| API-102 | PUT | `/api/v1/portfolio/portfolios/:id` | Rename portfolio | {"query":{},"body":{"name":"Renamed Test Portfolio"}} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
+| API-103 | POST | `/api/v1/portfolio/portfolios/:id/archive` | Archive portfolio | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
+| API-130 | POST | `/api/v1/portfolio/portfolios/:id/unarchive` | Unarchive portfolio | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/portfolios.ts) |
 
 ## positions
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
-| API-103 | GET | `/api/v1/portfolio/portfolios/:id/history` | Get portfolio history | {"query":{"days":"90"},"body":null} | [handler](../../backend/src/routes/portfolio/positions.ts) |
-| API-118 | GET | `/api/v1/portfolio/portfolios/:id/positions` | List positions | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/positions.ts) |
-| API-119 | GET | `/api/v1/portfolio/portfolios/:id/snapshot` | Get snapshot | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/positions.ts) |
-| API-120 | POST | `/api/v1/portfolio/portfolios/:id/snapshot` | Regenerate snapshot | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/positions.ts) |
+| API-104 | GET | `/api/v1/portfolio/portfolios/:id/history` | Get portfolio history | {"query":{"days":"90"},"body":null} | [handler](../../backend/src/routes/portfolio/positions.ts) |
+| API-119 | GET | `/api/v1/portfolio/portfolios/:id/positions` | List positions | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/positions.ts) |
+| API-120 | GET | `/api/v1/portfolio/portfolios/:id/snapshot` | Get snapshot | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/positions.ts) |
+| API-121 | POST | `/api/v1/portfolio/portfolios/:id/snapshot` | Regenerate snapshot | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/positions.ts) |
 
 ## imports
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
-| API-104 | POST | `/api/v1/portfolio/portfolios/:id/import` | Import transactions file | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-105 | GET | `/api/v1/portfolio/portfolios/:id/import/ai-review/:runId` | Get saved CAS extraction | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-106 | POST | `/api/v1/portfolio/portfolios/:id/import/cdsl` | Import CDSL CAS | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-107 | POST | `/api/v1/portfolio/portfolios/:id/import/cdsl/ai-commit` | Commit reviewed CAS history | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-108 | POST | `/api/v1/portfolio/portfolios/:id/import/cdsl/ocr-preview` | Preview CAS extraction | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-109 | POST | `/api/v1/portfolio/portfolios/:id/import/epf` | Import EPF statement | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-110 | POST | `/api/v1/portfolio/portfolios/:id/import/groww/holdings` | Import Groww holdings | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-111 | POST | `/api/v1/portfolio/portfolios/:id/import/groww/mf-holdings` | Import Groww MF holdings | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-112 | GET | `/api/v1/portfolio/portfolios/:id/import/history` | Get import history | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-113 | GET | `/api/v1/portfolio/portfolios/:id/import/history/:runId/review` | Get source statement review | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-114 | GET | `/api/v1/portfolio/portfolios/:id/import/history/:runId/transactions` | Get import run transactions | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-115 | POST | `/api/v1/portfolio/portfolios/:id/import/nps` | Import NPS statement | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-116 | POST | `/api/v1/portfolio/portfolios/:id/manual-assets` | Add manual asset | {"query":{},"body":{"name":"My House","asset_class":"real_estate","quantity":1,"current_value":5000000}} | [handler](../../backend/src/routes/portfolio/imports.ts) |
-| API-117 | PUT | `/api/v1/portfolio/portfolios/:id/manual-assets/:symbol/valuation` | Update manual asset valuation | {"query":{},"body":{"new_value":5100000}} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-105 | POST | `/api/v1/portfolio/portfolios/:id/import` | Import transactions file | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-106 | GET | `/api/v1/portfolio/portfolios/:id/import/ai-review/:runId` | Get saved CAS extraction | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-107 | POST | `/api/v1/portfolio/portfolios/:id/import/cdsl` | Import CDSL CAS | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-108 | POST | `/api/v1/portfolio/portfolios/:id/import/cdsl/ai-commit` | Commit reviewed CAS history | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-109 | POST | `/api/v1/portfolio/portfolios/:id/import/cdsl/ocr-preview` | Preview CAS extraction | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-110 | POST | `/api/v1/portfolio/portfolios/:id/import/epf` | Import EPF statement | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-111 | POST | `/api/v1/portfolio/portfolios/:id/import/groww/holdings` | Import Groww holdings | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-112 | POST | `/api/v1/portfolio/portfolios/:id/import/groww/mf-holdings` | Import Groww MF holdings | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-113 | GET | `/api/v1/portfolio/portfolios/:id/import/history` | Get import history | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-114 | GET | `/api/v1/portfolio/portfolios/:id/import/history/:runId/review` | Get source statement review | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-115 | GET | `/api/v1/portfolio/portfolios/:id/import/history/:runId/transactions` | Get import run transactions | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-116 | POST | `/api/v1/portfolio/portfolios/:id/import/nps` | Import NPS statement | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-117 | POST | `/api/v1/portfolio/portfolios/:id/manual-assets` | Add manual asset | {"query":{},"body":{"name":"My House","asset_class":"real_estate","quantity":1,"current_value":5000000}} | [handler](../../backend/src/routes/portfolio/imports.ts) |
+| API-118 | PUT | `/api/v1/portfolio/portfolios/:id/manual-assets/:symbol/valuation` | Update manual asset valuation | {"query":{},"body":{"new_value":5100000}} | [handler](../../backend/src/routes/portfolio/imports.ts) |
 
 ## sync
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
-| API-121 | POST | `/api/v1/portfolio/portfolios/:id/sync/binance/backfill` | Backfill Binance spot history | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/sync.ts) |
-| API-122 | GET | `/api/v1/portfolio/portfolios/:id/sync/binance/backfill/status` | Get Binance backfill status | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/sync.ts) |
-| API-131 | POST | `/api/v1/portfolio/sync` | Trigger broker sync | {"query":{},"body":{"broker":"zerodha"}} | [handler](../../backend/src/routes/portfolio/sync.ts) |
-| API-132 | POST | `/api/v1/portfolio/sync/configured` | Queue enabled configured broker syncs | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/sync.ts) |
-| API-133 | GET | `/api/v1/portfolio/sync/status` | Get sync status | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/sync.ts) |
+| API-122 | POST | `/api/v1/portfolio/portfolios/:id/sync/binance/backfill` | Backfill Binance spot history | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/sync.ts) |
+| API-123 | GET | `/api/v1/portfolio/portfolios/:id/sync/binance/backfill/status` | Get Binance backfill status | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/sync.ts) |
+| API-132 | POST | `/api/v1/portfolio/sync` | Trigger broker sync | {"query":{},"body":{"broker":"zerodha"}} | [handler](../../backend/src/routes/portfolio/sync.ts) |
+| API-133 | POST | `/api/v1/portfolio/sync/configured` | Queue enabled configured broker syncs | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/sync.ts) |
+| API-134 | GET | `/api/v1/portfolio/sync/status` | Get sync status | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/sync.ts) |
 
 ## transactions
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
-| API-123 | GET | `/api/v1/portfolio/portfolios/:id/transactions` | List transactions | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/transactions.ts) |
-| API-124 | POST | `/api/v1/portfolio/portfolios/:id/transactions` | Create transaction | {"query":{},"body":{"symbol":"AAPL","transaction_type":"BUY","quantity":10,"price":150.5,"transaction_date":"2026-01-01T00:00:00Z","fees":0,"taxes":0}} | [handler](../../backend/src/routes/portfolio/transactions.ts) |
-| API-125 | DELETE | `/api/v1/portfolio/portfolios/:id/transactions/:txnId` | Delete transaction | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/transactions.ts) |
-| API-126 | GET | `/api/v1/portfolio/portfolios/:id/transactions/:txnId` | Get transaction | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/transactions.ts) |
-| API-127 | PUT | `/api/v1/portfolio/portfolios/:id/transactions/:txnId` | Update transaction | {"query":{},"body":{"quantity":12,"price":155}} | [handler](../../backend/src/routes/portfolio/transactions.ts) |
-| API-128 | GET | `/api/v1/portfolio/portfolios/:id/transactions/broker-coverage` | Get broker transaction coverage | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/transactions.ts) |
+| API-124 | GET | `/api/v1/portfolio/portfolios/:id/transactions` | List transactions | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/transactions.ts) |
+| API-125 | POST | `/api/v1/portfolio/portfolios/:id/transactions` | Create transaction | {"query":{},"body":{"symbol":"AAPL","transaction_type":"BUY","quantity":10,"price":150.5,"transaction_date":"2026-01-01T00:00:00Z","fees":0,"taxes":0}} | [handler](../../backend/src/routes/portfolio/transactions.ts) |
+| API-126 | DELETE | `/api/v1/portfolio/portfolios/:id/transactions/:txnId` | Delete transaction | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/transactions.ts) |
+| API-127 | GET | `/api/v1/portfolio/portfolios/:id/transactions/:txnId` | Get transaction | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/transactions.ts) |
+| API-128 | PUT | `/api/v1/portfolio/portfolios/:id/transactions/:txnId` | Update transaction | {"query":{},"body":{"quantity":12,"price":155}} | [handler](../../backend/src/routes/portfolio/transactions.ts) |
+| API-129 | GET | `/api/v1/portfolio/portfolios/:id/transactions/broker-coverage` | Get broker transaction coverage | {"query":{},"body":null} | [handler](../../backend/src/routes/portfolio/transactions.ts) |
 
 ## reset
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
-| API-141 | POST | `/api/v1/reset` | Run data reset | {"query":{},"body":{"scopes":["notifications"],"backup_receipt":"{{backupReceipt}}"}} | [handler](../../backend/src/routes/settings/reset.ts) |
-| API-142 | GET | `/api/v1/reset/preview` | Preview data reset | {"query":{"scopes":"notifications"},"body":null} | [handler](../../backend/src/routes/settings/reset.ts) |
-| API-143 | GET | `/api/v1/reset/scopes` | List reset scopes | {"query":{},"body":null} | [handler](../../backend/src/routes/settings/reset.ts) |
+| API-142 | POST | `/api/v1/reset` | Run data reset | {"query":{},"body":{"scopes":["notifications"],"backup_receipt":"{{backupReceipt}}"}} | [handler](../../backend/src/routes/settings/reset.ts) |
+| API-143 | GET | `/api/v1/reset/preview` | Preview data reset | {"query":{"scopes":"notifications"},"body":null} | [handler](../../backend/src/routes/settings/reset.ts) |
+| API-144 | GET | `/api/v1/reset/scopes` | List reset scopes | {"query":{},"body":null} | [handler](../../backend/src/routes/settings/reset.ts) |
 
 ## users
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
-| API-146 | GET | `/api/v1/users/me` | Get current user profile | {"query":{},"body":null} | [handler](../../backend/src/routes/users/users.ts) |
-| API-147 | PUT | `/api/v1/users/me` | Update current user profile | {"query":{},"body":{"first_name":"Test","risk_profile":"moderate"}} | [handler](../../backend/src/routes/users/users.ts) |
+| API-147 | GET | `/api/v1/users/me` | Get current user profile | {"query":{},"body":null} | [handler](../../backend/src/routes/users/users.ts) |
+| API-148 | PUT | `/api/v1/users/me` | Update current user profile | {"query":{},"body":{"first_name":"Test","risk_profile":"moderate"}} | [handler](../../backend/src/routes/users/users.ts) |
 
 ## watchlist
 
 | ID | Method | Path | Purpose | Query / body template | Source |
 |---|---|---|---|---|---|
-| API-148 | GET | `/api/v1/watchlist` | List watchlists | {"query":{},"body":null} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
-| API-149 | POST | `/api/v1/watchlist` | Create watchlist | {"query":{},"body":{"name":"{{$randomWord}} Test Watchlist"}} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
-| API-150 | DELETE | `/api/v1/watchlist/:id` | Delete watchlist | {"query":{},"body":null} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
-| API-151 | PUT | `/api/v1/watchlist/:id` | Rename watchlist | {"query":{},"body":{"name":"Renamed Watchlist"}} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
-| API-152 | POST | `/api/v1/watchlist/:id/symbols` | Add symbol to watchlist | {"query":{},"body":{"symbol":"AAPL"}} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
-| API-153 | DELETE | `/api/v1/watchlist/:id/symbols/:symbol` | Remove symbol from watchlist | {"query":{},"body":null} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
-| API-154 | DELETE | `/api/v1/watchlist/:id/symbols/:symbol/alert` | Clear symbol alert | {"query":{},"body":null} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
-| API-155 | PUT | `/api/v1/watchlist/:id/symbols/:symbol/alert` | Set symbol alert | {"query":{},"body":{"price":200}} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
-| API-156 | POST | `/api/v1/watchlist/evaluate` | Evaluate saved watchlist price alerts | {"query":{},"body":null} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
+| API-149 | GET | `/api/v1/watchlist` | List watchlists | {"query":{},"body":null} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
+| API-150 | POST | `/api/v1/watchlist` | Create watchlist | {"query":{},"body":{"name":"{{$randomWord}} Test Watchlist"}} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
+| API-151 | DELETE | `/api/v1/watchlist/:id` | Delete watchlist | {"query":{},"body":null} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
+| API-152 | PUT | `/api/v1/watchlist/:id` | Rename watchlist | {"query":{},"body":{"name":"Renamed Watchlist"}} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
+| API-153 | POST | `/api/v1/watchlist/:id/symbols` | Add symbol to watchlist | {"query":{},"body":{"symbol":"AAPL"}} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
+| API-154 | DELETE | `/api/v1/watchlist/:id/symbols/:symbol` | Remove symbol from watchlist | {"query":{},"body":null} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
+| API-155 | DELETE | `/api/v1/watchlist/:id/symbols/:symbol/alert` | Clear symbol alert | {"query":{},"body":null} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
+| API-156 | PUT | `/api/v1/watchlist/:id/symbols/:symbol/alert` | Set symbol alert | {"query":{},"body":{"price":200}} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
+| API-157 | POST | `/api/v1/watchlist/evaluate` | Evaluate saved watchlist price alerts | {"query":{},"body":null} | [handler](../../backend/src/routes/watchlist/watchlist.ts) |
 

@@ -1,20 +1,18 @@
 import { prisma } from "../../prisma";
 
-/** Registry of jobs with a live BullMQ repeatable schedule (queue.ts /
- * registerSweepStaleJobLogsSchedule and friends) — add an entry here in the
- * SAME change that cuts a new job over from Python's beat_schedule (see
- * migration plan Task 3, Step 0). intervalMinutes must match the cron
- * pattern's actual cadence exactly, not be a rough estimate. Conversely,
- * drop the entry in the SAME change a job loses its repeatable schedule —
- * seed_price_history was here until it was demoted to manual-only on
- * 2026-09-07 (queue.ts / unregisterSeedPriceHistorySchedule), which would
- * otherwise leave this reporting a permanent false "stale" for a job that
- * no longer runs on a schedule. */
+/** All periodic schedules registered by startWorker. Monthly uses the longest
+ * calendar interval (31 days); manual-only jobs are deliberately excluded. */
 const SCHEDULED_JOBS: Array<{ jobName: string; intervalMinutes: number }> = [
   { jobName: "sweep_stale_job_logs", intervalMinutes: 30 },
   { jobName: "refresh_tracked_universe", intervalMinutes: 24 * 60 },
   { jobName: "refresh_mutual_fund_navs", intervalMinutes: 24 * 60 },
   { jobName: "refresh_prices", intervalMinutes: 60 },
+  { jobName: "daily_briefing", intervalMinutes: 24*60 },
+  { jobName: "weekly_briefing", intervalMinutes: 7*24*60 },
+  { jobName: "monthly_briefing", intervalMinutes: 31*24*60 },
+  { jobName: "refresh_fundamentals", intervalMinutes: 24*60 },
+  { jobName: "fetch_news", intervalMinutes: 4*60 },
+  { jobName: "generate_snapshot_history", intervalMinutes: 24*60 },
 ];
 
 /** Multiplier applied to intervalMinutes to decide "stale". 1.5x gives room
@@ -40,13 +38,11 @@ export async function getScheduledJobHealth(): Promise<ScheduledJobHealth[]> {
 
   const configs=await prisma.jobConfig.findMany({select:{jobName:true,enabled:true}});
   const disabled=new Set(configs.filter(c=>!c.enabled).map(c=>c.jobName));
+  const successes=await prisma.jobLog.groupBy({by:['jobName'],where:{jobName:{in:SCHEDULED_JOBS.map(j=>j.jobName)},status:'SUCCESS'},_max:{startedAt:true}});
+  const byJob=new Map(successes.map(row=>[row.jobName,row._max.startedAt]));
   for (const { jobName, intervalMinutes } of SCHEDULED_JOBS) {
     if(disabled.has(jobName)){results.push({job_name:jobName,status:"disabled",minutes_since_last_success:null,expected_interval_minutes:intervalMinutes});continue;}
-    const lastSuccess = await prisma.jobLog.findFirst({
-      where: { jobName, status: "SUCCESS" },
-      orderBy: { startedAt: "desc" },
-      select: { startedAt: true },
-    });
+    const lastSuccess = byJob.get(jobName);
 
     if (!lastSuccess) {
       results.push({
@@ -58,7 +54,7 @@ export async function getScheduledJobHealth(): Promise<ScheduledJobHealth[]> {
       continue;
     }
 
-    const minutesSince = (Date.now() - lastSuccess.startedAt.getTime()) / 60_000;
+    const minutesSince = (Date.now() - lastSuccess.getTime()) / 60_000;
     const staleThreshold = intervalMinutes * STALENESS_MULTIPLIER;
 
     results.push({

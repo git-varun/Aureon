@@ -1,6 +1,7 @@
-import {ValidationError} from "../../lib/errors";
+import {getApiActivity} from '../../lib/monitoring/apiActivity';
+import {RequestValidationError} from "../../lib/errors";
 import { Router } from "express";
-import {integerQuery,dateQuery, requireUuidParam } from "../../lib/validation";
+import {integerQuery,dateQuery,requireQueryParam, requireUuidParam } from "../../lib/validation";
 import {
   getAssetHealth,
   getProviderHealth,
@@ -12,12 +13,10 @@ import {
   getObservability,
 } from "../../lib/monitoring/monitoring";
 
-// Port of app/api/v1/monitoring.py — mounted at /api/v1/monitoring (matches
-// Python's app-level prefix). get_provider_health/get_aggregate_health only
-// carry the quote-provider half (see monitoring.ts's getProviderHealth doc
-// comment) and get_observability omits the error-fingerprint source (see its
-// doc comment) — everything else is a full, direct port.
+// Local dependency checks and durable execution/audit history.
 export const monitoringRouter = Router();
+
+monitoringRouter.get("/api-activity",(_req,res)=>res.json(getApiActivity()));
 
 monitoringRouter.get("/assets/:assetId/health", async (req, res, next) => {
   try {
@@ -83,9 +82,9 @@ monitoringRouter.get("/observability", async (req, res, next) => {
     const q = req.query;
     res.json(
       await getObservability({
-        taskName: typeof q.task_name === "string" ? q.task_name : undefined,
-        status: typeof q.status === "string" ? q.status : undefined,
-        action: typeof q.action === "string" ? q.action : undefined,
+        taskName: q.task_name===undefined?undefined:requireQueryParam(q.task_name,"task_name"),
+        status: q.status===undefined?undefined:requireQueryParam(q.status,"status"),
+        action: q.action===undefined?undefined:requireQueryParam(q.action,"action"),
         since: dateQuery(q.since,"since"),
         until: dateQuery(q.until,"until"),
         limit: integerQuery(q.limit,"limit",50,1,100),
@@ -94,7 +93,7 @@ monitoringRouter.get("/observability", async (req, res, next) => {
     );
   } catch (e) {
     if (e instanceof RangeError) {
-      throw new ValidationError(e.message);
+      throw new RequestValidationError(e.message);
     }
     next(e);
   }

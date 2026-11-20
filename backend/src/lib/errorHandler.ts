@@ -28,7 +28,7 @@ export const errorHandler:ErrorRequestHandler=(err,req,res,_next)=>{
     else if(['P1001','P1002','P1017','P2024'].includes(err.code)){status=503;code='DATABASE_UNAVAILABLE';detail='Database temporarily unavailable';retryable=true;}
   }
   const requestId=requestContext.getStore()?.requestId ?? res.getHeader('X-Request-Id');
-  logger[status>=500?'error':'warn']({event:status>=500?'request.failed':'request.rejected',status,error_code:code,retryable,route:req.route?`${req.baseUrl}${req.route.path}`:'unmatched',err},'API operation failed');
+  logger[status>=500?'error':'warn']({event:status>=500?'request.failed':'request.rejected',status,error_code:code,retryable,route:req.route?`${res.locals.apiRouteMount??req.baseUrl}${req.route.path}`:'unmatched',err},'API operation failed');
   res.status(status).json({detail,code,retryable,...(requestId?{request_id:String(requestId)}:{})});
 };
 

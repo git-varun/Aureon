@@ -3,7 +3,7 @@ import {previewStatementWithClaude,commitStatementReview,loadStatementReview} fr
 import {previewRetirementHistory,persistRetirementHistory} from "../../lib/importers/retirementHistory";
 import {createHash} from "node:crypto";
 import { Router, type Request, type Response } from "express";
-import { v4 as uuidv4 } from "uuid";
+import { v4 as uuidv4, v5 as uuidv5 } from "uuid";
 import { prisma } from "../../prisma";
 import { NotFoundError, ValidationError, RequestValidationError } from "../../lib/errors";
 import { parseApiDate, objectBody, requireUuidParam } from "../../lib/validation";
@@ -12,7 +12,8 @@ import { recalculatePosition } from "../../lib/positions";
 import { invalidatePortfolioCaches } from "../../lib/portfolioCache";
 import { upload } from "../../lib/uploadMiddleware";
 import { createManualAsset, updateManualValuation } from "../../lib/importers/manualAsset";
-import { parseTransactionFile } from "../../lib/importers/csvImport";
+import { parseTransactionFile, type ParsedTxnRow } from "../../lib/importers/csvImport";
+import { lockLedgerImport } from "../../lib/importers/ledgerImportLock";
 import { parseCdslCas } from "../../lib/importers/casImport";
 import { parseNpsStatement } from "../../lib/importers/npsImport";
 import { parseEpfStatement } from "../../lib/importers/epfImport";
@@ -159,6 +160,7 @@ async function importGrowwHoldingsPayloads(
   broker: string,
   runId: string,
 ): Promise<number> {
+  await lockLedgerImport(tx, portfolioId);
   const symbolsToRecalc = new Set<string>();
   for (const p of payloads) {
     const assetId = await ensureAssetExists(tx, p.symbol, p.name, p.asset_type);
@@ -178,13 +180,16 @@ async function importGrowwHoldingsPayloads(
   return payloads.length;
 }
 
-async function existingBrokerReferences(tx: Tx, portfolioId: string, broker: string, refs: string[]): Promise<Set<string>> {
-  if (refs.length === 0) return new Set();
-  const rows = await tx.transaction.findMany({
-    where: { portfolioId, broker, brokerReference: { in: refs } },
-    select: { brokerReference: true },
-  });
-  return new Set(rows.map((r) => r.brokerReference).filter((r): r is string => !!r));
+function csvTransactionId(portfolioId: string, row: ParsedTxnRow, fileHash: string, index: number) {
+  // Exchange fill IDs can repeat for different instruments, exchanges or trading days.
+  const identity = row.trade_id
+    ? ["fill", row.symbol, row.exchange, row.date.toISOString().slice(0, 10), row.trade_id]
+    : ["file-row", fileHash, index];
+  return uuidv5(JSON.stringify(["tradebook-v1", row.broker, ...identity]), portfolioId);
+}
+
+function fillAttributes(symbol: string, type: string, date: Date, quantity: number, price: number) {
+  return JSON.stringify([symbol, type, date.toISOString(), quantity, price]);
 }
 
 // ── POST /:id/import (CSV/XLSX/PDF transaction log) ────────────────────────
@@ -208,12 +213,17 @@ importsRouter.post("/:id/import", upload.single("file"), async (req: Request<{ i
       );
     }
 
-    const refsByBroker = new Map<string, string[]>();
-    for (const row of rows) {
-      if (row.broker_reference) {
-        const brokerName = row.broker || "import";
-        refsByBroker.set(brokerName, [...(refsByBroker.get(brokerName) ?? []), row.broker_reference]);
-      }
+    const fileHash = createHash("sha256").update(req.file!.buffer).digest("hex");
+    const candidates = rows.map((row, index) => ({
+      row, id: csvTransactionId(portfolio.id, row, fileHash, index),
+      refs: [row.trade_id, row.order_id, row.exchange_order_id].filter((ref): ref is string => !!ref),
+    }));
+    const ids = candidates.map(c => c.id);
+    const refs = [...new Set(candidates.flatMap(c => c.refs))];
+    const brokerName = rows[0].broker; // A tradebook has one explicitly supplied or detected broker.
+    const warnings: string[] = [];
+    if (rows.some(row => !row.trade_id)) {
+      warnings.push("Some rows have no fill ID. Reimporting the same file is safe. A different file covering the same trades can add duplicates.");
     }
 
     let committed = 0;
@@ -221,29 +231,68 @@ importsRouter.post("/:id/import", upload.single("file"), async (req: Request<{ i
     const symbolsToRecalc = new Set<string>();
 
     await prisma.$transaction(async (tx) => {
-      const existingRefs = new Set<string>();
-      for (const [brokerName, refs] of refsByBroker) {
-        for (const r of await existingBrokerReferences(tx, portfolio.id, brokerName, refs)) {
-          existingRefs.add(`${brokerName}|${r}`);
-        }
+      await lockLedgerImport(tx, portfolio.id);
+      const existing = await tx.transaction.findMany({
+        where: {portfolioId: portfolio.id, broker: brokerName, kind: "trade", wallet: "spot", OR: [
+          {id: {in: ids}}, {brokerReference: {in: refs}},
+          {brokerReference: null, importRun: {filename}},
+        ]},
+        select: {id: true, symbol: true, transactionType: true, quantity: true, price: true,
+          transactionDate: true, brokerReference: true, importRun: {select: {filename: true}}},
+      });
+      const existingIds = new Set(existing.map(t => t.id));
+      const seenAttributes=new Map(existing.map(t=>[t.id,fillAttributes(t.symbol,t.transactionType,t.transactionDate,Number(t.quantity),Number(t.price))]));
+      let conflictingFill=false;
+      // Older CSV imports used random v4 transaction IDs and stored just one raw reference.
+      const legacyByFill = new Map<string, typeof existing>();
+      for (const t of existing) {
+        if (t.id[14] === "5") continue;
+        const key = fillAttributes(t.symbol, t.transactionType, t.transactionDate, Number(t.quantity), Number(t.price));
+        const sameFill = legacyByFill.get(key) ?? [];
+        sameFill.push(t);
+        legacyByFill.set(key, sameFill);
       }
-      const seenThisCall = new Set<string>();
+      // An association lets a retry recognize the original row without rewriting its ID,
+      // reference or import provenance. Joining the ledger also respects later deletions.
+      const claims = await tx.$queryRaw<Array<{input_id: string; legacy_id: string}>>`
+        SELECT m.key AS input_id, m.value AS legacy_id FROM portfolio.import_runs r
+        CROSS JOIN LATERAL jsonb_each_text(CASE WHEN jsonb_typeof(r.review_payload->'csv_legacy_matches') = 'object'
+          THEN r.review_payload->'csv_legacy_matches' ELSE '{}'::jsonb END) AS m
+        JOIN portfolio.transactions t ON t.id::text = m.value AND t.portfolio_id = r.portfolio_id
+        WHERE r.portfolio_id = ${portfolio.id}::uuid AND t.broker = ${brokerName}
+          AND (m.key = ANY(${ids}::text[]) OR m.value = ANY(${[...existingIds]}::text[]))`;
+      const claimed = new Set(claims.map(c => c.legacy_id));
+      for (const claim of claims) existingIds.add(claim.input_id);
+      const newClaims: Record<string, string> = {};
+      let uncertainLegacy = false;
 
-      for (const row of rows) {
-        const brokerName = row.broker || "import";
-        if (row.broker_reference) {
-          const key = `${brokerName}|${row.broker_reference}`;
-          if (existingRefs.has(key) || seenThisCall.has(key)) {
-            skipped += 1;
-            continue;
-          }
-          seenThisCall.add(key);
+      for (const {row, id, refs: rowRefs} of candidates) {
+        if (existingIds.has(id)) {
+          const known=seenAttributes.get(id);
+          if(known!==undefined && known!==fillAttributes(row.symbol,row.type,row.date,row.quantity,row.price))conflictingFill=true;
+          skipped++;
+          continue;
+        }
+        existingIds.add(id);
+        seenAttributes.set(id,fillAttributes(row.symbol,row.type,row.date,row.quantity,row.price));
+        const sameFill = legacyByFill.get(fillAttributes(row.symbol, row.type, row.date, row.quantity, row.price));
+        const match = sameFill?.find(t => !claimed.has(t.id) && (
+          (row.trade_id !== null && t.brokerReference === row.trade_id) ||
+          (t.importRun?.filename === filename &&
+            (t.brokerReference ? rowRefs.includes(t.brokerReference) : rowRefs.length === 0))
+        ));
+        if (match) {
+          claimed.add(match.id);
+          newClaims[id] = match.id;
+          skipped++;
+          continue;
         }
 
+        if (sameFill?.some(t => t.brokerReference && rowRefs.includes(t.brokerReference))) uncertainLegacy = true;
         const assetId = await ensureAssetExists(tx, row.symbol, row.name ?? undefined, row.asset_type ?? "equity");
         await tx.transaction.create({
           data: {
-            id: uuidv4(),
+            id,
             portfolioId: portfolio.id,
             symbol: row.symbol,
             assetId,
@@ -254,7 +303,7 @@ importsRouter.post("/:id/import", upload.single("file"), async (req: Request<{ i
             fees: 0,
             taxes: 0,
             broker: brokerName,
-            brokerReference: row.broker_reference,
+            brokerReference: row.trade_id ?? row.order_id ?? row.exchange_order_id,
             kind: "trade",
             wallet: "spot",
             importRunId: runId,
@@ -266,11 +315,18 @@ importsRouter.post("/:id/import", upload.single("file"), async (req: Request<{ i
         symbolsToRecalc.add(row.symbol);
       }
 
+      if(conflictingFill)warnings.push("A known fill ID has changed trade details. The stored fill was preserved; review the conflicting source before making a correction.");
+      if (uncertainLegacy) {
+        warnings.push("An older row shares fill details and a reference. Its source could not be matched with certainty, so the supplied fill was retained. Review the overlap.");
+      }
+      if (Object.keys(newClaims).length || warnings.length) {
+        await tx.import_runs.update({where: {id: runId}, data: {review_payload: {csv_legacy_matches: newClaims,csv_warnings:warnings}}});
+      }
       for (const sym of symbolsToRecalc) await recalculatePosition(tx, portfolio.id, sym);
-    });
+    }, {maxWait: 10000, timeout: 120000});
 
     await invalidatePortfolioCaches(portfolio.id);
-    return { rowsCommitted: committed, rowsSkipped: skipped,errorSummary:errors.length?`${errors.length} source rows could not be parsed; review returned row errors`:null, result: { committed, skipped, errors } };
+    return { rowsCommitted: committed, rowsSkipped: skipped,errorSummary:errors.length?`${errors.length} source rows could not be parsed; review returned row errors`:null, result: { committed, skipped, errors, warnings } };
   });
 
   res.json(result);
@@ -288,6 +344,7 @@ importsRouter.post("/:id/import/cdsl", upload.single("file"), async (req: Reques
     const { holdings, summary } = await parseCdslCas(req.file!.buffer, password);
 
     await prisma.$transaction(async (tx) => {
+      await lockLedgerImport(tx, portfolio.id);
       for (const p of holdings) {
         await ensureAssetExists(tx, p.symbol, p.name, p.asset_type);
         await upsertBrokerSnapshot(tx, portfolio.id, runId, "cas_cdsl", p.symbol, p.quantity, p.avg_buy_price, new Date(), p.wallet);

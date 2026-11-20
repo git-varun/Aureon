@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import {toast} from 'react-hot-toast';
 import { apiService } from '@/api/apiService';
 
 const ONB_STEPS = [
@@ -697,7 +698,9 @@ export default function Onboarding({ onDone }) {
             localStorage.setItem('active_portfolio_id', pfId);
 
             if (importState.mode === 'csv' && importState.csvFile) {
-                await apiService.importTransactions(pfId, importState.csvFile);
+                const imported=await apiService.importTransactions(pfId, importState.csvFile);
+                for(const warning of imported.warnings??[])toast(warning,{duration:12000});
+                if(imported.errors?.length)toast.error(`${imported.errors.length} rows could not be imported. Review Import Data in Settings.`,{duration:12000});
             } else if (importState.mode === 'cas' && importState.casFile) {
                 await apiService.importCAS(pfId, importState.casFile);
             } else if (importState.mode === 'manual') {

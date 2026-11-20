@@ -1,3 +1,4 @@
+import {lockLedgerImport} from "./ledgerImportLock";
 import {createHash, randomUUID} from "node:crypto";
 import type {Prisma, Transaction} from "../../generated/prisma";
 import {ensureAssetExists} from "../assets";
@@ -49,6 +50,7 @@ export async function previewRetirementHistory(db:Db,portfolioId:string,source:R
 /** History is append-only. Latest dated account snapshots remain authoritative
  * even when older statements are subsequently used to fill ledger gaps. */
 export async function persistRetirementHistory(db:Db,portfolioId:string,runId:string,source:RetirementSource,statement:RetirementStatement) {
+  await lockLedgerImport(db,portfolioId);
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${portfolioId}),hashtext(${source}))`;
   const rows = normalized(source,statement);
   const existing = await existingRows(db,portfolioId,source,rows);

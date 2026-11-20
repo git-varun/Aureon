@@ -17,13 +17,20 @@ export const analysisQueue = new Queue<AnalysisJob>(QUEUE_NAME, { connection: bu
 function scopeWhere(symbol: string, portfolioId: string | null) {
   return { briefing_type: "single", symbol, content: { path: ["scope"], equals: portfolioId ?? "all" } };
 }
+// Unversioned compatible records remain readable. An explicit unknown version is never reused.
+export function readSavedAnalysis(content:unknown){
+ const envelope=content && typeof content==='object'&&!Array.isArray(content)?content as {version?:unknown;result?:unknown;fingerprint?:unknown}:null;
+ if(envelope?.version!==undefined && envelope.version!==ANALYSIS_VERSION)return {data:null,code:'SAVED_ANALYSIS_VERSION_UNSUPPORTED'};
+ const checked=savedAnalysisSchema.safeParse(envelope?.result);
+ return checked.success?{data:checked.data,code:null}:{data:null,code:'SAVED_ANALYSIS_SCHEMA_MISMATCH'};
+}
 export async function getSavedAssetAnalysis(symbol: string, portfolioId: string | null) {
   const rows = await prisma.ai_briefings.findMany({ where: scopeWhere(symbol.trim(), portfolioId), orderBy: { created_at: "desc" }, take: 10 });
   const warnings:Array<{record_id:string;code:string}>=[];
   const history=rows.flatMap(row=>{
     const content=row.content && typeof row.content==='object' && !Array.isArray(row.content)?row.content as {result?:unknown;fingerprint?:unknown}:null;
-    const checked=savedAnalysisSchema.safeParse(content?.result);
-    if(!checked.success){warnings.push({record_id:row.id,code:'SAVED_ANALYSIS_SCHEMA_MISMATCH'});logger.warn({event:'ai.saved_analysis_invalid',record_id:row.id,symbol},'Saved analysis retained but cannot be displayed with the current schema');return [];}
+    const checked=readSavedAnalysis(content);
+    if(!checked.data){warnings.push({record_id:row.id,code:checked.code!});logger.warn({event:'ai.saved_analysis_invalid',record_id:row.id,symbol},'Saved analysis retained but cannot be displayed with the current schema');return [];}
     return [{...checked.data,generated_at:row.created_at.toISOString(),model:row.model_used,fingerprint:typeof content?.fingerprint==='string'?content.fingerprint:null}];
   });
   return {status:history.length?'completed':rows.length?'unavailable':'empty',data:history[0]??null,history,job_id:null,error:null,warnings};
@@ -74,11 +81,11 @@ export function startAnalysisWorker() {
   await prisma.jobLog.updateMany({where:{taskId:job.id!,status:"PENDING"},data:{status:"RUNNING"}});
   try {
    const prior=await prisma.ai_briefings.findFirst({where:{briefing_type:"single",symbol:evidence.asset.symbol,content:{path:["fingerprint"],equals:fingerprint}}});
-   if(prior && savedAnalysisSchema.safeParse((prior.content as {result?:unknown}|null)?.result).success){await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"SUCCESS",endedAt:new Date()}});return(prior.content as {result:unknown}).result;}
+   if(prior && readSavedAnalysis(prior.content).data){await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"SUCCESS",endedAt:new Date()}});return(prior.content as {result:unknown}).result;}
    const result=await generateAssetAnalysis(evidence,userId);
    const generation=await prisma.ai_generations.findUniqueOrThrow({where:{id:String(result.generation_id)}});
    const now=new Date();const data={...result,generated_at:now.toISOString(),model:generation.model,price_snapshot:{value:evidence.price.value,currency:evidence.price.currency,as_of:evidence.price.as_of,source:evidence.price.source}};
-   await prisma.ai_briefings.create({data:{id:generation.id,symbol:evidence.asset.symbol,briefing_type:"single",content:JSON.parse(JSON.stringify({scope:evidence.portfolio_id ?? "all",fingerprint,result:data})),model_used:generation.model,created_at:now,updated_at:now}});
+   await prisma.ai_briefings.create({data:{id:generation.id,symbol:evidence.asset.symbol,briefing_type:"single",content:JSON.parse(JSON.stringify({version:ANALYSIS_VERSION,scope:evidence.portfolio_id ?? "all",fingerprint,result:data})),model_used:generation.model,created_at:now,updated_at:now}});
    await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"SUCCESS",endedAt:now,resultSummary:{symbol:evidence.asset.symbol,generation_id:String(result.generation_id),model:generation.model}}});
    logger.info({event:"ai.analysis_completed",generation_id:String(result.generation_id)},"Asset analysis saved");
    return data;
