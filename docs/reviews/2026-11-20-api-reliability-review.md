@@ -122,3 +122,9 @@ Reset and v4 restore share a fixed schema-qualified, sorted personal-table lock 
 Fixture-only evidence: 15 focused tests passed, including normal writes waiting while reads continue, two destructive boundaries serializing, a real five-second lock timeout occurring before any deletion, preserving original rows, single-use receipt concurrency and successor-lock ownership.
 
 This is a database transaction boundary, not a complete operation-epoch fence. A long-running provider request or operation that read data before reset can still return after it commits. Those active-work/queued-context semantics remain open; neither reset nor restore is claimed race-free across all asynchronous work. No real reset or financial restore was performed to test this change.
+
+### 7. O04 — regional query scope and market read fan-out — implemented
+
+Market coverage now aggregates regional catalog categories, quoted/recent/stale counts, sources and observation time in one PostgreSQL query; unquoted catalog identities remain counted. Explorer and coverage share regional classification, including opaque crypto identities as global and literal `_MF` suffixes. Sector queries filter and aggregate in PostgreSQL with a bounded prior-observation join. Basket evidence is filtered/ranked before the 180-identity limit, then quotes, fundamentals and the latest two linked headlines are read in batches. Theme list/NAV/detail/technical paths also use batch reads.
+
+Astra verified four query-count regressions and 35 existing market cases. Coverage and sectors use one read each; generation evidence uses four reads at 180 candidates, with two headlines per identity; NAV/list uses one read; detail/technicals retain fixed eight/two reads at different basket widths. These are bounded database-read assertions, not an end-to-end latency guarantee or proof of every large-history query plan. No paid AI or broker request was made; an existing regression used a read-only public FX lookup.

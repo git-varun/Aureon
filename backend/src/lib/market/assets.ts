@@ -110,13 +110,28 @@ export async function getTechnicalsFromHistory(symbolRaw: string): Promise<Techn
     const identity = await resolveAssetIdentity(symbolRaw);
     const symbol = identity.symbol;
 
-    // Select trading observations, not an arbitrary row budget consumed by intraday polls.
-    const daily = await prisma.$queryRaw<Array<{price:Prisma.Decimal;timestamp:Date}>>`
-      SELECT DISTINCT ON (timestamp::date) price,timestamp FROM market.price_history
-      WHERE asset_id=${identity.id}::uuid AND timestamp <= NOW() AND price>0 AND price< 'Infinity'::numeric AND price<> 'NaN'::numeric
-      ORDER BY timestamp::date DESC,timestamp DESC LIMIT 250`;
-    const history = [...daily].reverse();
+    const histories=await loadTechnicalHistories([identity.id]);
+    return technicalsForHistory(symbol,histories.get(identity.id)??[]);
+}
 
+type DailyClose={price:Prisma.Decimal;timestamp:Date};
+export async function loadTechnicalHistories(ids:string[]) {
+    const rows=await prisma.$queryRaw<Array<DailyClose&{asset_id:string}>>`
+      SELECT a.id AS asset_id,d.price,d.timestamp FROM unnest(${ids}::uuid[]) a(id)
+      CROSS JOIN LATERAL (
+        SELECT DISTINCT ON (timestamp::date) price,timestamp FROM market.price_history
+        WHERE asset_id=a.id AND timestamp <= (now() AT TIME ZONE 'UTC') AND price>0 AND price<'Infinity'::numeric
+        ORDER BY timestamp::date DESC,timestamp DESC,id DESC LIMIT 250
+      ) d ORDER BY a.id,d.timestamp`;
+    const histories=new Map<string,DailyClose[]>();
+    for(const row of rows) {
+      const history=histories.get(row.asset_id)??[];
+      history.push(row);histories.set(row.asset_id,history);
+    }
+    return histories;
+}
+
+export function technicalsForHistory(symbol:string,history:DailyClose[]):TechnicalsResult {
     if (!history.length) throw new ValidationError(`No daily price history for ${symbol}; refresh asset data first`);
     return {
         ...calculateCloseIndicators(history.map(h=>Number(h.price))),

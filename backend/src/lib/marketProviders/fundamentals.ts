@@ -4,7 +4,7 @@ import { logger } from "../logger";
 import { resolveAssetIdentity } from "../market/assetIdentity";
 import { prisma } from "../../prisma";
 import { ProviderError } from "../errors";
-import { Prisma } from "../../generated/prisma";
+import { Prisma, type Asset, type AssetFundamentals, type AssetSnapshot, type AssetScore, type asset_features } from "../../generated/prisma";
 import * as yahoo from "./yahoo";
 import * as finnhub from "./finnhub";
 import * as alphavantage from "./alphavantage";
@@ -124,6 +124,11 @@ export async function getFundamentals(symbolRaw: string, refresh = false): Promi
   const fund = assetId ? await prisma.assetFundamentals.findUnique({ where: { assetId } }) : null;
   const features = await prisma.asset_features.findUnique({where: {asset_id: assetId}});
 
+  return serializeStoredFundamentals(asset,snap,score,fund,features);
+}
+
+export function serializeStoredFundamentals(asset: Pick<Asset,'symbol'|'assetClass'>, snap:AssetSnapshot|null, score:AssetScore|null, fund:AssetFundamentals|null, features:asset_features|null): Record<string,unknown> {
+  const symbol = asset.symbol;
   const peRatio =
     fund?.trailingPe != null ? Number(fund.trailingPe) : snap?.peRatio != null ? Number(snap.peRatio) : null;
 

@@ -4,15 +4,22 @@ import {analysisQueue} from "../ai/analysisJobs";
 import {claudeCompletionQueue} from "../ai/providers/claudeQueue";
 import {prisma} from '../../prisma';
 import {quotesQueue,scheduledJobsQueue} from '../jobs/queues';
-import {inferExchangeRegion} from '../currency';
+import {catalogRegionSql} from './catalog';
 export async function getMarketCoverage(region='ALL') {
-  const quotes=await prisma.latestQuote.findMany({select:{symbol:true,updatedAt:true,provider:true}});
-  const scoped=quotes.filter(q=>region==='ALL'||inferExchangeRegion(q.symbol).region===region);
-  const fresh=scoped.filter(q=>Date.now()-q.updatedAt.getTime()<3*86400000);
-  const assets=await prisma.asset.groupBy({by:['assetClass'],_count:true});
-  return {region,quoted_assets:scoped.length,recent_quotes:fresh.length,stale_quotes:scoped.length-fresh.length,
-    last_observation:scoped.reduce((a:string|null,q)=>!a||q.updatedAt.toISOString()>a?q.updatedAt.toISOString():a,null),
-    sources:[...new Set(scoped.map(q=>q.provider).filter(Boolean))],catalog_categories:assets.map(a=>({category:a.assetClass,count:a._count})),
+  const groups = await prisma.$queryRaw<Array<{category:string|null; count:number; quoted:number; recent:number; latest:Date|null; sources:string[]}>>`
+    SELECT a.asset_class AS category, count(a.id)::int AS count, count(a.quote_symbol)::int AS quoted,
+      count(*) FILTER (WHERE a.updated_at > (now() AT TIME ZONE 'UTC') - interval '3 days')::int AS recent,
+      max(a.updated_at) AS latest, array_remove(array_agg(DISTINCT a.provider), NULL) AS sources
+    FROM (SELECT asset.id,asset.asset_class,coalesce(asset.symbol,q.symbol) AS symbol,
+      q.symbol AS quote_symbol,q.updated_at,q.provider
+      FROM market.assets asset FULL JOIN market.latest_quotes q ON q.symbol=asset.symbol) a
+    WHERE ${region}='ALL' OR ${catalogRegionSql}=${region}
+    GROUP BY a.asset_class ORDER BY a.asset_class`;
+  const quoted = groups.reduce((sum,g)=>sum+g.quoted,0);
+  const recent = groups.reduce((sum,g)=>sum+g.recent,0);
+  return {region,quoted_assets:quoted,recent_quotes:recent,stale_quotes:quoted-recent,
+    last_observation:groups.flatMap(g=>g.latest?[g.latest.toISOString()]:[]).sort().at(-1)??null,
+    sources:[...new Set(groups.flatMap(g=>g.sources))].sort(),catalog_categories:groups.flatMap(g=>g.category==null?[]:[{category:g.category,count:g.count}]),
     disclosure:'Coverage describes stored observations, not an exchange-wide live feed. Gainers/losers require a prior trading-day close; stale or missing comparisons are omitted.'};
 }
 export async function getMarketServiceStatus(){
