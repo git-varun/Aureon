@@ -2,7 +2,7 @@ import {afterEach, describe, expect, it, vi} from "vitest";
 import {randomUUID} from "node:crypto";
 import {wrapJobExecution} from "../jobs/wrapJobExecution";
 import {logJobStart} from "../jobs/config";
-import {prisma} from "../../prisma";
+import {prisma,withOperationEpoch} from "../../prisma";
 import {applyHoldingsToAllPortfolios} from "./runBrokerSync";
 
 afterEach(() => vi.restoreAllMocks());
@@ -32,7 +32,7 @@ describe("broker persistence reporting", () => {
     await expect(applyHoldingsToAllPortfolios("sync_binance", apply)).rejects.toThrow("No portfolios available");
     expect(apply).not.toHaveBeenCalled();
   });
-  it("records failed persistence as FAILED in Run History", async () => {
+  it("records failed persistence as FAILED in Run History", async () => withOperationEpoch(async () => {
     portfolios("first");
     const log = await logJobStart("sync_binance", randomUUID());
     try {
@@ -42,8 +42,8 @@ describe("broker persistence reporting", () => {
       expect(saved.status).toBe("FAILED");
       expect(saved.errorMessage).toContain("P2028");
     } finally { await prisma.jobLog.delete({where:{id:log.id}}); }
-  });
-  it("persists actual save counts in a successful Run History result", async () => {
+  }));
+  it("persists actual save counts in a successful Run History result", async () => withOperationEpoch(async () => {
     portfolios("first");
     const log = await logJobStart("sync_binance", randomUUID());
     try {
@@ -52,6 +52,5 @@ describe("broker persistence reporting", () => {
       expect(saved.status).toBe("SUCCESS");
       expect(saved.resultSummary).toMatchObject({portfolios_synced:1,synced_holdings:2,imported_trades:5});
     } finally { await prisma.jobLog.delete({where:{id:log.id}}); }
-  });
-
+  }));
 });

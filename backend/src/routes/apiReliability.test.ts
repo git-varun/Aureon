@@ -4,7 +4,7 @@ import type {Server} from 'node:http';
 import type {AddressInfo} from 'node:net';
 import {randomUUID} from 'node:crypto';
 import {ensureAssetExists} from '../lib/assets';
-import {prisma} from '../prisma';
+import {prisma,withOperationEpoch} from '../prisma';
 import {Prisma} from '../generated/prisma';
 import {requestLogging,rememberRouteMount} from '../lib/httpMiddleware';
 import {errorHandler,apiNotFound} from '../lib/errorHandler';
@@ -83,8 +83,11 @@ describe('API reliability and observability review',()=>{
   expect((await getObservability({...filters,limit:10,action})).events.every(e=>e.source==='audit_log')).toBe(true);
  });
  it('retains the request context inside a job and marks setup failures as failed',async()=>{
-  const fn=vi.fn();vi.spyOn(prisma.jobConfig,'updateMany').mockRejectedValueOnce(new Error('Setup failed'));
-  await expect(requestContext.run({requestId:'trace-fixture'},()=>wrapJobExecution(task,null,fn))).rejects.toThrow('Setup failed');expect(fn).not.toHaveBeenCalled();
+  const fn=vi.fn();
+  await withOperationEpoch(async()=>{
+    vi.spyOn(prisma.jobConfig,'updateMany').mockRejectedValueOnce(new Error('Setup failed'));
+    await expect(requestContext.run({requestId:'trace-fixture'},()=>wrapJobExecution(task,null,fn))).rejects.toThrow('Setup failed');
+  });expect(fn).not.toHaveBeenCalled();
   const row=await prisma.jobLog.findFirstOrThrow({where:{jobName:task},orderBy:{id:'desc'}});expect(row.status).toBe('FAILED');
   vi.restoreAllMocks();let context:unknown;await requestContext.run({requestId:'trace-fixture'},()=>wrapJobExecution(task,null,async()=>{context=requestContext.getStore();}));expect(context).toMatchObject({requestId:'trace-fixture',jobId:expect.any(String)});
  });
@@ -112,8 +115,8 @@ describe('API reliability and observability review',()=>{
   expect(getApiActivity().events.find(e=>e.request_id===unknown.headers.get('x-request-id'))?.route).toBe('unmatched');
  });
  it('does not call an empty portfolio quote check healthy, and batches reference reads',async()=>{
-  vi.spyOn(prisma.position,'findMany').mockResolvedValueOnce([]);const quotes=vi.spyOn(prisma.latestQuote,'findMany');
-  expect(await checkPositionQuoteIntegrity()).toMatchObject({status:'empty',quote_integrity_check:'not_applicable',position_count:0});expect(quotes).not.toHaveBeenCalled();
+  const read=vi.spyOn(prisma,'$queryRaw').mockResolvedValueOnce([{positions:0,missing:0}]);
+  expect(await checkPositionQuoteIntegrity()).toMatchObject({status:'empty',quote_integrity_check:'not_applicable',position_count:0});expect(read).toHaveBeenCalledTimes(1);
  });
 
  it('distinguishes partial completion and categorizes failures without returning provider bodies',async()=>{
