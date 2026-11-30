@@ -797,3 +797,11 @@ enum taskrunstatus {
 
   @@schema("public")
 }
+
+model PersonalDataEpoch {
+  singleton Boolean @id @default(true)
+  epoch     Int     @default(0)
+
+  @@map("personal_data_epoch")
+  @@schema("system")
+}

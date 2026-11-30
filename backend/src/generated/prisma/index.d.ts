@@ -238,6 +238,11 @@ export type WatchlistSymbol = $Result.DefaultSelection<Prisma.$WatchlistSymbolPa
  * 
  */
 export type watchlists = $Result.DefaultSelection<Prisma.$watchlistsPayload>
+/**
+ * Model PersonalDataEpoch
+ *
+ */
+export type PersonalDataEpoch = $Result.DefaultSelection<Prisma.$PersonalDataEpochPayload>
 
 /**
  * Enums
@@ -839,6 +844,16 @@ export class PrismaClient<
     * ```
     */
   get watchlists(): Prisma.watchlistsDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.personalDataEpoch`: Exposes CRUD operations for the **PersonalDataEpoch** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more PersonalDataEpoches
+    * const personalDataEpoches = await prisma.personalDataEpoch.findMany()
+    * ```
+    */
+  get personalDataEpoch(): Prisma.PersonalDataEpochDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -1324,7 +1339,8 @@ export namespace Prisma {
     user_preferences: 'user_preferences',
     User: 'User',
     WatchlistSymbol: 'WatchlistSymbol',
-    watchlists: 'watchlists'
+    watchlists: 'watchlists',
+    PersonalDataEpoch: 'PersonalDataEpoch'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -1343,7 +1359,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "ai_briefings" | "ai_evaluations" | "ai_feedback" | "ai_generations" | "allocation_targets" | "jobConfig" | "jobLog" | "providerConfig" | "assetScore" | "feature_snapshots" | "asset_features" | "assetFundamentals" | "asset_health" | "assetSnapshot" | "asset" | "latestQuote" | "market_themes" | "priceHistory" | "theme_weights" | "asset_sentiment_snapshots" | "news" | "news_assets" | "web_notifications" | "binance_backfill_progress" | "fx_rate_history" | "import_runs" | "portfolio" | "position" | "broker_wallet_balances" | "snapshots" | "snapshot_history" | "transaction" | "alembic_version" | "recommendation_explanations" | "recommendation_outcomes" | "recommendations" | "auditLog" | "failedIngestion" | "providerUsage" | "provider" | "task_runs" | "user_preferences" | "user" | "watchlistSymbol" | "watchlists"
+      modelProps: "ai_briefings" | "ai_evaluations" | "ai_feedback" | "ai_generations" | "allocation_targets" | "jobConfig" | "jobLog" | "providerConfig" | "assetScore" | "feature_snapshots" | "asset_features" | "assetFundamentals" | "asset_health" | "assetSnapshot" | "asset" | "latestQuote" | "market_themes" | "priceHistory" | "theme_weights" | "asset_sentiment_snapshots" | "news" | "news_assets" | "web_notifications" | "binance_backfill_progress" | "fx_rate_history" | "import_runs" | "portfolio" | "position" | "broker_wallet_balances" | "snapshots" | "snapshot_history" | "transaction" | "alembic_version" | "recommendation_explanations" | "recommendation_outcomes" | "recommendations" | "auditLog" | "failedIngestion" | "providerUsage" | "provider" | "task_runs" | "user_preferences" | "user" | "watchlistSymbol" | "watchlists" | "personalDataEpoch"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -4677,6 +4693,80 @@ export namespace Prisma {
           }
         }
       }
+      PersonalDataEpoch: {
+        payload: Prisma.$PersonalDataEpochPayload<ExtArgs>
+        fields: Prisma.PersonalDataEpochFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.PersonalDataEpochFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PersonalDataEpochPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.PersonalDataEpochFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PersonalDataEpochPayload>
+          }
+          findFirst: {
+            args: Prisma.PersonalDataEpochFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PersonalDataEpochPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.PersonalDataEpochFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PersonalDataEpochPayload>
+          }
+          findMany: {
+            args: Prisma.PersonalDataEpochFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PersonalDataEpochPayload>[]
+          }
+          create: {
+            args: Prisma.PersonalDataEpochCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PersonalDataEpochPayload>
+          }
+          createMany: {
+            args: Prisma.PersonalDataEpochCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.PersonalDataEpochCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PersonalDataEpochPayload>[]
+          }
+          delete: {
+            args: Prisma.PersonalDataEpochDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PersonalDataEpochPayload>
+          }
+          update: {
+            args: Prisma.PersonalDataEpochUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PersonalDataEpochPayload>
+          }
+          deleteMany: {
+            args: Prisma.PersonalDataEpochDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.PersonalDataEpochUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.PersonalDataEpochUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PersonalDataEpochPayload>[]
+          }
+          upsert: {
+            args: Prisma.PersonalDataEpochUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PersonalDataEpochPayload>
+          }
+          aggregate: {
+            args: Prisma.PersonalDataEpochAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregatePersonalDataEpoch>
+          }
+          groupBy: {
+            args: Prisma.PersonalDataEpochGroupByArgs<ExtArgs>
+            result: $Utils.Optional<PersonalDataEpochGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.PersonalDataEpochCountArgs<ExtArgs>
+            result: $Utils.Optional<PersonalDataEpochCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -4818,6 +4908,7 @@ export namespace Prisma {
     user?: UserOmit
     watchlistSymbol?: WatchlistSymbolOmit
     watchlists?: watchlistsOmit
+    personalDataEpoch?: PersonalDataEpochOmit
   }
 
   /* Types for Logging */
@@ -56868,7 +56959,7 @@ export namespace Prisma {
     readonly created_at: FieldRef<"watchlists", 'DateTime'>
     readonly updated_at: FieldRef<"watchlists", 'DateTime'>
   }
-    
+
 
   // Custom InputTypes
   /**
@@ -56937,31 +57028,31 @@ export namespace Prisma {
     where?: watchlistsWhereInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
-     * 
+     *
      * Determine the order of watchlists to fetch.
      */
     orderBy?: watchlistsOrderByWithRelationInput | watchlistsOrderByWithRelationInput[]
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
-     * 
+     *
      * Sets the position for searching for watchlists.
      */
     cursor?: watchlistsWhereUniqueInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Take `±n` watchlists from the position of the cursor.
      */
     take?: number
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Skip the first `n` watchlists.
      */
     skip?: number
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
-     * 
+     *
      * Filter by unique combinations of watchlists.
      */
     distinct?: WatchlistsScalarFieldEnum | WatchlistsScalarFieldEnum[]
@@ -56989,31 +57080,31 @@ export namespace Prisma {
     where?: watchlistsWhereInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
-     * 
+     *
      * Determine the order of watchlists to fetch.
      */
     orderBy?: watchlistsOrderByWithRelationInput | watchlistsOrderByWithRelationInput[]
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
-     * 
+     *
      * Sets the position for searching for watchlists.
      */
     cursor?: watchlistsWhereUniqueInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Take `±n` watchlists from the position of the cursor.
      */
     take?: number
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Skip the first `n` watchlists.
      */
     skip?: number
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
-     * 
+     *
      * Filter by unique combinations of watchlists.
      */
     distinct?: WatchlistsScalarFieldEnum | WatchlistsScalarFieldEnum[]
@@ -57041,25 +57132,25 @@ export namespace Prisma {
     where?: watchlistsWhereInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
-     * 
+     *
      * Determine the order of watchlists to fetch.
      */
     orderBy?: watchlistsOrderByWithRelationInput | watchlistsOrderByWithRelationInput[]
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
-     * 
+     *
      * Sets the position for listing watchlists.
      */
     cursor?: watchlistsWhereUniqueInput
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Take `±n` watchlists from the position of the cursor.
      */
     take?: number
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
-     * 
+     *
      * Skip the first `n` watchlists.
      */
     skip?: number
@@ -57302,6 +57393,996 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: watchlistsInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model PersonalDataEpoch
+   */
+
+  export type AggregatePersonalDataEpoch = {
+    _count: PersonalDataEpochCountAggregateOutputType | null
+    _avg: PersonalDataEpochAvgAggregateOutputType | null
+    _sum: PersonalDataEpochSumAggregateOutputType | null
+    _min: PersonalDataEpochMinAggregateOutputType | null
+    _max: PersonalDataEpochMaxAggregateOutputType | null
+  }
+
+  export type PersonalDataEpochAvgAggregateOutputType = {
+    epoch: number | null
+  }
+
+  export type PersonalDataEpochSumAggregateOutputType = {
+    epoch: number | null
+  }
+
+  export type PersonalDataEpochMinAggregateOutputType = {
+    singleton: boolean | null
+    epoch: number | null
+  }
+
+  export type PersonalDataEpochMaxAggregateOutputType = {
+    singleton: boolean | null
+    epoch: number | null
+  }
+
+  export type PersonalDataEpochCountAggregateOutputType = {
+    singleton: number
+    epoch: number
+    _all: number
+  }
+
+
+  export type PersonalDataEpochAvgAggregateInputType = {
+    epoch?: true
+  }
+
+  export type PersonalDataEpochSumAggregateInputType = {
+    epoch?: true
+  }
+
+  export type PersonalDataEpochMinAggregateInputType = {
+    singleton?: true
+    epoch?: true
+  }
+
+  export type PersonalDataEpochMaxAggregateInputType = {
+    singleton?: true
+    epoch?: true
+  }
+
+  export type PersonalDataEpochCountAggregateInputType = {
+    singleton?: true
+    epoch?: true
+    _all?: true
+  }
+
+  export type PersonalDataEpochAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PersonalDataEpoch to aggregate.
+     */
+    where?: PersonalDataEpochWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     *
+     * Determine the order of PersonalDataEpoches to fetch.
+     */
+    orderBy?: PersonalDataEpochOrderByWithRelationInput | PersonalDataEpochOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     *
+     * Sets the start position
+     */
+    cursor?: PersonalDataEpochWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     *
+     * Take `±n` PersonalDataEpoches from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     *
+     * Skip the first `n` PersonalDataEpoches.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     *
+     * Count returned PersonalDataEpoches
+    **/
+    _count?: true | PersonalDataEpochCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     *
+     * Select which fields to average
+    **/
+    _avg?: PersonalDataEpochAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     *
+     * Select which fields to sum
+    **/
+    _sum?: PersonalDataEpochSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     *
+     * Select which fields to find the minimum value
+    **/
+    _min?: PersonalDataEpochMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     *
+     * Select which fields to find the maximum value
+    **/
+    _max?: PersonalDataEpochMaxAggregateInputType
+  }
+
+  export type GetPersonalDataEpochAggregateType<T extends PersonalDataEpochAggregateArgs> = {
+        [P in keyof T & keyof AggregatePersonalDataEpoch]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregatePersonalDataEpoch[P]>
+      : GetScalarType<T[P], AggregatePersonalDataEpoch[P]>
+  }
+
+
+
+
+  export type PersonalDataEpochGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PersonalDataEpochWhereInput
+    orderBy?: PersonalDataEpochOrderByWithAggregationInput | PersonalDataEpochOrderByWithAggregationInput[]
+    by: PersonalDataEpochScalarFieldEnum[] | PersonalDataEpochScalarFieldEnum
+    having?: PersonalDataEpochScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: PersonalDataEpochCountAggregateInputType | true
+    _avg?: PersonalDataEpochAvgAggregateInputType
+    _sum?: PersonalDataEpochSumAggregateInputType
+    _min?: PersonalDataEpochMinAggregateInputType
+    _max?: PersonalDataEpochMaxAggregateInputType
+  }
+
+  export type PersonalDataEpochGroupByOutputType = {
+    singleton: boolean
+    epoch: number
+    _count: PersonalDataEpochCountAggregateOutputType | null
+    _avg: PersonalDataEpochAvgAggregateOutputType | null
+    _sum: PersonalDataEpochSumAggregateOutputType | null
+    _min: PersonalDataEpochMinAggregateOutputType | null
+    _max: PersonalDataEpochMaxAggregateOutputType | null
+  }
+
+  type GetPersonalDataEpochGroupByPayload<T extends PersonalDataEpochGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<PersonalDataEpochGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof PersonalDataEpochGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], PersonalDataEpochGroupByOutputType[P]>
+            : GetScalarType<T[P], PersonalDataEpochGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type PersonalDataEpochSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    singleton?: boolean
+    epoch?: boolean
+  }, ExtArgs["result"]["personalDataEpoch"]>
+
+  export type PersonalDataEpochSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    singleton?: boolean
+    epoch?: boolean
+  }, ExtArgs["result"]["personalDataEpoch"]>
+
+  export type PersonalDataEpochSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    singleton?: boolean
+    epoch?: boolean
+  }, ExtArgs["result"]["personalDataEpoch"]>
+
+  export type PersonalDataEpochSelectScalar = {
+    singleton?: boolean
+    epoch?: boolean
+  }
+
+  export type PersonalDataEpochOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"singleton" | "epoch", ExtArgs["result"]["personalDataEpoch"]>
+
+  export type $PersonalDataEpochPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "PersonalDataEpoch"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      singleton: boolean
+      epoch: number
+    }, ExtArgs["result"]["personalDataEpoch"]>
+    composites: {}
+  }
+
+  type PersonalDataEpochGetPayload<S extends boolean | null | undefined | PersonalDataEpochDefaultArgs> = $Result.GetResult<Prisma.$PersonalDataEpochPayload, S>
+
+  type PersonalDataEpochCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<PersonalDataEpochFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: PersonalDataEpochCountAggregateInputType | true
+    }
+
+  export interface PersonalDataEpochDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['PersonalDataEpoch'], meta: { name: 'PersonalDataEpoch' } }
+    /**
+     * Find zero or one PersonalDataEpoch that matches the filter.
+     * @param {PersonalDataEpochFindUniqueArgs} args - Arguments to find a PersonalDataEpoch
+     * @example
+     * // Get one PersonalDataEpoch
+     * const personalDataEpoch = await prisma.personalDataEpoch.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends PersonalDataEpochFindUniqueArgs>(args: SelectSubset<T, PersonalDataEpochFindUniqueArgs<ExtArgs>>): Prisma__PersonalDataEpochClient<$Result.GetResult<Prisma.$PersonalDataEpochPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one PersonalDataEpoch that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {PersonalDataEpochFindUniqueOrThrowArgs} args - Arguments to find a PersonalDataEpoch
+     * @example
+     * // Get one PersonalDataEpoch
+     * const personalDataEpoch = await prisma.personalDataEpoch.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends PersonalDataEpochFindUniqueOrThrowArgs>(args: SelectSubset<T, PersonalDataEpochFindUniqueOrThrowArgs<ExtArgs>>): Prisma__PersonalDataEpochClient<$Result.GetResult<Prisma.$PersonalDataEpochPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PersonalDataEpoch that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PersonalDataEpochFindFirstArgs} args - Arguments to find a PersonalDataEpoch
+     * @example
+     * // Get one PersonalDataEpoch
+     * const personalDataEpoch = await prisma.personalDataEpoch.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends PersonalDataEpochFindFirstArgs>(args?: SelectSubset<T, PersonalDataEpochFindFirstArgs<ExtArgs>>): Prisma__PersonalDataEpochClient<$Result.GetResult<Prisma.$PersonalDataEpochPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PersonalDataEpoch that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PersonalDataEpochFindFirstOrThrowArgs} args - Arguments to find a PersonalDataEpoch
+     * @example
+     * // Get one PersonalDataEpoch
+     * const personalDataEpoch = await prisma.personalDataEpoch.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends PersonalDataEpochFindFirstOrThrowArgs>(args?: SelectSubset<T, PersonalDataEpochFindFirstOrThrowArgs<ExtArgs>>): Prisma__PersonalDataEpochClient<$Result.GetResult<Prisma.$PersonalDataEpochPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more PersonalDataEpoches that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PersonalDataEpochFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all PersonalDataEpoches
+     * const personalDataEpoches = await prisma.personalDataEpoch.findMany()
+     *
+     * // Get first 10 PersonalDataEpoches
+     * const personalDataEpoches = await prisma.personalDataEpoch.findMany({ take: 10 })
+     *
+     * // Only select the `singleton`
+     * const personalDataEpochWithSingletonOnly = await prisma.personalDataEpoch.findMany({ select: { singleton: true } })
+     *
+     */
+    findMany<T extends PersonalDataEpochFindManyArgs>(args?: SelectSubset<T, PersonalDataEpochFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PersonalDataEpochPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a PersonalDataEpoch.
+     * @param {PersonalDataEpochCreateArgs} args - Arguments to create a PersonalDataEpoch.
+     * @example
+     * // Create one PersonalDataEpoch
+     * const PersonalDataEpoch = await prisma.personalDataEpoch.create({
+     *   data: {
+     *     // ... data to create a PersonalDataEpoch
+     *   }
+     * })
+     *
+     */
+    create<T extends PersonalDataEpochCreateArgs>(args: SelectSubset<T, PersonalDataEpochCreateArgs<ExtArgs>>): Prisma__PersonalDataEpochClient<$Result.GetResult<Prisma.$PersonalDataEpochPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many PersonalDataEpoches.
+     * @param {PersonalDataEpochCreateManyArgs} args - Arguments to create many PersonalDataEpoches.
+     * @example
+     * // Create many PersonalDataEpoches
+     * const personalDataEpoch = await prisma.personalDataEpoch.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *
+     */
+    createMany<T extends PersonalDataEpochCreateManyArgs>(args?: SelectSubset<T, PersonalDataEpochCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many PersonalDataEpoches and returns the data saved in the database.
+     * @param {PersonalDataEpochCreateManyAndReturnArgs} args - Arguments to create many PersonalDataEpoches.
+     * @example
+     * // Create many PersonalDataEpoches
+     * const personalDataEpoch = await prisma.personalDataEpoch.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *
+     * // Create many PersonalDataEpoches and only return the `singleton`
+     * const personalDataEpochWithSingletonOnly = await prisma.personalDataEpoch.createManyAndReturn({
+     *   select: { singleton: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     *
+     */
+    createManyAndReturn<T extends PersonalDataEpochCreateManyAndReturnArgs>(args?: SelectSubset<T, PersonalDataEpochCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PersonalDataEpochPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a PersonalDataEpoch.
+     * @param {PersonalDataEpochDeleteArgs} args - Arguments to delete one PersonalDataEpoch.
+     * @example
+     * // Delete one PersonalDataEpoch
+     * const PersonalDataEpoch = await prisma.personalDataEpoch.delete({
+     *   where: {
+     *     // ... filter to delete one PersonalDataEpoch
+     *   }
+     * })
+     *
+     */
+    delete<T extends PersonalDataEpochDeleteArgs>(args: SelectSubset<T, PersonalDataEpochDeleteArgs<ExtArgs>>): Prisma__PersonalDataEpochClient<$Result.GetResult<Prisma.$PersonalDataEpochPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one PersonalDataEpoch.
+     * @param {PersonalDataEpochUpdateArgs} args - Arguments to update one PersonalDataEpoch.
+     * @example
+     * // Update one PersonalDataEpoch
+     * const personalDataEpoch = await prisma.personalDataEpoch.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     *
+     */
+    update<T extends PersonalDataEpochUpdateArgs>(args: SelectSubset<T, PersonalDataEpochUpdateArgs<ExtArgs>>): Prisma__PersonalDataEpochClient<$Result.GetResult<Prisma.$PersonalDataEpochPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more PersonalDataEpoches.
+     * @param {PersonalDataEpochDeleteManyArgs} args - Arguments to filter PersonalDataEpoches to delete.
+     * @example
+     * // Delete a few PersonalDataEpoches
+     * const { count } = await prisma.personalDataEpoch.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     *
+     */
+    deleteMany<T extends PersonalDataEpochDeleteManyArgs>(args?: SelectSubset<T, PersonalDataEpochDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PersonalDataEpoches.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PersonalDataEpochUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many PersonalDataEpoches
+     * const personalDataEpoch = await prisma.personalDataEpoch.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     *
+     */
+    updateMany<T extends PersonalDataEpochUpdateManyArgs>(args: SelectSubset<T, PersonalDataEpochUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PersonalDataEpoches and returns the data updated in the database.
+     * @param {PersonalDataEpochUpdateManyAndReturnArgs} args - Arguments to update many PersonalDataEpoches.
+     * @example
+     * // Update many PersonalDataEpoches
+     * const personalDataEpoch = await prisma.personalDataEpoch.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *
+     * // Update zero or more PersonalDataEpoches and only return the `singleton`
+     * const personalDataEpochWithSingletonOnly = await prisma.personalDataEpoch.updateManyAndReturn({
+     *   select: { singleton: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     *
+     */
+    updateManyAndReturn<T extends PersonalDataEpochUpdateManyAndReturnArgs>(args: SelectSubset<T, PersonalDataEpochUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PersonalDataEpochPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one PersonalDataEpoch.
+     * @param {PersonalDataEpochUpsertArgs} args - Arguments to update or create a PersonalDataEpoch.
+     * @example
+     * // Update or create a PersonalDataEpoch
+     * const personalDataEpoch = await prisma.personalDataEpoch.upsert({
+     *   create: {
+     *     // ... data to create a PersonalDataEpoch
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the PersonalDataEpoch we want to update
+     *   }
+     * })
+     */
+    upsert<T extends PersonalDataEpochUpsertArgs>(args: SelectSubset<T, PersonalDataEpochUpsertArgs<ExtArgs>>): Prisma__PersonalDataEpochClient<$Result.GetResult<Prisma.$PersonalDataEpochPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of PersonalDataEpoches.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PersonalDataEpochCountArgs} args - Arguments to filter PersonalDataEpoches to count.
+     * @example
+     * // Count the number of PersonalDataEpoches
+     * const count = await prisma.personalDataEpoch.count({
+     *   where: {
+     *     // ... the filter for the PersonalDataEpoches we want to count
+     *   }
+     * })
+    **/
+    count<T extends PersonalDataEpochCountArgs>(
+      args?: Subset<T, PersonalDataEpochCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], PersonalDataEpochCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a PersonalDataEpoch.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PersonalDataEpochAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends PersonalDataEpochAggregateArgs>(args: Subset<T, PersonalDataEpochAggregateArgs>): Prisma.PrismaPromise<GetPersonalDataEpochAggregateType<T>>
+
+    /**
+     * Group by PersonalDataEpoch.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PersonalDataEpochGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     *
+    **/
+    groupBy<
+      T extends PersonalDataEpochGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: PersonalDataEpochGroupByArgs['orderBy'] }
+        : { orderBy?: PersonalDataEpochGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, PersonalDataEpochGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetPersonalDataEpochGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the PersonalDataEpoch model
+   */
+  readonly fields: PersonalDataEpochFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for PersonalDataEpoch.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__PersonalDataEpochClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the PersonalDataEpoch model
+   */
+  interface PersonalDataEpochFieldRefs {
+    readonly singleton: FieldRef<"PersonalDataEpoch", 'Boolean'>
+    readonly epoch: FieldRef<"PersonalDataEpoch", 'Int'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * PersonalDataEpoch findUnique
+   */
+  export type PersonalDataEpochFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PersonalDataEpoch
+     */
+    select?: PersonalDataEpochSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PersonalDataEpoch
+     */
+    omit?: PersonalDataEpochOmit<ExtArgs> | null
+    /**
+     * Filter, which PersonalDataEpoch to fetch.
+     */
+    where: PersonalDataEpochWhereUniqueInput
+  }
+
+  /**
+   * PersonalDataEpoch findUniqueOrThrow
+   */
+  export type PersonalDataEpochFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PersonalDataEpoch
+     */
+    select?: PersonalDataEpochSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PersonalDataEpoch
+     */
+    omit?: PersonalDataEpochOmit<ExtArgs> | null
+    /**
+     * Filter, which PersonalDataEpoch to fetch.
+     */
+    where: PersonalDataEpochWhereUniqueInput
+  }
+
+  /**
+   * PersonalDataEpoch findFirst
+   */
+  export type PersonalDataEpochFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PersonalDataEpoch
+     */
+    select?: PersonalDataEpochSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PersonalDataEpoch
+     */
+    omit?: PersonalDataEpochOmit<ExtArgs> | null
+    /**
+     * Filter, which PersonalDataEpoch to fetch.
+     */
+    where?: PersonalDataEpochWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PersonalDataEpoches to fetch.
+     */
+    orderBy?: PersonalDataEpochOrderByWithRelationInput | PersonalDataEpochOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PersonalDataEpoches.
+     */
+    cursor?: PersonalDataEpochWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PersonalDataEpoches from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PersonalDataEpoches.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PersonalDataEpoches.
+     */
+    distinct?: PersonalDataEpochScalarFieldEnum | PersonalDataEpochScalarFieldEnum[]
+  }
+
+  /**
+   * PersonalDataEpoch findFirstOrThrow
+   */
+  export type PersonalDataEpochFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PersonalDataEpoch
+     */
+    select?: PersonalDataEpochSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PersonalDataEpoch
+     */
+    omit?: PersonalDataEpochOmit<ExtArgs> | null
+    /**
+     * Filter, which PersonalDataEpoch to fetch.
+     */
+    where?: PersonalDataEpochWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PersonalDataEpoches to fetch.
+     */
+    orderBy?: PersonalDataEpochOrderByWithRelationInput | PersonalDataEpochOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PersonalDataEpoches.
+     */
+    cursor?: PersonalDataEpochWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PersonalDataEpoches from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PersonalDataEpoches.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PersonalDataEpoches.
+     */
+    distinct?: PersonalDataEpochScalarFieldEnum | PersonalDataEpochScalarFieldEnum[]
+  }
+
+  /**
+   * PersonalDataEpoch findMany
+   */
+  export type PersonalDataEpochFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PersonalDataEpoch
+     */
+    select?: PersonalDataEpochSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PersonalDataEpoch
+     */
+    omit?: PersonalDataEpochOmit<ExtArgs> | null
+    /**
+     * Filter, which PersonalDataEpoches to fetch.
+     */
+    where?: PersonalDataEpochWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PersonalDataEpoches to fetch.
+     */
+    orderBy?: PersonalDataEpochOrderByWithRelationInput | PersonalDataEpochOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing PersonalDataEpoches.
+     */
+    cursor?: PersonalDataEpochWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PersonalDataEpoches from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PersonalDataEpoches.
+     */
+    skip?: number
+    distinct?: PersonalDataEpochScalarFieldEnum | PersonalDataEpochScalarFieldEnum[]
+  }
+
+  /**
+   * PersonalDataEpoch create
+   */
+  export type PersonalDataEpochCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PersonalDataEpoch
+     */
+    select?: PersonalDataEpochSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PersonalDataEpoch
+     */
+    omit?: PersonalDataEpochOmit<ExtArgs> | null
+    /**
+     * The data needed to create a PersonalDataEpoch.
+     */
+    data?: XOR<PersonalDataEpochCreateInput, PersonalDataEpochUncheckedCreateInput>
+  }
+
+  /**
+   * PersonalDataEpoch createMany
+   */
+  export type PersonalDataEpochCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many PersonalDataEpoches.
+     */
+    data: PersonalDataEpochCreateManyInput | PersonalDataEpochCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PersonalDataEpoch createManyAndReturn
+   */
+  export type PersonalDataEpochCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PersonalDataEpoch
+     */
+    select?: PersonalDataEpochSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PersonalDataEpoch
+     */
+    omit?: PersonalDataEpochOmit<ExtArgs> | null
+    /**
+     * The data used to create many PersonalDataEpoches.
+     */
+    data: PersonalDataEpochCreateManyInput | PersonalDataEpochCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PersonalDataEpoch update
+   */
+  export type PersonalDataEpochUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PersonalDataEpoch
+     */
+    select?: PersonalDataEpochSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PersonalDataEpoch
+     */
+    omit?: PersonalDataEpochOmit<ExtArgs> | null
+    /**
+     * The data needed to update a PersonalDataEpoch.
+     */
+    data: XOR<PersonalDataEpochUpdateInput, PersonalDataEpochUncheckedUpdateInput>
+    /**
+     * Choose, which PersonalDataEpoch to update.
+     */
+    where: PersonalDataEpochWhereUniqueInput
+  }
+
+  /**
+   * PersonalDataEpoch updateMany
+   */
+  export type PersonalDataEpochUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update PersonalDataEpoches.
+     */
+    data: XOR<PersonalDataEpochUpdateManyMutationInput, PersonalDataEpochUncheckedUpdateManyInput>
+    /**
+     * Filter which PersonalDataEpoches to update
+     */
+    where?: PersonalDataEpochWhereInput
+    /**
+     * Limit how many PersonalDataEpoches to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PersonalDataEpoch updateManyAndReturn
+   */
+  export type PersonalDataEpochUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PersonalDataEpoch
+     */
+    select?: PersonalDataEpochSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PersonalDataEpoch
+     */
+    omit?: PersonalDataEpochOmit<ExtArgs> | null
+    /**
+     * The data used to update PersonalDataEpoches.
+     */
+    data: XOR<PersonalDataEpochUpdateManyMutationInput, PersonalDataEpochUncheckedUpdateManyInput>
+    /**
+     * Filter which PersonalDataEpoches to update
+     */
+    where?: PersonalDataEpochWhereInput
+    /**
+     * Limit how many PersonalDataEpoches to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PersonalDataEpoch upsert
+   */
+  export type PersonalDataEpochUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PersonalDataEpoch
+     */
+    select?: PersonalDataEpochSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PersonalDataEpoch
+     */
+    omit?: PersonalDataEpochOmit<ExtArgs> | null
+    /**
+     * The filter to search for the PersonalDataEpoch to update in case it exists.
+     */
+    where: PersonalDataEpochWhereUniqueInput
+    /**
+     * In case the PersonalDataEpoch found by the `where` argument doesn't exist, create a new PersonalDataEpoch with this data.
+     */
+    create: XOR<PersonalDataEpochCreateInput, PersonalDataEpochUncheckedCreateInput>
+    /**
+     * In case the PersonalDataEpoch was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<PersonalDataEpochUpdateInput, PersonalDataEpochUncheckedUpdateInput>
+  }
+
+  /**
+   * PersonalDataEpoch delete
+   */
+  export type PersonalDataEpochDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PersonalDataEpoch
+     */
+    select?: PersonalDataEpochSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PersonalDataEpoch
+     */
+    omit?: PersonalDataEpochOmit<ExtArgs> | null
+    /**
+     * Filter which PersonalDataEpoch to delete.
+     */
+    where: PersonalDataEpochWhereUniqueInput
+  }
+
+  /**
+   * PersonalDataEpoch deleteMany
+   */
+  export type PersonalDataEpochDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PersonalDataEpoches to delete
+     */
+    where?: PersonalDataEpochWhereInput
+    /**
+     * Limit how many PersonalDataEpoches to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * PersonalDataEpoch without action
+   */
+  export type PersonalDataEpochDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PersonalDataEpoch
+     */
+    select?: PersonalDataEpochSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PersonalDataEpoch
+     */
+    omit?: PersonalDataEpochOmit<ExtArgs> | null
   }
 
 
@@ -57996,6 +59077,14 @@ export namespace Prisma {
   };
 
   export type WatchlistsScalarFieldEnum = (typeof WatchlistsScalarFieldEnum)[keyof typeof WatchlistsScalarFieldEnum]
+
+
+  export const PersonalDataEpochScalarFieldEnum: {
+    singleton: 'singleton',
+    epoch: 'epoch'
+  };
+
+  export type PersonalDataEpochScalarFieldEnum = (typeof PersonalDataEpochScalarFieldEnum)[keyof typeof PersonalDataEpochScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -61740,6 +62829,45 @@ export namespace Prisma {
     id?: UuidWithAggregatesFilter<"watchlists"> | string
     created_at?: DateTimeWithAggregatesFilter<"watchlists"> | Date | string
     updated_at?: DateTimeWithAggregatesFilter<"watchlists"> | Date | string
+  }
+
+  export type PersonalDataEpochWhereInput = {
+    AND?: PersonalDataEpochWhereInput | PersonalDataEpochWhereInput[]
+    OR?: PersonalDataEpochWhereInput[]
+    NOT?: PersonalDataEpochWhereInput | PersonalDataEpochWhereInput[]
+    singleton?: BoolFilter<"PersonalDataEpoch"> | boolean
+    epoch?: IntFilter<"PersonalDataEpoch"> | number
+  }
+
+  export type PersonalDataEpochOrderByWithRelationInput = {
+    singleton?: SortOrder
+    epoch?: SortOrder
+  }
+
+  export type PersonalDataEpochWhereUniqueInput = Prisma.AtLeast<{
+    singleton?: boolean
+    AND?: PersonalDataEpochWhereInput | PersonalDataEpochWhereInput[]
+    OR?: PersonalDataEpochWhereInput[]
+    NOT?: PersonalDataEpochWhereInput | PersonalDataEpochWhereInput[]
+    epoch?: IntFilter<"PersonalDataEpoch"> | number
+  }, "singleton">
+
+  export type PersonalDataEpochOrderByWithAggregationInput = {
+    singleton?: SortOrder
+    epoch?: SortOrder
+    _count?: PersonalDataEpochCountOrderByAggregateInput
+    _avg?: PersonalDataEpochAvgOrderByAggregateInput
+    _max?: PersonalDataEpochMaxOrderByAggregateInput
+    _min?: PersonalDataEpochMinOrderByAggregateInput
+    _sum?: PersonalDataEpochSumOrderByAggregateInput
+  }
+
+  export type PersonalDataEpochScalarWhereWithAggregatesInput = {
+    AND?: PersonalDataEpochScalarWhereWithAggregatesInput | PersonalDataEpochScalarWhereWithAggregatesInput[]
+    OR?: PersonalDataEpochScalarWhereWithAggregatesInput[]
+    NOT?: PersonalDataEpochScalarWhereWithAggregatesInput | PersonalDataEpochScalarWhereWithAggregatesInput[]
+    singleton?: BoolWithAggregatesFilter<"PersonalDataEpoch"> | boolean
+    epoch?: IntWithAggregatesFilter<"PersonalDataEpoch"> | number
   }
 
   export type ai_briefingsCreateInput = {
@@ -65638,6 +66766,41 @@ export namespace Prisma {
     updated_at?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type PersonalDataEpochCreateInput = {
+    singleton?: boolean
+    epoch?: number
+  }
+
+  export type PersonalDataEpochUncheckedCreateInput = {
+    singleton?: boolean
+    epoch?: number
+  }
+
+  export type PersonalDataEpochUpdateInput = {
+    singleton?: BoolFieldUpdateOperationsInput | boolean
+    epoch?: IntFieldUpdateOperationsInput | number
+  }
+
+  export type PersonalDataEpochUncheckedUpdateInput = {
+    singleton?: BoolFieldUpdateOperationsInput | boolean
+    epoch?: IntFieldUpdateOperationsInput | number
+  }
+
+  export type PersonalDataEpochCreateManyInput = {
+    singleton?: boolean
+    epoch?: number
+  }
+
+  export type PersonalDataEpochUpdateManyMutationInput = {
+    singleton?: BoolFieldUpdateOperationsInput | boolean
+    epoch?: IntFieldUpdateOperationsInput | number
+  }
+
+  export type PersonalDataEpochUncheckedUpdateManyInput = {
+    singleton?: BoolFieldUpdateOperationsInput | boolean
+    epoch?: IntFieldUpdateOperationsInput | number
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -68548,6 +69711,29 @@ export namespace Prisma {
     id?: SortOrder
     created_at?: SortOrder
     updated_at?: SortOrder
+  }
+
+  export type PersonalDataEpochCountOrderByAggregateInput = {
+    singleton?: SortOrder
+    epoch?: SortOrder
+  }
+
+  export type PersonalDataEpochAvgOrderByAggregateInput = {
+    epoch?: SortOrder
+  }
+
+  export type PersonalDataEpochMaxOrderByAggregateInput = {
+    singleton?: SortOrder
+    epoch?: SortOrder
+  }
+
+  export type PersonalDataEpochMinOrderByAggregateInput = {
+    singleton?: SortOrder
+    epoch?: SortOrder
+  }
+
+  export type PersonalDataEpochSumOrderByAggregateInput = {
+    epoch?: SortOrder
   }
 
   export type StringFieldUpdateOperationsInput = {

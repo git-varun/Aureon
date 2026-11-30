@@ -665,6 +665,11 @@ exports.Prisma.WatchlistsScalarFieldEnum = {
   updated_at: 'updated_at'
 };
 
+exports.Prisma.PersonalDataEpochScalarFieldEnum = {
+  singleton: 'singleton',
+  epoch: 'epoch'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -753,7 +758,8 @@ exports.Prisma.ModelName = {
   user_preferences: 'user_preferences',
   User: 'User',
   WatchlistSymbol: 'WatchlistSymbol',
-  watchlists: 'watchlists'
+  watchlists: 'watchlists',
+  PersonalDataEpoch: 'PersonalDataEpoch'
 };
 
 /**

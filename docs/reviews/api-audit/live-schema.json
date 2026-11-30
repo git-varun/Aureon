@@ -1,7 +1,7 @@
 {
-  "checked_at": "2026-11-19T20:41:25.428Z",
-  "models": 45,
-  "scalar_columns_checked": 409,
+  "checked_at": "2026-11-30T18:02:49.200Z",
+  "models": 46,
+  "scalar_columns_checked": 411,
   "column_contract_issues": [],
   "migrations": [
     {
@@ -51,6 +51,11 @@
     },
     {
       "migration_name": "20261119190000_portfolio_setup_metadata",
+      "finished": true,
+      "rolled_back": false
+    },
+    {
+      "migration_name": "20261130110000_personal_data_epoch",
       "finished": true,
       "rolled_back": false
     }

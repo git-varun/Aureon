@@ -59,3 +59,6 @@ Key design findings:
 | `User` | `system.users` | id | email | 1 | — |
 | `WatchlistSymbol` | `watchlist.watchlist_symbols` | id | @@unique([watchlistId, symbol], map: "uq_watchlist_symbol") | 0 | watchlist |
 | `watchlists` | `watchlist.watchlists` | id | @@unique([user_id, name], map: "uq_watchlist_user_name") | 1 | user |
+
+
+30 November follow-up: `system.personal_data_epoch` adds a singleton Boolean primary key and nonnegative integer epoch for transactional reset/restore fencing. The applied migration also defines the atomic assertion function. Current read-only metadata check: 46 models, 411 scalar columns, no column-contract differences. This does not certify every index/check/trigger or financial-record completeness.
