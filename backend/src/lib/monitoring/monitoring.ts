@@ -100,29 +100,21 @@ export async function getFailedIngestions(limit = 50, offset = 0) {
   }));
 }
 
-/** Port of MonitoringService.check_transaction_integrity. */
-export async function checkTransactionIntegrity() {
-  const txnCount = await prisma.transaction.count();
-  return {
-    status: txnCount > 0 ? "consistent" : "empty",
-    message: `Transaction table integrity check: ${txnCount} transactions present.`,
-    timestamp: new Date().toISOString(),
-    verification_metrics: { transaction_count: txnCount },
-  };
-}
+export { checkTransactionIntegrity } from "./reconciliation";
 
 /** Port of MonitoringService.check_position_quote_integrity. */
 export async function checkPositionQuoteIntegrity() {
-  const positions = await prisma.position.findMany({select: {symbol: true}});
-  const symbols=[...new Set(positions.map(p=>p.symbol))];
-  const quotes=symbols.length?await prisma.latestQuote.findMany({where:{symbol:{in:symbols}},select:{symbol:true}}):[];
-  const quoted=new Set(quotes.map(q=>q.symbol));
-  const orphans=positions.filter(p=>!quoted.has(p.symbol)).length;
+  const [counts] = await prisma.$queryRaw<Array<{positions: number; missing: number}>>`
+    SELECT count(*)::int AS positions, count(*) FILTER (WHERE q.symbol IS NULL)::int AS missing
+    FROM portfolio.positions p LEFT JOIN market.latest_quotes q ON q.symbol = p.symbol`;
+  const {positions, missing} = counts;
   return {
-    status: positions.length===0?'empty':orphans===0?'healthy':'warning',
-    quote_integrity_check:positions.length===0?'not_applicable':orphans===0?'passed':'failed',
-    position_count:positions.length,orphan_positions_found:orphans,
-    message:positions.length===0?'No positions available to check.':orphans===0?'All position symbols have a quote record. Price freshness and valuation completeness are separate checks.':`Found ${orphans} position records without a quote record.`,
+    status: positions === 0 ? "empty" : missing === 0 ? "healthy" : "warning",
+    quote_integrity_check: positions === 0 ? "not_applicable" : missing === 0 ? "passed" : "failed",
+    position_count: positions, orphan_positions_found: missing,
+    message: positions === 0 ? "No positions available to check." : missing === 0
+      ? "All position symbols have a quote record. Price freshness and valuation completeness are separate checks."
+      : `Found ${missing} position records without a quote record.`,
   };
 }
 

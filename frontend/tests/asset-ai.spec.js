@@ -1176,6 +1176,7 @@ test('monitoring isolates unavailable panels and shows real paginated events',as
     });
     await page.goto('/settings#monitoring');
     await expect(page.getByRole('alert')).toContainText('Providers unavailable');
+    await expect(page.getByRole('region',{name:'Account reconciliation'})).toContainText('No transactions available.');
     await expect(page.getByText('No positions available to check.',{exact:true})).toBeVisible();
     await expect(page.getByText('not required',{exact:true})).toHaveClass(/neutral/);
     await expect(page.getByText('trace-test',{exact:true})).toBeVisible();
@@ -1186,10 +1187,36 @@ test('monitoring isolates unavailable panels and shows real paginated events',as
     expect(eventReads).toBe(2);
 });
 
+test('account reconciliation exposes issue counts, quantity coverage and bounded record samples',async({page})=>{
+    await fixture(page);
+    await page.route('**/api/v1/monitoring/**',r=>r.fulfill({status:503,json:{detail:'Unavailable'}}));
+    await page.route('**/api/v1/monitoring/transactions/integrity',r=>r.fulfill({json:{
+        status:'review_needed',message:'Review the flagged records against their source evidence.',
+        verification_metrics:{transaction_count:8,position_count:3,import_count:1,quantity_groups_checked:2,positions_with_quantity_basis:2},
+        findings:[{code:'duplicate_group',label:'Possible duplicate groups',reason:'Compare the original fills.',count:2,sample_ids:['00000000-0000-4000-8000-000000000001']}]
+    }}));
+    await page.goto('/settings#monitoring');
+    const panel=page.getByRole('region',{name:'Account reconciliation'});
+    await expect(panel).toContainText('Transactions 8 · Positions 3 · Imports 1');
+    await expect(panel).toContainText('Positions with a comparable quantity basis · 2 of 3');
+    await panel.getByText('Possible duplicate groups (2)',{exact:true}).click();
+    await expect(panel.getByText('Compare the original fills.',{exact:true})).toBeVisible();
+    await expect(panel.getByText('00000000-0000-4000-8000-000000000001',{exact:true})).toBeVisible();
+    await page.route('**/api/v1/monitoring/transactions/integrity',r=>r.fulfill({json:{
+        status:'no_findings',message:'The checks found no discrepancies in the saved records they could compare.',
+        verification_metrics:{transaction_count:8,position_count:3,import_count:1,quantity_groups_checked:2,positions_with_quantity_basis:2},
+        findings:[]
+    }}));
+    await page.locator('.monitoring-section').getByRole('button',{name:'Refresh',exact:true}).click();
+    await expect(panel.getByText('no findings',{exact:true})).toBeVisible();
+    await expect(panel.getByText('Possible duplicate groups (2)',{exact:true})).toHaveCount(0);
+});
+
 test('unavailable observability is not shown as an empty history',async({page})=>{
     await fixture(page);
     await page.route('**/api/v1/monitoring/**',route=>route.fulfill({status:503,json:{detail:'Unavailable'}}));
     await page.goto('/settings#monitoring');
+    await expect(page.getByRole('region',{name:'Account reconciliation'}).getByRole('alert')).toContainText('Account reconciliation unavailable');
     await expect(page.getByText('Event history unavailable.',{exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:'Retry event history',exact:true})).toBeVisible();
     await expect(page.getByText('No saved events match these filters.',{exact:true})).toHaveCount(0);

@@ -3,7 +3,7 @@ import {useQueries,useQuery} from '@tanstack/react-query';
 import {apiService} from '@/api/apiService';
 import './MonitoringSection.css';
 
-const neutral=new Set(['empty','not required','disabled','not_applicable','configured','unknown']);
+const neutral=new Set(['empty','not required','disabled','not_applicable','configured','unknown','no_findings']);
 function Status({value}){
     const text=value??'unknown';
     return <span className={`monitor-status ${text==='healthy'||text==='passed'?'ok':neutral.has(text)?'neutral':'warning'}`}>{text.replaceAll('_',' ')}</span>;
@@ -13,6 +13,24 @@ function Section({title,query,children}){
     return <section className="monitor-panel" aria-label={title}><h3>{title}</h3>
         {query.isPending?<p>Loading…</p>:query.isError?<div role="alert"><p>{title} unavailable. Other sections remain available.</p><ErrorReference error={query.error}/><button className="du3-cta ghost" onClick={()=>query.refetch()}>Retry {title.toLowerCase()}</button></div>:children(query.data)}
     </section>;
+}
+function Reconciliation({data}) {
+    const metrics = data.verification_metrics;
+    return <>
+        <Status value={data.status}/><p>{data.message}</p>
+        {metrics && data.status !== 'empty' && <>
+            <p>Transactions {metrics.transaction_count} · Positions {metrics.position_count} · Imports {metrics.import_count}</p>
+            <p className="monitor-note">Quantity groups checked · {metrics.quantity_groups_checked}<br/>
+                Positions with a comparable quantity basis · {metrics.positions_with_quantity_basis} of {metrics.position_count}</p>
+        </>}
+        {data.findings?.length > 0 && <div className="monitor-events">{data.findings.map(finding =>
+            <details key={finding.code}><summary>{finding.label} ({finding.count})</summary>
+                <p>{finding.reason}</p>
+                <small>Sample record IDs</small>{finding.sample_ids.map(id => <p key={id}><code>{id}</code></p>)}
+            </details>
+        )}</div>}
+        <p className="monitor-note">Checks cover asset identity, source evidence, possible duplicates, valuation inputs and comparable quantities across all portfolios. Verifying actual account balances requires dated broker or statement evidence.</p>
+    </>;
 }
 const time=value=>value?new Date(value).toLocaleString():'Unknown time';
 export default function MonitoringSection(){
@@ -35,7 +53,7 @@ export default function MonitoringSection(){
         <div className="monitor-grid">
             <Section title="Dependencies" query={queries[0]}>{data=>Object.entries(data).map(([key,value])=><div className="monitor-row" key={key}><span>{key.replaceAll('_',' ')}</span><Status value={value}/></div>)}</Section>
             <Section title="Providers" query={queries[1]}>{data=><><p className="monitor-note">Recorded quote-provider state, not a fresh connection test. <a href="#provider-list">Manage connections</a>.</p>{data.length?data.map(p=><div className="monitor-row" key={p.provider_name}><span>{p.provider_name}</span><Status value={p.status}/></div>):<p>No quote-provider health records. Configure connections in Settings.</p>}</>}</Section>
-            <Section title="Transaction coverage" query={queries[3]}>{data=><><Status value={data.status}/><p>{data.message}</p><p className="monitor-note">A row count does not verify duplicate records, balances or ledger reconciliation.</p></>}</Section>
+            <Section title="Account reconciliation" query={queries[3]}>{data=><Reconciliation data={data}/>}</Section>
             <Section title="Position quote coverage" query={queries[4]}>{data=><><Status value={data.status}/><p>{data.message}</p></>}</Section>
         </div>
         <Section title="Recent API requests" query={queries[5]}>{data=><>
