@@ -53,16 +53,23 @@ export async function sweepStaleRunningJobs(timeoutSeconds: number): Promise<num
   const cutoff = new Date(Date.now() - timeoutSeconds * 1000);
   const stale = await prisma.jobLog.findMany({where: {status: {in: ["PENDING", "RUNNING"]}, startedAt: {lt: cutoff}}});
   if (stale.length === 0) return 0;
-  const {scheduledJobsQueue} = await import("./queues");
+  const {scheduledJobsQueue, bulkJobsQueue, bulkJobNames} = await import("./queues");
   const {analysisQueue} = await import("../ai/analysisJobs");
   let count = 0;
   for (const log of stale) {
     let status: "SUCCESS" | "FAILED" = "FAILED";
     let error = "Run has no queue entry. Review partial results before retrying.";
     if (log.taskId) {
-      const queue = log.jobName === "asset_ai_analysis" ? analysisQueue : scheduledJobsQueue;
+      const meta = log.resultSummary;
+      const markedBulk = meta && typeof meta === "object" && !Array.isArray(meta) && meta.queue === "bulk";
+      const queue = log.jobName === "asset_ai_analysis" ? analysisQueue : markedBulk ? bulkJobsQueue : scheduledJobsQueue;
       try {
-        const state = await withDeadline(queue.getJobState(log.taskId));
+        let state = await withDeadline(queue.getJobState(log.taskId));
+        // Older runs live on the scheduled queue. A runner may also have
+        // replaced its summary with progress before its host was interrupted.
+        if (state === "unknown" && !markedBulk && bulkJobNames.has(log.jobName)) {
+          state = await withDeadline(bulkJobsQueue.getJobState(log.taskId));
+        }
         if (state === "completed") status = "SUCCESS";
         else if (state === "failed") error = "The queue recorded a failed run. Review its application logs.";
         else if (state !== "unknown") continue;

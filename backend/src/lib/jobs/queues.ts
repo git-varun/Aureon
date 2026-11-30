@@ -42,4 +42,14 @@ export const SCHEDULED_JOBS_QUEUE_NAME = "q_scheduled_jobs";
 
 export const scheduledJobsQueue = new Queue(SCHEDULED_JOBS_QUEUE_NAME, { connection });
 
+// Only manual jobs with potentially large broker or catalog histories use this
+// slot. Persist the choice on the run; existing queue entries stay put.
+export const BULK_JOBS_QUEUE_NAME = "q_bulk_jobs";
+export const bulkJobsQueue = new Queue(BULK_JOBS_QUEUE_NAME, { connection });
+export const bulkJobNames = new Set([
+  "sync_zerodha", "sync_groww", "sync_binance", "backfill_binance_spot",
+  "backfill_mutual_fund_nav_history", "seed_price_history", "seed_tracked_universes",
+  "discover_asset_catalog", "refresh_market_data",
+]);
+
 export { connection as bullmqConnection };

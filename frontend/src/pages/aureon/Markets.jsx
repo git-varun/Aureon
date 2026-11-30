@@ -273,7 +273,7 @@ export default function Markets() {
                     <p>Last observation: {marketContext?.last_observation ? new Date(marketContext.last_observation).toLocaleString() : 'Unavailable'} · Sources: {marketContext?.sources?.join(', ') || 'None'}</p>
                     <p>{marketContext?.disclosure}</p>
                     {statusError&&<p role="alert">Could not refresh service status. Last loaded values may be older. <button onClick={()=>setContextTick(t=>t+1)}>Retry service status</button></p>}
-                    {serviceStatus && <ul>{serviceStatus.queues?.map(q=><li key={q.name}><strong>{{q_ingestion:'Market data',q_scheduled_jobs:'Background jobs',q_claude_completion:'AI provider',q_ai_analysis:'AI analysis'}[q.name] || 'Background service'}</strong>: {q.status === 'unavailable' ? 'Status unavailable' : q.workers ? 'Online' : 'Offline'} · {q.active ?? '—'} active · {q.waiting ?? '—'} waiting</li>)}</ul>}
+                    {serviceStatus && <ul>{serviceStatus.queues?.map(q=><li key={q.name}><strong>{{q_ingestion:'Market data',q_watchlist_alerts:'Watchlist alerts',q_scheduled_jobs:'Scheduled jobs',q_bulk_jobs:'Bulk jobs',q_claude_completion:'AI provider',q_ai_analysis:'AI analysis'}[q.name] || 'Background service'}</strong>: {q.status === 'unavailable' ? 'Status unavailable' : q.workers ? 'Online' : 'Offline'} · {q.active ?? '—'} active · {q.waiting ?? '—'} waiting</li>)}</ul>}
                 </details>
             </section>
             {/* ── Region strip + clock ──────────────────────────── */}

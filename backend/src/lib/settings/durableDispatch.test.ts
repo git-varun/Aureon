@@ -7,15 +7,20 @@ import {lockPersonalDataWrites} from "./destructiveWrite";
 import { prisma, operationEpoch } from "../../prisma";
 import { dispatchJob, dispatchPortfolioJob } from "./jobDispatch";
 import { requestContext } from "../requestContext";
-import { scheduledJobsQueue, bullmqConnection, SCHEDULED_JOBS_QUEUE_NAME } from "../jobs/queues";
-import { processScheduledJob, startScheduledJobsWorker } from "../../queue";
+import { scheduledJobsQueue, bulkJobsQueue, bullmqConnection, SCHEDULED_JOBS_QUEUE_NAME } from "../jobs/queues";
+import { processScheduledJob, startScheduledJobsWorker, startBulkJobsWorker } from "../../queue";
 import { sweepStaleRunningJobs } from "../jobs/config";
+
+const bulkTask = vi.hoisted(() => vi.fn());
+vi.mock("../../jobs/seedPriceHistory", () => ({seedPriceHistoryTask: bulkTask}));
 
 vi.mock("../jobs/queues", async importOriginal => {
   const actual = await importOriginal<typeof import("../jobs/queues")>();
   const { Queue } = await import("bullmq");
   const name = "dispatch-test-" + crypto.randomUUID();
-  return {...actual, SCHEDULED_JOBS_QUEUE_NAME: name, scheduledJobsQueue: new Queue(name, {connection: actual.bullmqConnection})};
+  const bulkName = name + "-bulk";
+  return {...actual, SCHEDULED_JOBS_QUEUE_NAME: name, scheduledJobsQueue: new Queue(name, {connection: actual.bullmqConnection}),
+    BULK_JOBS_QUEUE_NAME: bulkName, bulkJobsQueue: new Queue(bulkName, {connection:actual.bullmqConnection})};
 });
 
 const run = promisify(execFile);
@@ -36,6 +41,7 @@ afterEach(async () => {
   worker = undefined;
   // This randomly named queue exists only for this test file.
   await scheduledJobsQueue.obliterate({force: true});
+  await bulkJobsQueue.obliterate({force:true});
   await prisma.jobLog.deleteMany({where: {id: {in: [...logs]}}});
   logs.clear();
 });
@@ -43,6 +49,7 @@ afterAll(async () => {
   await prisma.jobConfig.update({where: {jobName: "validate_data_quality"}, data: {lastRunAt: previousRun}});
   await events?.close();
   await scheduledJobsQueue.close();
+  await bulkJobsQueue.close();
 });
 
 async function rememberTask(taskId: string) {
@@ -98,7 +105,8 @@ describe("durable manual dispatch", () => {
     const markets = await Promise.all([dispatchJob("refresh_market_data"), dispatchJob("refresh_market_data")]);
     await rememberTask(markets[0]);
     expect(markets[0]).toBe(markets[1]);
-    expect(await scheduledJobsQueue.getWaitingCount()).toBe(2);
+    expect(await scheduledJobsQueue.getWaitingCount()).toBe(1);
+    expect(await bulkJobsQueue.getWaitingCount()).toBe(1);
   });
 
   it("keeps provider rejection in history and preserves the portfolio ID on a durable backfill", async () => {
@@ -116,10 +124,51 @@ describe("durable manual dispatch", () => {
       await prisma.providerConfig.update({where: {id: config.id}, data: {enabled: true, status: "ACTIVE"}});
       const task = await requestContext.run({requestId}, () => dispatchPortfolioJob("backfill_binance_spot", portfolioId));
       const log = await rememberTask(task);
-      expect(log.resultSummary).toMatchObject({portfolio_id: portfolioId});
-      expect((await scheduledJobsQueue.getJob(task))?.data).toMatchObject({logId: log.id, portfolioId, requestId});
+      expect(log.resultSummary).toMatchObject({portfolio_id: portfolioId,queue:"bulk"});
+      expect((await bulkJobsQueue.getJob(task))?.data).toMatchObject({logId: log.id, portfolioId, requestId});
     } finally {
       await prisma.providerConfig.update({where: {id: config.id}, data: {enabled: config.enabled, status: config.status}});
+    }
+  });
+
+  it("republishes a legacy pending reservation only to its original queue",async()=>{
+    const log=await createLog("refresh_market_data","PENDING");
+    expect(await dispatchJob("refresh_market_data")).toBe(log.taskId);
+    expect(await scheduledJobsQueue.getJob(log.taskId!)).toBeTruthy();
+    expect(await bulkJobsQueue.getJob(log.taskId!)).toBeFalsy();
+  });
+
+  it("runs a scheduled occurrence while the bulk worker is waiting, and retains active bulk logs",async()=>{
+    let release!:()=>void;
+    const wait=new Promise<void>(resolve=>{release=resolve;});
+    bulkTask.mockImplementationOnce(async(logId:number)=>{
+      await wait;
+      await prisma.jobLog.update({where:{id:logId},data:{status:"SUCCESS",endedAt:new Date()}});
+    });
+    const bulkConfig=await prisma.jobConfig.findUniqueOrThrow({where:{jobName:"seed_price_history"}});
+    const periodicConfig=await prisma.jobConfig.findUniqueOrThrow({where:{jobName:"refresh_prices"}});
+    const bulkWorker=startBulkJobsWorker();
+    worker=startScheduledJobsWorker();
+    try {
+      await prisma.jobConfig.update({where:{id:bulkConfig.id},data:{enabled:true}});
+      await prisma.jobConfig.update({where:{id:periodicConfig.id},data:{enabled:false}});
+      const task=await dispatchJob("seed_price_history"),log=await rememberTask(task);
+      await vi.waitFor(()=>expect(bulkTask).toHaveBeenCalledOnce());
+      const first=await scheduledJobsQueue.upsertJobScheduler("fixture-periodic",{every:3600000},{name:"refreshPrices"});
+      await first.waitUntilFinished(events,5000);
+      expect((await rememberTask(first.id!)).status).toBe("SKIPPED");
+      expect(await bulkJobsQueue.getJobState(task)).toBe("active");
+      // A runner can overwrite its original summary with partial progress.
+      const partial=await prisma.jobLog.update({where:{id:log.id},data:{startedAt:new Date(Date.now()-7200000),resultSummary:{processed:1}}});
+      vi.spyOn(prisma.jobLog,"findMany").mockResolvedValueOnce([partial]);
+      await sweepStaleRunningJobs(300);
+      expect((await prisma.jobLog.findUniqueOrThrow({where:{id:log.id}})).status).toBe("RUNNING");
+    }finally{
+      release();
+      await scheduledJobsQueue.removeJobScheduler("fixture-periodic");
+      await bulkWorker.close();
+      await prisma.jobConfig.update({where:{id:periodicConfig.id},data:{enabled:periodicConfig.enabled}});
+      await prisma.jobConfig.update({where:{id:bulkConfig.id},data:{enabled:bulkConfig.enabled}});
     }
   });
 

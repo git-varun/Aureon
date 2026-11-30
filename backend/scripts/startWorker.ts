@@ -5,6 +5,7 @@ import {
   startIngestQuoteWorker,
   startEvaluateWatchlistAlertsWorker,
   startScheduledJobsWorker,
+  startBulkJobsWorker,
   registerSweepStaleJobLogsSchedule,
   registerRefreshTrackedUniverseSchedule,
   registerRefreshMutualFundNavsSchedule,
@@ -41,14 +42,10 @@ alertsWorker.on("failed", (job, err) => {
   logger.error({ job: "evaluateWatchlistAlerts", data: job?.data, err }, "failed");
 });
 
-const scheduledWorker = startScheduledJobsWorker();
-
-scheduledWorker.on("completed", (job) => {
-  logger.info({ job: job.name }, "completed");
-});
-scheduledWorker.on("failed", (job, err) => {
-  logger.error({ job: job?.name, err }, "failed");
-});
+for (const worker of [startScheduledJobsWorker(), startBulkJobsWorker()]) {
+  worker.on("completed", job => logger.info({queue:worker.name, job:job.name}, "completed"));
+  worker.on("failed", (job, err) => logger.error({queue:worker.name, job:job?.name, err}, "failed"));
+}
 
 async function start() {
   await registerSweepStaleJobLogsSchedule();
@@ -80,7 +77,7 @@ async function start() {
     logger.error({ err: e }, "boot-time sweepStaleJobLogsTask failed — the */30 cron sweep still applies");
   }
 
-  logger.info("BullMQ worker listening on q_ingestion, q_watchlist_alerts, q_scheduled_jobs");
+  logger.info("BullMQ worker listening on q_ingestion, q_watchlist_alerts, q_scheduled_jobs, q_bulk_jobs");
   logger.info(
     "Repeatable schedules registered: sweep-stale-job-logs (*/30 * * * * UTC), " +
       "refresh-tracked-universe (0 4 * * * UTC), refresh-mutual-fund-navs (0 23 * * * UTC), " +

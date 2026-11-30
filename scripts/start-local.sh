@@ -31,7 +31,7 @@ fi
 api_up=false; jobs_up=false; ai_up=false; ui_up=false
 if curl --silent --fail http://127.0.0.1:8010/api/v1/health >/dev/null; then
   api_up=true
-  workers="$(bun -e 'const r=await fetch("http://127.0.0.1:8010/api/v1/market/status");if(!r.ok)throw new Error("Cannot inspect local workers");const s=await r.json();const online=n=>s.queues.some(q=>q.name===n&&q.workers>0);console.log([online("q_ingestion")&&online("q_scheduled_jobs")?"jobs":"",online("q_claude_completion")&&online("q_ai_analysis")?"ai":""].join(" "))')"
+  workers="$(bun -e 'const r=await fetch("http://127.0.0.1:8010/api/v1/market/status");if(!r.ok)throw new Error("Cannot inspect local workers");const s=await r.json();const online=n=>s.queues.some(q=>q.name===n&&q.workers>0);console.log([online("q_ingestion")&&online("q_watchlist_alerts")&&online("q_scheduled_jobs")&&online("q_bulk_jobs")?"jobs":"",online("q_claude_completion")&&online("q_ai_analysis")?"ai":""].join(" "))')"
   case " $workers " in *" jobs "*) jobs_up=true;; esac
   case " $workers " in *" ai "*) ai_up=true;; esac
 fi

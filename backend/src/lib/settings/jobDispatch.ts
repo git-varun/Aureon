@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { prisma, operationEpoch } from "../../prisma";
 import { withDeadline } from "../asyncDeadline";
 import { ConflictError, NotFoundError, ConfigurationError, ValidationError, ProviderError } from "../errors";
-import { scheduledJobsQueue } from "../jobs/queues";
+import { scheduledJobsQueue, bulkJobsQueue, bulkJobNames } from "../jobs/queues";
 import { logger } from "../logger";
 import { requestContext } from "../requestContext";
 
@@ -34,6 +34,7 @@ const REQUIRED_PROVIDERS: Record<string, string> = {
 };
 
 async function dispatch(jobName: string, portfolioId?: string): Promise<string> {
+  const bulk = bulkJobNames.has(jobName);
   const epoch = await operationEpoch();
   const newTaskId = randomUUID();
   const originatingRequest = requestContext.getStore()?.requestId;
@@ -54,9 +55,10 @@ async function dispatch(jobName: string, portfolioId?: string): Promise<string> 
     if (active) {
       if (jobName === "refresh_market_data" && active.taskId) {
         const meta = active.resultSummary;
-        const original = meta && typeof meta === "object" && !Array.isArray(meta) && typeof meta.request_id === "string" ? meta.request_id : undefined;
+        const context = meta && typeof meta === "object" && !Array.isArray(meta) ? meta : {};
+        const original = typeof context.request_id === "string" ? context.request_id : undefined;
         return {kind: active.status === "RUNNING" ? "running" as const : "publish" as const,
-          taskId: active.taskId, logId: active.id, requestId: original, epoch: typeof meta === "object" && meta && !Array.isArray(meta) && typeof meta.epoch === "number" ? meta.epoch : 0};
+          taskId: active.taskId, logId: active.id, requestId: original, bulk: context.queue === "bulk", epoch: typeof context.epoch === "number" ? context.epoch : 0};
       }
       throw new ConflictError(`Job '${jobName}' is already queued or running — rejected duplicate dispatch`);
     }
@@ -69,9 +71,9 @@ async function dispatch(jobName: string, portfolioId?: string): Promise<string> 
         return {kind: "rejected" as const, rejection};
       }
     }
-    const meta = {epoch, ...(portfolioId && {portfolio_id: portfolioId}), ...(jobName === "refresh_market_data" && originatingRequest && {request_id: originatingRequest})};
+    const meta = {epoch, ...(bulk && {queue:"bulk"}), ...(portfolioId && {portfolio_id: portfolioId}), ...(jobName === "refresh_market_data" && originatingRequest && {request_id: originatingRequest})};
     const log = await tx.jobLog.create({data: {jobName, taskId: newTaskId, status: "PENDING", resultSummary: meta}});
-    return {kind: "publish" as const, taskId: newTaskId, logId: log.id, requestId: originatingRequest, epoch};
+    return {kind: "publish" as const, taskId: newTaskId, logId: log.id, requestId: originatingRequest, epoch, bulk};
   });
 
   if (reservation.kind === "rejected") throw new ConfigurationError(reservation.rejection);
@@ -81,13 +83,14 @@ async function dispatch(jobName: string, portfolioId?: string): Promise<string> 
   // job ID is atomic, including when the first API process exits before enqueue.
   const data = {logId, portfolioId, requestId, epoch: reservation.epoch};
   const handler = MANUAL_HANDLERS[jobName as keyof typeof MANUAL_HANDLERS];
+  const queue = reservation.bulk ? bulkJobsQueue : scheduledJobsQueue;
   const enqueue = async () => {
     try {
-      await scheduledJobsQueue.add(handler, data, {jobId: taskId, attempts: 1,
+      await queue.add(handler, data, {jobId: taskId, attempts: 1,
         removeOnComplete: {age: 7 * 86400, count: 5000}, removeOnFail: {age: 7 * 86400, count: 5000}});
     } catch (err) {
       // A lost Redis reply can follow a successful enqueue. Verify before marking a run failed.
-      if (await scheduledJobsQueue.getJob(taskId)) return;
+      if (await queue.getJob(taskId)) return;
       await prisma.jobLog.updateMany({where: {id: logId, status: "PENDING"}, data: {
         status: "FAILED", endedAt: new Date(), errorMessage: "The job could not be queued. Retry the dispatch.",
       }});

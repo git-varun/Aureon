@@ -106,7 +106,7 @@ services:
         max-file: "3"
 
   # BullMQ worker for backend's jobs (currently: q_ingestion,
-  # q_watchlist_alerts, q_scheduled_jobs). No repeatable schedule is
+  # q_watchlist_alerts, q_scheduled_jobs, q_bulk_jobs). No repeatable schedule is
   # registered on q_ingestion/q_watchlist_alerts — those only get jobs from
   # backend's own manual trigger scripts or its ingestQuote/
   # refreshTrackedUniverse paths. q_scheduled_jobs carries all of this app's

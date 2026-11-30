@@ -33,6 +33,7 @@ import {
   QUOTES_QUEUE_NAME,
   WATCHLIST_ALERTS_QUEUE_NAME,
   SCHEDULED_JOBS_QUEUE_NAME,
+  BULK_JOBS_QUEUE_NAME,
   scheduledJobsQueue,
   type IngestQuoteJobData,
   type EvaluateWatchlistAlertsJobData,
@@ -306,4 +307,8 @@ export async function processScheduledJob(job: Pick<Job<ScheduledJobData | undef
 
 export function startScheduledJobsWorker(): Worker<ScheduledJobData | undefined, void> {
   return new Worker<ScheduledJobData | undefined, void>(SCHEDULED_JOBS_QUEUE_NAME, processScheduledJob, {connection});
+}
+
+export function startBulkJobsWorker(): Worker<ScheduledJobData | undefined, void> {
+  return new Worker<ScheduledJobData | undefined, void>(BULK_JOBS_QUEUE_NAME, processScheduledJob, {connection});
 }

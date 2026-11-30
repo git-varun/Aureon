@@ -3,7 +3,7 @@ import {logger} from "../logger";
 import {analysisQueue} from "../ai/analysisJobs";
 import {claudeCompletionQueue} from "../ai/providers/claudeQueue";
 import {prisma} from '../../prisma';
-import {quotesQueue,scheduledJobsQueue} from '../jobs/queues';
+import {quotesQueue,watchlistAlertsQueue,scheduledJobsQueue,bulkJobsQueue} from '../jobs/queues';
 import {catalogRegionSql} from './catalog';
 export async function getMarketCoverage(region='ALL') {
   const groups = await prisma.$queryRaw<Array<{category:string|null; count:number; quoted:number; recent:number; latest:Date|null; sources:string[]}>>`
@@ -23,7 +23,7 @@ export async function getMarketCoverage(region='ALL') {
     disclosure:'Coverage describes stored observations, not an exchange-wide live feed. Recent quotes are valid dated observations from the past three days. Stored movers compare rolling 24-hour or prior UTC-date observations and omit unavailable changes.'};
 }
 export async function getMarketServiceStatus(){
- const queues=await Promise.all([quotesQueue,scheduledJobsQueue,claudeCompletionQueue,analysisQueue].map(async q=>{
+ const queues=await Promise.all([quotesQueue,watchlistAlertsQueue,scheduledJobsQueue,bulkJobsQueue,claudeCompletionQueue,analysisQueue].map(async q=>{
    try{const [workers,counts]=await withDeadline(Promise.all([q.getWorkers(),q.getJobCounts('waiting','active','failed')]));return {name:q.name,workers:workers.length,...counts,status:'available'};}
    catch(err){logger.warn({event:'monitoring.queue_unavailable',queue:q.name,err},'Queue diagnostics unavailable');return {name:q.name,workers:null,waiting:null,active:null,failed:null,status:'unavailable'};}
  }));
