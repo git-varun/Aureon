@@ -1,6 +1,7 @@
+import {pruneClosedLogs,LOG_FILE_MB,LOG_ROTATED_FILES} from './logRetention';
 import pino from 'pino';
-import {mkdirSync, openSync, closeSync} from 'node:fs';
-import {resolve, dirname} from 'node:path';
+import {mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
 import {requestContext} from './requestContext';
 
 const sensitiveFields = [
@@ -31,18 +32,21 @@ export const logOptions: pino.LoggerOptions = {
   },
 };
 
-// One append-only structured file per process; console remains readable locally.
+// Rotate each process by size/day; prune bounded inactive history on boot/hourly.
 // Runtime logs are ignored by git. Tests use stdout only.
 let transport: pino.TransportMultiOptions | undefined;
 if (!process.env.VITEST) {
-  const file = resolve(process.env.LOG_DIR || 'logs', `aureon-${process.pid}.jsonl`);
-  mkdirSync(dirname(file), {recursive: true, mode: 0o700});
-  closeSync(openSync(file, 'a', 0o600));
+  const directory=resolve(process.env.LOG_DIR || 'logs');
+  mkdirSync(directory,{recursive:true,mode:0o700});
+  const cleanup=()=>{try{pruneClosedLogs(directory);}catch{process.stderr.write('Aureon log retention cleanup unavailable\n');}};
+  cleanup();
+  setInterval(cleanup,3600000).unref();
+  const file=resolve(directory,`aureon-${process.pid}.jsonl`);
   transport = {targets: [
-    {target: 'pino/file', options: {destination: file}},
-    process.env.NODE_ENV === 'production'
+    {target:'pino-roll',options:{file,size:LOG_FILE_MB,frequency:'daily',limit:{count:LOG_ROTATED_FILES},mode:0o600}},
+    ...(process.env.AUREON_LOG_CONSOLE==='false'?[]:[process.env.NODE_ENV === 'production'
       ? {target: 'pino/file', options: {destination: 1}}
-      : {target: 'pino-pretty', options: {colorize: true, translateTime: 'SYS:HH:MM:ss', ignore: 'pid,hostname'}},
+      : {target: 'pino-pretty', options: {colorize: true, translateTime: 'SYS:HH:MM:ss', ignore: 'pid,hostname'}}]),
   ]};
 }
 export const logger = pino({...logOptions, ...(transport ? {transport} : {})});

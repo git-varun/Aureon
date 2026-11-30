@@ -48,9 +48,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-if [ "$api_up" != true ]; then bun --env-file="$env_file" src/index.ts >"$runtime/logs/api-console.log" 2>&1 & pids+=("$!"); fi
-if [ "$jobs_up" != true ]; then bun --env-file="$env_file" scripts/startWorker.ts >"$runtime/logs/worker-console.log" 2>&1 & pids+=("$!"); fi
-if [ "$ai_up" != true ]; then bun --env-file="$env_file" scripts/startAiWorker.ts >"$runtime/logs/ai-worker-console.log" 2>&1 & pids+=("$!"); fi
+if [ "$api_up" != true ]; then AUREON_LOG_CONSOLE=false bun --env-file="$env_file" src/index.ts >"$runtime/logs/api-console.log" 2>&1 & pids+=("$!"); fi
+if [ "$jobs_up" != true ]; then AUREON_LOG_CONSOLE=false bun --env-file="$env_file" scripts/startWorker.ts >"$runtime/logs/worker-console.log" 2>&1 & pids+=("$!"); fi
+if [ "$ai_up" != true ]; then AUREON_LOG_CONSOLE=false bun --env-file="$env_file" scripts/startAiWorker.ts >"$runtime/logs/ai-worker-console.log" 2>&1 & pids+=("$!"); fi
 if [ "$ui_up" != true ]; then (cd "$root/frontend" && exec bun --bun node_modules/vite/bin/vite.js --host 127.0.0.1 --port 3000) >"$runtime/logs/frontend-console.log" 2>&1 & pids+=("$!"); fi
 ready=false
 for attempt in {1..30}; do

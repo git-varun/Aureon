@@ -42,3 +42,9 @@ The user authorized creating an environment when the previous setup could not be
 The public catalog job completed with 55,594 instrument identities at verification time. Public AAPL search and a real Yahoo quote worked. One public-only AAPL analysis traversed API → Redis → native Claude worker → saved analysis and remained available after restarting all four app processes. No private statement or holding was sent in this check. First-run health may still disclose refresh jobs that have not run; this is separate from database/Redis/worker connectivity.
 
 The startup configuration, key and database are now persistent rather than located in a temporary walkthrough directory. No schema reset, Docker volume change or automatic private-account sync was performed.
+
+## Operational log retention
+
+Structured logs now use the standard [Pino rolling transport](https://github.com/mcollina/pino-roll): rotate daily or at 10 MB, retaining four archives plus the active file per process. Rotation is approximate at write boundaries, so a single oversized log entry can exceed the threshold. Files are mode 0600 under the existing private log directory.
+
+On startup and hourly, inactive Aureon JSONL files older than 14 days are removed; remaining closed-process files have a 200 MiB aggregate budget, newest first. Active processes, symlinks and unrelated files are excluded. PIDs that cannot be checked are conservatively treated as active. This policy bounds normal operational history rather than all files on disk. Existing console/startup diagnostics are separate; the local launcher disables duplicate structured console output, while interactive launches keep it unless `AUREON_LOG_CONSOLE=false` is set. Old private backups, source statements and database records are never log-cleanup targets.
