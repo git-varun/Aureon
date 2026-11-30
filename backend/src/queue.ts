@@ -12,7 +12,7 @@ import {runAssetHistory} from "./lib/market/historyJobs";
 import {refreshThemeAssetsTask} from "./jobs/refreshThemeAssets";
 import {refreshMarketDataTask} from "./jobs/refreshMarketData";
 import { discoverAssetCatalogTask } from "./jobs/discoverAssetCatalog";
-import { prisma } from "./prisma";
+import { prisma, withQueuedEpoch, withOperationEpoch } from "./prisma";
 import { Worker, type Job } from "bullmq";
 import { ingestQuote } from "./jobs/ingestQuote";
 import { evaluateWatchlistAlertsTask } from "./jobs/evaluateWatchlistAlerts";
@@ -47,7 +47,7 @@ export * from "./lib/jobs/queues";
 export function startIngestQuoteWorker(): Worker<IngestQuoteJobData, boolean> {
   return new Worker<IngestQuoteJobData, boolean>(
     QUOTES_QUEUE_NAME,
-    async (job: Job<IngestQuoteJobData>) => ingestQuote(job.data.providerName, job.data.symbol),
+    async (job: Job<IngestQuoteJobData>) => withQueuedEpoch(job.data.epoch, () => ingestQuote(job.data.providerName, job.data.symbol)),
     { connection },
   );
 }
@@ -55,7 +55,7 @@ export function startIngestQuoteWorker(): Worker<IngestQuoteJobData, boolean> {
 export function startEvaluateWatchlistAlertsWorker(): Worker<EvaluateWatchlistAlertsJobData, void> {
   return new Worker<EvaluateWatchlistAlertsJobData, void>(
     WATCHLIST_ALERTS_QUEUE_NAME,
-    async (job: Job<EvaluateWatchlistAlertsJobData>) => evaluateWatchlistAlertsTask(job.data.symbol),
+    async (job: Job<EvaluateWatchlistAlertsJobData>) => withQueuedEpoch(job.data.epoch, () => evaluateWatchlistAlertsTask(job.data.symbol)),
     { connection },
   );
 }
@@ -195,7 +195,7 @@ export async function registerGenerateSnapshotHistorySchedule(): Promise<void> {
   );
 }
 
-interface ScheduledJobData { logId?: number; symbol?: string; assetId?: string; requestId?: string; portfolioId?: string }
+interface ScheduledJobData { epoch?: number; logId?: number; symbol?: string; assetId?: string; requestId?: string; portfolioId?: string }
 type HandlerName = (typeof MANUAL_HANDLERS)[keyof typeof MANUAL_HANDLERS] | "refreshThemeAssets" | "assetPriceHistory";
 type Handler = (logId: number | null, data?: ScheduledJobData) => Promise<void>;
 function requiredLogId(logId: number | null): number {
@@ -283,7 +283,11 @@ export async function processScheduledJob(job: Pick<Job<ScheduledJobData | undef
         logger.error({event: "job.handler_missing", job: job.name, job_id: job.id}, "No scheduled job handler registered");
         throw new Error("Unknown scheduled job handler");
       }
-      await SCHEDULED_JOB_HANDLERS[job.name as HandlerName](logId, job.data);
+      const run = () => SCHEDULED_JOB_HANDLERS[job.name as HandlerName](logId, job.data);
+      // Periodic payloads contain no evidence. Read current state when the
+      // occurrence runs; manual and child jobs retain their producer's epoch.
+      if (job.repeatJobKey && job.data?.logId == null) await withOperationEpoch(run);
+      else await withQueuedEpoch(job.data?.epoch, run);
     } catch (err) {
       // Covers failures before a runner enters its lifecycle wrapper. Guard the
       // update so richer terminal information already recorded by the runner survives.

@@ -1,3 +1,4 @@
+import {withOperationEpoch} from "../prisma";
 import {recordApiRequest} from './monitoring/apiActivity';
 import {randomUUID} from 'node:crypto';
 import type {RequestHandler} from 'express';
@@ -61,4 +62,10 @@ export const localApiSecurity: RequestHandler = (req, res, next) => {
     return;
   }
   next();
+};
+
+// Dependency diagnostics must still respond when PostgreSQL is offline.
+export const requestOperation: RequestHandler = (req, _res, next) => {
+  if (req.method === "GET" && ["/health", "/health/score", "/monitoring/dependencies", "/monitoring/health/aggregate", "/monitoring/api-activity"].includes(req.path)) return next();
+  return withOperationEpoch(next);
 };

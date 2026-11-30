@@ -1,3 +1,5 @@
+import {currentOperationEpoch} from "../../prisma";
+import {ConflictError} from "../errors";
 import {Prisma} from '../../generated/prisma';
 
 // Fixed identifiers only. Shared by reset and personal-data restore; never accept
@@ -12,9 +14,12 @@ const PERSONAL_TABLES=[
   'system.user_preferences','system.users','watchlist.watchlist_symbols','watchlist.watchlists',
 ].sort();
 
-/** First SQL inside the destructive transaction. This serializes committed
- * writes; it does not fence a provider result computed before the operation. */
+/** First SQL inside the destructive transaction. Acquire the epoch before the tables, in the same order as writers. */
 export async function lockPersonalDataWrites(tx:Prisma.TransactionClient):Promise<void>{
   await tx.$executeRaw`SET LOCAL lock_timeout = '5s'`;
+  const expected = currentOperationEpoch();
+  const changed = await tx.$executeRaw`UPDATE system.personal_data_epoch SET epoch = epoch + 1
+    WHERE singleton AND (${expected ?? null}::integer IS NULL OR epoch = ${expected ?? null})`;
+  if (!changed) throw new ConflictError("Personal data changed. Review the backup or reset and try again.");
   await tx.$executeRaw(Prisma.sql`LOCK TABLE ${Prisma.join(PERSONAL_TABLES.map(name=>Prisma.raw(name)),', ')} IN EXCLUSIVE MODE`);
 }

@@ -1,3 +1,4 @@
+import {epochCacheKey} from "../../prisma";
 import Redis from "ioredis";
 import { logger } from "../logger";
 
@@ -19,7 +20,7 @@ export async function releaseResetLock(token: string): Promise<void> {
 }
 
 function backupReceiptKey(): string {
-  return "backup:receipt";
+  return epochCacheKey("backup:receipt");
 }
 
 /** Port of store_backup_receipt — best-effort, swallows Redis errors like

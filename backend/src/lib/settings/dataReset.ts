@@ -1,7 +1,7 @@
 import {lockPersonalDataWrites} from "./destructiveWrite";
 import {logger} from "../logger";
 import { v4 as uuidv4 } from "uuid";
-import { prisma } from "../../prisma";
+import { prisma, recoveryDatabase } from "../../prisma";
 import type { Prisma } from "../../generated/prisma";
 import { ValidationError } from "../errors";
 import { logAuditAction } from "../audit";
@@ -169,7 +169,7 @@ export async function runReset(scopes: string[], ownerId: string, actorId: strin
     // the very end of reset() (data_reset.py:132-139) with no intermediate
     // commits between scopes.
     let affectedPortfolios:string[]=[];
-    const result=await prisma.$transaction(async (tx) => {
+    const result=await recoveryDatabase(prisma).$transaction(async (tx) => {
       await lockPersonalDataWrites(tx);
       if(scopes.includes("portfolio")||scopes.includes("recommendation_history"))affectedPortfolios=(await tx.portfolio.findMany({select:{id:true}})).map(p=>p.id);
       const results: Record<string, unknown> = {};

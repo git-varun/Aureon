@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { prisma } from "../../prisma";
+import { prisma, operationEpoch } from "../../prisma";
 import { withDeadline } from "../asyncDeadline";
 import { ConflictError, NotFoundError, ConfigurationError, ValidationError, ProviderError } from "../errors";
 import { scheduledJobsQueue } from "../jobs/queues";
@@ -34,6 +34,7 @@ const REQUIRED_PROVIDERS: Record<string, string> = {
 };
 
 async function dispatch(jobName: string, portfolioId?: string): Promise<string> {
+  const epoch = await operationEpoch();
   const newTaskId = randomUUID();
   const originatingRequest = requestContext.getStore()?.requestId;
   const reservation = await prisma.$transaction(async tx => {
@@ -55,7 +56,7 @@ async function dispatch(jobName: string, portfolioId?: string): Promise<string> 
         const meta = active.resultSummary;
         const original = meta && typeof meta === "object" && !Array.isArray(meta) && typeof meta.request_id === "string" ? meta.request_id : undefined;
         return {kind: active.status === "RUNNING" ? "running" as const : "publish" as const,
-          taskId: active.taskId, logId: active.id, requestId: original};
+          taskId: active.taskId, logId: active.id, requestId: original, epoch: typeof meta === "object" && meta && !Array.isArray(meta) && typeof meta.epoch === "number" ? meta.epoch : 0};
       }
       throw new ConflictError(`Job '${jobName}' is already queued or running — rejected duplicate dispatch`);
     }
@@ -68,10 +69,9 @@ async function dispatch(jobName: string, portfolioId?: string): Promise<string> 
         return {kind: "rejected" as const, rejection};
       }
     }
-    const meta = portfolioId ? {portfolio_id: portfolioId}
-      : jobName === "refresh_market_data" && originatingRequest ? {request_id: originatingRequest} : undefined;
+    const meta = {epoch, ...(portfolioId && {portfolio_id: portfolioId}), ...(jobName === "refresh_market_data" && originatingRequest && {request_id: originatingRequest})};
     const log = await tx.jobLog.create({data: {jobName, taskId: newTaskId, status: "PENDING", resultSummary: meta}});
-    return {kind: "publish" as const, taskId: newTaskId, logId: log.id, requestId: originatingRequest};
+    return {kind: "publish" as const, taskId: newTaskId, logId: log.id, requestId: originatingRequest, epoch};
   });
 
   if (reservation.kind === "rejected") throw new ConfigurationError(reservation.rejection);
@@ -79,7 +79,7 @@ async function dispatch(jobName: string, portfolioId?: string): Promise<string> 
   if (reservation.kind === "running") return taskId; // A worker has already claimed the durable log.
   // Coalescing callers can safely publish the same PENDING reservation. BullMQ's
   // job ID is atomic, including when the first API process exits before enqueue.
-  const data = {logId, portfolioId, requestId};
+  const data = {logId, portfolioId, requestId, epoch: reservation.epoch};
   const handler = MANUAL_HANDLERS[jobName as keyof typeof MANUAL_HANDLERS];
   const enqueue = async () => {
     try {

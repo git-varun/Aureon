@@ -1,3 +1,4 @@
+import {operationEpoch} from "../../prisma";
 import {requestContext} from "../../lib/requestContext";
 import {objectBody} from "../../lib/validation";
 import {createResearchBasket} from "../../lib/market/createBasket";
@@ -38,7 +39,7 @@ themesRouter.post("/themes/:themeId/refresh", async (req,res)=>{
  const active=await prisma.jobLog.findFirst({where:{jobName:"refresh_theme_assets",status:{in:["PENDING","RUNNING"]},resultSummary:{path:["theme_id"],equals:theme.id},startedAt:{gte:new Date(Date.now()-7200000)}}});
  if(active?.taskId){res.status(202).json({task_id:active.taskId,job_name:"refresh_theme_assets"});return;}
  const taskId=uuid();const log=await prisma.jobLog.create({data:{jobName:"refresh_theme_assets",taskId,status:"PENDING",resultSummary:{theme_id:theme.id,total:theme.symbols.length,processed:0}}});
- try{await scheduledJobsQueue.add("refreshThemeAssets",{logId:log.id,requestId:requestContext.getStore()?.requestId},{jobId:taskId});}catch(e){await prisma.jobLog.update({where:{id:log.id},data:{status:"FAILED",errorMessage:String(e),endedAt:new Date()}});throw e;}
+ try{await scheduledJobsQueue.add("refreshThemeAssets",{epoch: await operationEpoch(), logId:log.id,requestId:requestContext.getStore()?.requestId},{jobId:taskId});}catch(e){await prisma.jobLog.update({where:{id:log.id},data:{status:"FAILED",errorMessage:String(e),endedAt:new Date()}});throw e;}
  res.status(202).json({task_id:taskId,job_name:"refresh_theme_assets"});
 });
 themesRouter.get("/themes/:themeId/recommendations",async(req,res)=>{

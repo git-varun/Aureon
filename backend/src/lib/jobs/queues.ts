@@ -18,6 +18,7 @@ export const QUOTES_QUEUE_NAME = "q_ingestion";
 export const quotesQueue = new Queue(QUOTES_QUEUE_NAME, { connection });
 
 export interface IngestQuoteJobData {
+  epoch?: number;
   providerName: string;
   symbol: string;
 }
@@ -30,6 +31,7 @@ export const WATCHLIST_ALERTS_QUEUE_NAME = "q_watchlist_alerts";
 export const watchlistAlertsQueue = new Queue(WATCHLIST_ALERTS_QUEUE_NAME, { connection });
 
 export interface EvaluateWatchlistAlertsJobData {
+  epoch?: number;
   symbol: string;
 }
 

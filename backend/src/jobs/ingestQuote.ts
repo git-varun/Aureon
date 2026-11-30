@@ -1,3 +1,4 @@
+import {operationEpoch} from "../prisma";
 import { prisma } from "../prisma";
 import { ProviderError } from "../lib/errors";
 import { QUOTE_FALLBACK_CANDIDATES, isNonUsExchangeSymbol, yahooCanServeCryptoSymbol } from "../lib/marketProviders/routing";
@@ -126,7 +127,7 @@ export async function ingestQuote(providerName: string, symbol: string): Promise
     const assetId = await saveQuote(usedProvider, quote);
 
 
-    await watchlistAlertsQueue.add("evaluateWatchlistAlerts", { symbol });
+    await watchlistAlertsQueue.add("evaluateWatchlistAlerts", {epoch: await operationEpoch(),  symbol });
 
     // Downstream evaluation chain, gated on held (not merely watchlisted) —
     // deliberately outside the outer try/catch's failure-attribution path:

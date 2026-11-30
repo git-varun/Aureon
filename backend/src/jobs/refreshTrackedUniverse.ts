@@ -1,3 +1,4 @@
+import {operationEpoch} from "../prisma";
 import { prisma } from "../prisma";
 import { ProviderError } from "../lib/errors";
 import { skipQuoteIngestion, resolveQuoteProvider } from "../lib/marketProviders/routing";
@@ -67,7 +68,7 @@ async function refreshTrackedCryptoBulk(symbols: string[]): Promise<void> {
     const quote: NormalizedQuote = { symbol, provider: "coingecko", timestamp: data.timestamp, retrievedAt:new Date(), priceKind:"quote", price: data.price, volume: data.volume, currency: "USD" };
     const assetId = await saveQuote("coingecko", quote);
     await prisma.$transaction((tx) => recordPriceHistory(tx, assetId, symbol, data.price, data.timestamp));
-    await watchlistAlertsQueue.add("evaluateWatchlistAlerts", { symbol });
+    await watchlistAlertsQueue.add("evaluateWatchlistAlerts", {epoch: await operationEpoch(),  symbol });
     quoted += 1;
   }
 
@@ -111,7 +112,7 @@ async function refreshTrackedUniverse(): Promise<void> {
     if (assetClass === "crypto" || assetClass === "stablecoin") continue;
     if (skipQuoteIngestion(symbol, assetClass)) continue;
     const providerName = resolveQuoteProvider(symbol, assetClass);
-    await quotesQueue.add("ingestQuote", { providerName, symbol });
+    await quotesQueue.add("ingestQuote", {epoch: await operationEpoch(),  providerName, symbol });
   }
 }
 

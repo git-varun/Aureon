@@ -3,7 +3,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { QueueEvents, Worker } from "bullmq";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { prisma } from "../../prisma";
+import {lockPersonalDataWrites} from "./destructiveWrite";
+import { prisma, operationEpoch } from "../../prisma";
 import { dispatchJob, dispatchPortfolioJob } from "./jobDispatch";
 import { requestContext } from "../requestContext";
 import { scheduledJobsQueue, bullmqConnection, SCHEDULED_JOBS_QUEUE_NAME } from "../jobs/queues";
@@ -119,6 +120,19 @@ describe("durable manual dispatch", () => {
       expect((await scheduledJobsQueue.getJob(task))?.data).toMatchObject({logId: log.id, portfolioId, requestId});
     } finally {
       await prisma.providerConfig.update({where: {id: config.id}, data: {enabled: config.enabled, status: config.status}});
+    }
+  });
+
+  it("rejects a queued legacy or old-epoch backfill before loading broker credentials",async()=>{
+    const epoch=await operationEpoch();
+    await prisma.$transaction(lockPersonalDataWrites);
+    for(const suppliedEpoch of [undefined,epoch]){
+      const log=await createLog("backfill_binance_spot","PENDING");
+      const portfolioId=randomUUID();
+      await expect(processScheduledJob({name:"backfillBinanceSpot",id:log.taskId!,repeatJobKey:undefined,
+        data:{epoch:suppliedEpoch,logId:log.id,portfolioId}})).rejects.toThrow("Personal data changed");
+      expect((await prisma.jobLog.findUniqueOrThrow({where:{id:log.id}})).status).toBe("FAILED");
+      expect(await prisma.binance_backfill_progress.count({where:{portfolio_id:portfolioId}})).toBe(0);
     }
   });
 

@@ -3,7 +3,7 @@ import {parseApiDate} from "../../lib/validation";
 import {portfolioMetadata} from "../../lib/portfolioMetadata";
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
-import { prisma } from "../../prisma";
+import { prisma, recoveryDatabase } from "../../prisma";
 import { DEFAULT_USER_ID } from "../../lib/users";
 import { storeBackupReceipt } from "../../lib/settings/resetRedis";
 import { RequestValidationError } from "../../lib/errors";
@@ -103,7 +103,7 @@ backupRouter.post("/restore", upload.single("file"), async (req, res) => {
   let watchlistsCount = 0;
   const portfolioIdsTouched = new Set<string>();
 
-  await prisma.$transaction(async (tx) => {
+  await recoveryDatabase(prisma).$transaction(async (tx) => {
     await lockPersonalDataWrites(tx);
     const targets=await preflightLegacy(tx,data);
     await tx.user.upsert({where:{id:user.id},update:{},create:{id:user.id,email:"local@aureon.app",isActive:true,createdAt:new Date(),updatedAt:new Date()}});

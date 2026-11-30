@@ -1,3 +1,4 @@
+import {withOperationEpoch, currentOperationEpoch} from "../../prisma";
 import {requestContext} from "../requestContext";
 import { getJob, markJobRan, logJobStart, logJobEnd } from "./config";
 import { isResetInProgress } from "../marketProviders/redisRateLimit";
@@ -13,6 +14,8 @@ export async function wrapJobExecution<T>(
   logId: number | null,
   fn: () => Promise<T>,
 ): Promise<void> {
+  // Direct CLI triggers share the same operation boundary as workers.
+  if (currentOperationEpoch() === undefined) return withOperationEpoch(() => wrapJobExecution(jobName, logId, fn));
   if (await isResetInProgress()) {
     logger.warn({ job: jobName }, "job skipped — data reset in progress");
     if (logId != null) await logJobEnd(logId, "SKIPPED", {error: "Data reset in progress"});

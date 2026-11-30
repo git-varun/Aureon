@@ -1,3 +1,4 @@
+import {operationEpoch,withQueuedEpoch} from "../../../prisma";
 import {logger} from "../../logger";
 import {requestContext} from "../../requestContext";
 import { randomUUID } from "node:crypto";
@@ -7,7 +8,7 @@ import { ProviderError, RateLimitError, ConfigurationError } from "../../errors"
 import { claudeCliFetch, type ClaudeImage } from "./claudeCli";
 import type { FetchUsage } from "./gemini";
 
-interface Completion { requestId?:string; prompt: string; jsonMode: boolean; schema?: Record<string, unknown>; images?:ClaudeImage[] }
+interface Completion { epoch?: number; requestId?:string; prompt: string; jsonMode: boolean; schema?: Record<string, unknown>; images?:ClaudeImage[] }
 const name = "q_claude_completion";
 export const claudeCompletionQueue = new Queue<Completion>(name, { connection: bullmqConnection });
 let events: QueueEvents | undefined;
@@ -23,7 +24,7 @@ export async function queuedClaudeCompletion(prompt: string, jsonMode: boolean, 
   if (!(await claudeCompletionQueue.getWorkers()).length) {
     throw new ProviderError("Claude AI worker is offline. Run bun run worker:ai on the Mac where Claude is logged in.");
   }
-  const job = await claudeCompletionQueue.add("completion", { prompt, jsonMode, schema, images,requestId:requestContext.getStore()?.requestId }, { jobId: randomUUID(), attempts: 1, removeOnComplete: images?.length ? true : { age: 3600, count: 100 }, removeOnFail: images?.length ? true : { age: 3600, count: 100 } });
+  const job = await claudeCompletionQueue.add("completion", { epoch: await operationEpoch(), prompt, jsonMode, schema, images,requestId:requestContext.getStore()?.requestId }, { jobId: randomUUID(), attempts: 1, removeOnComplete: images?.length ? true : { age: 3600, count: 100 }, removeOnFail: images?.length ? true : { age: 3600, count: 100 } });
   logger.info({event:"ai.provider_queued",job_id:job.id,provider:"claude_cli"},"Claude request queued");
   try {
     // Bound queue/event waiting as well as the CLI subprocess. A lost
@@ -47,7 +48,7 @@ export async function queuedClaudeCompletion(prompt: string, jsonMode: boolean, 
   }
 }
 export function startClaudeCompletionWorker() {
-  return new Worker<Completion>(name, job => requestContext.run({requestId:job.data.requestId,jobId:job.id},()=>job.data.images?.length ? claudeCliFetch(job.data.prompt, job.data.jsonMode, job.data.schema, job.data.images) : claudeCliFetch(job.data.prompt, job.data.jsonMode, job.data.schema)), { connection: bullmqConnection, concurrency: 1 });
+  return new Worker<Completion>(name, job => withQueuedEpoch(job.data.epoch, () => requestContext.run({requestId:job.data.requestId,jobId:job.id},()=>job.data.images?.length ? claudeCliFetch(job.data.prompt, job.data.jsonMode, job.data.schema, job.data.images) : claudeCliFetch(job.data.prompt, job.data.jsonMode, job.data.schema))), { connection: bullmqConnection, concurrency: 1 });
 }
 export async function aiProviderStatus() {
   const provider = process.env.AI_PROVIDER ?? "claude_cli";

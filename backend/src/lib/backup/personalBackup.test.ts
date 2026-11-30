@@ -152,7 +152,7 @@ it("downloads v4 and validates the actual multipart preview and confirmation aga
   // Route singletons are bound only to the disposable fixture. Receipts and
   // cache invalidation are separately tested Redis operations.
   await restorePersonalBackup(destination,await exportPersonalBackup(source),true);
-  vi.doMock("../../prisma",()=>({prisma:destination}));
+  vi.doMock("../../prisma",async(importOriginal)=>({...await importOriginal<typeof import("../../prisma")>(),prisma:destination}));
   vi.doMock("../settings/resetRedis",()=>({storeBackupReceipt:vi.fn()}));
   vi.doMock("../portfolioCache",()=>({invalidatePortfolioCaches:vi.fn()}));
   const {backupRouter}=await import("../../routes/portfolio/backup");

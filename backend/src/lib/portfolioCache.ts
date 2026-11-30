@@ -1,3 +1,4 @@
+import {epochCacheKey} from "../prisma";
 import Redis from "ioredis";
 import { logger } from "./logger";
 
@@ -12,30 +13,30 @@ redis.on("error", (err) => logger.error({ err }, "portfolioCache: redis connecti
 // since Node's writes need to invalidate the SAME keys Python's read path
 // (get_cached_portfolio_snapshot / get_cached_intelligence_*) checks.
 function getPortfolioSnapshotKey(portfolioId: string): string {
-  return `portfolio:snapshot:v2:${portfolioId}`;
+  return epochCacheKey(`portfolio:snapshot:v2:${portfolioId}`);
 }
 
 function getIntelligencePortfolioKey(portfolioId: string): string {
-  return `intelligence:portfolio:${portfolioId}`;
+  return epochCacheKey(`intelligence:portfolio:${portfolioId}`);
 }
 
 function getIntelligenceHealthKey(portfolioId: string): string {
-  return `intelligence:health:${portfolioId}`;
+  return epochCacheKey(`intelligence:health:${portfolioId}`);
 }
 
 function getIntelligenceRecommendationsKey(portfolioId: string): string {
-  return `intelligence:recommendations:${portfolioId}`;
+  return epochCacheKey(`intelligence:recommendations:${portfolioId}`);
 }
 
 function getIntelligenceOutcomesKey(portfolioId: string): string {
-  return `intelligence:outcomes:${portfolioId}`;
+  return epochCacheKey(`intelligence:outcomes:${portfolioId}`);
 }
 
 // Matches Python's RECOMMENDATIONS_CACHE_KEY = "global" in
 // app/modules/ai/services/recommendation.py — recommendations are global,
 // not portfolio-scoped, so there's a single fixed cache key.
 function getOrgRecommendationsKey(orgId: string): string {
-  return `recommendation:org:${orgId}`;
+  return epochCacheKey(`recommendation:org:${orgId}`);
 }
 
 /** Port of app/core/redis.py cache_portfolio_snapshot. Same key/900s TTL as

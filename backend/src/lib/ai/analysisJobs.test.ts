@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { prisma } from "../../prisma";
+import {lockPersonalDataWrites} from "../settings/destructiveWrite";
+import { prisma, operationEpoch } from "../../prisma";
 import { bullmqConnection } from "../jobs/queues";
 const { generate } = vi.hoisted(() => ({ generate: vi.fn() }));
 vi.mock("./aiService", () => ({ generateAssetAnalysis: generate }));
@@ -24,7 +25,7 @@ describe("durable analysis lifecycle", () => {
   });
   afterEach(async () => {
     await analysisQueue.obliterate({ force: true });
-    await bullmqConnection.del(`ai:active:all:${symbol}`);
+    await bullmqConnection.del(`epoch:${await operationEpoch()}:ai:active:all:${symbol}`);
     await prisma.ai_briefings.deleteMany({ where: { symbol } });
     await prisma.ai_generations.deleteMany({ where: { provider: "test", feature_name: "single" } });
     await prisma.latestQuote.deleteMany({ where: { symbol } });
@@ -69,6 +70,46 @@ describe("durable analysis lifecycle", () => {
     await prisma.ai_briefings.create({data:{id:validId,briefing_type:'single',symbol,model_used:'test',content:{scope:'all',fingerprint:'fixture',result:{take:'Valid saved answer',generation_id:randomUUID(),generated_at:now.toISOString(),model:'test'}},created_at:now,updated_at:now}});
     await prisma.ai_briefings.create({data:{id:invalidId,briefing_type:'single',symbol,model_used:'test',content:{scope:'all',result:{invalid:true}},created_at:new Date(now.getTime()+1000),updated_at:now}});
     const result=await getAssetAnalysisState(symbol,null);expect(result.data?.take).toBe('Valid saved answer');expect(result.warnings).toContainEqual({record_id:invalidId,code:'SAVED_ANALYSIS_SCHEMA_MISMATCH'});expect(await prisma.ai_briefings.count({where:{symbol}})).toBe(2);expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("keeps case-distinct canonical symbols in separate active-job keys",async()=>{
+    const lower = symbol.toLowerCase(),other = randomUUID(),now = new Date(),epoch = await operationEpoch();
+    await prisma.asset.create({data:{id:other,symbol:lower,name:"Case fixture",assetClass:"crypto",createdAt:now,updatedAt:now}});
+    const paused=await worker.isPaused();
+    if(!paused)await worker.pause();
+    try{
+      const first=await startAssetAnalysis(symbol,null,null);
+      const second=await startAssetAnalysis(lower,null,null);
+      expect(first.job_id).not.toBe(second.job_id);
+      expect((await getAssetAnalysisState(symbol,null)).job_id).toBe(first.job_id);
+      expect((await getAssetAnalysisState(lower,null)).job_id).toBe(second.job_id);
+      await (await analysisQueue.getJob(first.job_id!))!.remove();await (await analysisQueue.getJob(second.job_id!))!.remove();
+    }finally{
+      if(!paused)worker.resume();
+      await bullmqConnection.del(`epoch:${epoch}:ai:active:all:${lower}`);
+      await prisma.asset.delete({where:{id:other}});
+    }
+  });
+
+  it("discards late provider output and hides old job results after reset",async()=>{
+    let finish!:()=>void;
+    const wait=new Promise<void>(resolve=>{finish=resolve;});
+    const complete=generate.getMockImplementation()!;
+    generate.mockImplementationOnce(async()=>{await wait;return complete();});
+    const previous=await operationEpoch();
+    try{
+      const first=await startAssetAnalysis(symbol,null,null);
+      await vi.waitFor(()=>expect(generate).toHaveBeenCalledOnce());
+      await prisma.$transaction(lockPersonalDataWrites);
+      finish();
+      await vi.waitFor(async()=>expect(await (await analysisQueue.getJob(first.job_id!))!.getState()).toBe("failed"));
+      expect(await prisma.ai_briefings.count({where:{symbol}})).toBe(0);
+      expect(await prisma.ai_generations.count({where:{provider:"test",feature_name:"single"}})).toBe(0);
+      await expect(getAnalysisJob(first.job_id!)).rejects.toThrow("not found");
+      expect((await getAssetAnalysisState(symbol,null)).status).toBe("empty");
+    }finally{
+      finish();await bullmqConnection.del(`epoch:${previous}:ai:active:all:${symbol}`);
+    }
   });
 
   it('stores an explicit format version and retries unsupported matching-fingerprint history',async()=>{

@@ -1,3 +1,4 @@
+import {epochCacheKey} from "../../prisma";
 import Redis from "ioredis";
 import {logger} from "../logger";
 
@@ -50,7 +51,7 @@ export async function isProviderCoolingDown(providerName: string): Promise<boole
 }
 
 export function getQuoteCacheKey(symbol: string): string {
-  return `market:quote:${symbol.toUpperCase().trim()}`;
+  return epochCacheKey(`market:quote:${symbol.toUpperCase().trim()}`);
 }
 
 export async function invalidateQuoteCache(symbol: string): Promise<void> {
@@ -96,7 +97,7 @@ export async function isResetInProgress(): Promise<boolean> {
 }
 
 function getAssetSnapshotKey(assetId: string): string {
-  return `market:snapshot:${assetId}`;
+  return epochCacheKey(`market:snapshot:${assetId}`);
 }
 
 /** Port of get_cached_asset_snapshot. Nothing in this backend writes this
@@ -117,7 +118,7 @@ export async function getCachedAssetSnapshot(assetId: string): Promise<Record<st
 }
 
 function getAssetFeaturesKey(assetId: string): string {
-  return `market:features:${assetId}`;
+  return epochCacheKey(`market:features:${assetId}`);
 }
 
 /** Port of get_cached_asset_features. Same not-yet-written-to caveat as

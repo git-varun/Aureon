@@ -1,3 +1,4 @@
+import {operationEpoch} from "../prisma";
 import { QueueEvents } from "bullmq";
 import { bullmqConnection, QUOTES_QUEUE_NAME } from "../lib/jobs/queues";
 import { ProviderError } from "../lib/errors";
@@ -54,7 +55,7 @@ export async function refreshAllQuotes(): Promise<Record<string,unknown>> {
   for (const { symbol, assetClass } of assets) {
     if (skipQuoteIngestion(symbol, assetClass)) continue;
     const providerName = resolveQuoteProvider(symbol, assetClass);
-    const task = await quotesQueue.add("ingestQuote", { providerName, symbol });
+    const task = await quotesQueue.add("ingestQuote", {epoch: await operationEpoch(),  providerName, symbol });
     tasks.push(task);
     enqueued++;
   }

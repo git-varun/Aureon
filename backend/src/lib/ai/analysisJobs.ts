@@ -3,7 +3,7 @@ import {requestContext} from "../requestContext";
 import { resolveAssetIdentity } from "../market/assetIdentity";
 import { createHash } from "node:crypto";
 import { Queue, Worker, type Job } from "bullmq";
-import { prisma } from "../../prisma";
+import { prisma, operationEpoch, withQueuedEpoch } from "../../prisma";
 import { bullmqConnection } from "../jobs/queues";
 import { NotFoundError } from "../errors";
 import { buildAssetEvidence, type AssetEvidence } from "./assetEvidence";
@@ -11,7 +11,7 @@ import { ANALYSIS_VERSION, savedAnalysisSchema } from "./analysisContract";
 import { generateAssetAnalysis } from "./aiService";
 
 const QUEUE_NAME = "q_ai_analysis";
-interface AnalysisJob { requestId?:string; evidence: AssetEvidence; userId: string | null; fingerprint: string }
+interface AnalysisJob { epoch?: number; requestId?:string; evidence: AssetEvidence; userId: string | null; fingerprint: string }
 export const analysisQueue = new Queue<AnalysisJob>(QUEUE_NAME, { connection: bullmqConnection });
 
 function scopeWhere(symbol: string, portfolioId: string | null) {
@@ -36,11 +36,11 @@ export async function getSavedAssetAnalysis(symbol: string, portfolioId: string 
   return {status:history.length?'completed':rows.length?'unavailable':'empty',data:history[0]??null,history,job_id:null,error:null,warnings};
 }
 
-function activeKey(symbol: string, portfolioId: string | null) { return `ai:active:${portfolioId ?? "all"}:${symbol.toUpperCase().trim()}`; }
+function activeKey(epoch: number, symbol: string, portfolioId: string | null) { return `epoch:${epoch}:ai:active:${portfolioId ?? "all"}:${symbol.trim()}`; }
 export async function getAssetAnalysisState(symbol: string, portfolioId: string | null) {
   symbol = (await resolveAssetIdentity(symbol)).symbol;
   const saved = await getSavedAssetAnalysis(symbol, portfolioId);
-  const id = await bullmqConnection.get(activeKey(symbol, portfolioId));
+  const id = await bullmqConnection.get(activeKey(await operationEpoch(), symbol, portfolioId));
   if (!id) return saved;
   const job = await analysisQueue.getJob(id);
   if (!job) return saved;
@@ -49,8 +49,9 @@ export async function getAssetAnalysisState(symbol: string, portfolioId: string 
 }
 
 export async function startAssetAnalysis(symbol: string, portfolioId: string | null, userId: string | null) {
+  const epoch = await operationEpoch();
   const evidence = await buildAssetEvidence(symbol, portfolioId);
-  const fingerprint = createHash("sha256").update(JSON.stringify({ version: ANALYSIS_VERSION, provider: process.env.AI_PROVIDER ?? "claude_cli", model: process.env.CLAUDE_MODEL ?? "default", evidence })).digest("hex");
+  const fingerprint = createHash("sha256").update(JSON.stringify({ epoch, version: ANALYSIS_VERSION, provider: process.env.AI_PROVIDER ?? "claude_cli", model: process.env.CLAUDE_MODEL ?? "default", evidence })).digest("hex");
   const saved = await getSavedAssetAnalysis(evidence.asset.symbol, portfolioId);
   if (saved.data?.fingerprint === fingerprint) return saved;
   const existing = await analysisQueue.getJob(fingerprint);
@@ -58,16 +59,16 @@ export async function startAssetAnalysis(symbol: string, portfolioId: string | n
   // The log must exist before a fast worker can consume the job.
   const log=await prisma.jobLog.create({data:{jobName:"asset_ai_analysis",taskId:fingerprint,status:"PENDING",resultSummary:{symbol:evidence.asset.symbol,portfolio_id:portfolioId}}});
   let job;
-  try {job=await analysisQueue.add("assetAnalysis",{evidence,userId,fingerprint,requestId:requestContext.getStore()?.requestId},{jobId:fingerprint,attempts:1,removeOnComplete:{age:604800,count:1000},removeOnFail:{age:604800,count:1000}});}
+  try {job=await analysisQueue.add("assetAnalysis",{epoch,evidence,userId,fingerprint,requestId:requestContext.getStore()?.requestId},{jobId:fingerprint,attempts:1,removeOnComplete:{age:604800,count:1000},removeOnFail:{age:604800,count:1000}});}
   catch(e){await prisma.jobLog.update({where:{id:log.id},data:{status:"FAILED",endedAt:new Date(),errorMessage:String(e)}});throw e;}
   logger.info({event:"ai.analysis_queued",job_id:job.id},"Asset analysis queued");
-  await bullmqConnection.set(activeKey(evidence.asset.symbol, portfolioId), job.id!, "EX", 604800);
+  await bullmqConnection.set(activeKey(epoch, evidence.asset.symbol, portfolioId), job.id!, "EX", 604800);
   return getAnalysisJob(job.id!);
 }
 
 export async function getAnalysisJob(id: string) {
   const job = await analysisQueue.getJob(id);
-  if (!job) throw new NotFoundError("AI analysis job not found");
+  if (!job || (job.data.epoch ?? 0) !== await operationEpoch()) throw new NotFoundError("AI analysis job not found");
   const state = await job.getState();
   if(state === "completed" || state === "failed")await prisma.jobLog.updateMany({where:{taskId:id,status:{in:["PENDING","RUNNING"]}},data:{status:state === "completed"?"SUCCESS":"FAILED",endedAt:new Date(),errorMessage:state === "failed"?job.failedReason || "AI failed":null}});
   const status = state === "completed" ? "completed" : state === "failed" ? "failed" : state === "active" ? "running" : "queued";
@@ -80,6 +81,7 @@ export function startAnalysisWorker() {
   const {evidence,userId,fingerprint}=job.data;
   await prisma.jobLog.updateMany({where:{taskId:job.id!,status:"PENDING"},data:{status:"RUNNING"}});
   try {
+   return await withQueuedEpoch(job.data.epoch,async()=>{
    const prior=await prisma.ai_briefings.findFirst({where:{briefing_type:"single",symbol:evidence.asset.symbol,content:{path:["fingerprint"],equals:fingerprint}}});
    if(prior && readSavedAnalysis(prior.content).data){await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"SUCCESS",endedAt:new Date()}});return(prior.content as {result:unknown}).result;}
    const result=await generateAssetAnalysis(evidence,userId);
@@ -89,6 +91,7 @@ export function startAnalysisWorker() {
    await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"SUCCESS",endedAt:now,resultSummary:{symbol:evidence.asset.symbol,generation_id:String(result.generation_id),model:generation.model}}});
    logger.info({event:"ai.analysis_completed",generation_id:String(result.generation_id)},"Asset analysis saved");
    return data;
+   });
   }catch(e){logger.warn({event:"ai.analysis_failed",err:e},"Asset analysis failed");await prisma.jobLog.updateMany({where:{taskId:job.id!,status:{in:["PENDING","RUNNING"]}},data:{status:"FAILED",endedAt:new Date(),errorMessage:e instanceof Error?e.message:"AI failed"}});throw e;}
  }),{connection:bullmqConnection,concurrency:1});
 }

@@ -1,3 +1,4 @@
+import {recoveryDatabase} from "../../prisma";
 import { Prisma, type PrismaClient } from "../../generated/prisma";
 import { ConflictError, RequestValidationError } from "../errors";
 import { lockPersonalDataWrites } from "../settings/destructiveWrite";
@@ -44,7 +45,7 @@ function exportScope(section: string) {
   }
 }
 export async function exportPersonalBackup(db: PrismaClient): Promise<Bundle> {
-  return db.$transaction(async tx=>{
+  return recoveryDatabase(db).$transaction(async tx=>{
     await tx.$executeRaw`SET TRANSACTION READ ONLY`;
     const sections: Sections = {};
     for(const t of TABLES) {
@@ -92,7 +93,7 @@ function isPortfolioChild(t: Table) { return t.sqlName.startsWith("portfolio.") 
 
 export async function restorePersonalBackup(db: PrismaClient,data:unknown,confirm:boolean) {
   const s=validateBundle(data).sections;
-  return db.$transaction(async tx=>{
+  return recoveryDatabase(db).$transaction(async tx=>{
     if(confirm) await lockPersonalDataWrites(tx);
     else await tx.$executeRaw`SET TRANSACTION READ ONLY`;
     for(const t of TABLES) await preflight(tx,t,s[t.section]);

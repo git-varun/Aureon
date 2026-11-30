@@ -1,6 +1,6 @@
 import "dotenv/config";
 import express from "express";
-import {requestLogging,rememberRouteMount,localApiSecurity} from "./lib/httpMiddleware";
+import {requestLogging,rememberRouteMount,localApiSecurity,requestOperation} from "./lib/httpMiddleware";
 import Redis from "ioredis";
 import { logger } from "./lib/logger";
 import { portfolioRouter } from "./routes/portfolio";
@@ -29,6 +29,7 @@ const port = process.env.PORT ?? 8010;
 app.disable('x-powered-by');
 app.use(requestLogging);
 app.use(localApiSecurity);
+app.use("/api/v1", requestOperation);
 app.use(express.json({limit:'1mb'}));
 app.use("/api/v1/portfolio", rememberRouteMount, portfolioRouter);
 app.use("/api/v1", rememberRouteMount, marketAssetsRouter);
