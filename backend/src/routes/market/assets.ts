@@ -1,7 +1,7 @@
 import {logger} from "../../lib/logger";
 import {calculateAtr} from "../../lib/market/technicalCalculations";
 import {inferCurrency} from "../../lib/currency";
-import {computeDayPct} from "../../lib/marketProviders/sectors";
+import {comparisonBasis,readDayChanges} from "../../lib/market/dayChange";
 import {saveQuote} from "../../lib/jobs/ingestionRepo";
 import {Router} from "express";
 import {resolveAssetIdentity} from "../../lib/market/assetIdentity";
@@ -45,8 +45,6 @@ assetsRouter.get("/assets/batch", async (req, res) => {
 assetsRouter.get("/assets/:symbol/quote", async (req, res) => {
   const identity = await resolveAssetIdentity(req.params.symbol);
   const symbol = identity.symbol;
-  let quote = await prisma.latestQuote.findUnique({ where: { symbol } });
-  let price = quote ? Number(quote.price) : null;
 
   const fundamentals = await prisma.assetFundamentals.findUnique({where: {assetId: identity.id}});
   const asset = identity;
@@ -59,11 +57,11 @@ assetsRouter.get("/assets/:symbol/quote", async (req, res) => {
   if (session?.price != null) {
     if(session.last_updated) {
       await saveQuote("yahoo",{symbol,provider:"yahoo",price:session.price,currency:session.currency,volume:session.volume,timestamp:new Date(session.last_updated)});
-      quote = await prisma.latestQuote.findUnique({where:{symbol}});
-      price = quote ? Number(quote.price) : null;
     }
   }
-  if(session?.last_updated && quote && new Date(session.last_updated).toISOString().slice(0,10) !== quote.updatedAt.toISOString().slice(0,10)) session = null;
+  const quote=(await readDayChanges([symbol])).get(symbol)!;
+  const price=quote.quote_price;
+  if(session?.last_updated && new Date(session.last_updated).toISOString().slice(0,10) !== quote.quote_as_of?.toISOString().slice(0,10)) session = null;
   const latestAsset = await prisma.asset.findUnique({where:{id:identity.id}});
   const provenance = (latestAsset?.metadata as Record<string,unknown> | null)?.market_observation as Record<string,unknown> | undefined;
   res.json({
@@ -71,18 +69,20 @@ assetsRouter.get("/assets/:symbol/quote", async (req, res) => {
     asset_id: identity.id,
     price,
     last_price: price,
-    day_change_pct: await computeDayPct(identity.id),
+    day_change_pct:quote.change_fraction,
+    day_change_basis:comparisonBasis(quote),
     open: session?.open ?? null,
-    previous_close: session?.previous_close ?? null,
+    previous_close:quote.prior_price,
+    session_previous_close:session?.previous_close??null,
     high: session?.high ?? null,
     low: session?.low ?? null,
     high_52w: fundamentals?.high52w == null ? null : Number(fundamentals.high52w),
     low_52w: fundamentals?.low52w == null ? null : Number(fundamentals.low52w),
     volume: quote?.volume == null ? session?.volume ?? null : Number(quote.volume),
-    source: quote?.provider ?? null,
+    source: quote.quote_source ?? null,
     currency: session?.currency ?? inferCurrency(identity.assetClass,symbol,identity.metadata),
-    last_updated: quote?.provider?.endsWith('_import') ? null : quote?.updatedAt ? toPythonIsoString(quote.updatedAt) : null,
-    timestamp_basis: quote?.provider?.endsWith('_import') ? 'Undated import; observation time unknown' : provenance?.timestamp_basis ?? 'provider_observation',
+    last_updated: quote.quote_source?.endsWith('_import') ? null : quote.quote_as_of ? toPythonIsoString(quote.quote_as_of) : null,
+    timestamp_basis: quote.quote_source?.endsWith('_import') ? 'Undated import; observation time unknown' : provenance?.timestamp_basis ?? 'provider_observation',
     retrieved_at: provenance?.retrieved_at ?? null,
     price_kind: provenance?.price_kind ?? null,
     session_as_of: session?.last_updated ?? null,

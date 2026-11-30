@@ -68,7 +68,7 @@ describe('market query scope and fan-out',()=>{
   it('filters constituents in SQL and preserves unavailable day comparisons',async()=>{
     const {result:detail,reads}=await countReads(()=>getSectorDetail(sector.toLowerCase()));
     expect(reads).toBe(1);
-    expect(detail.constituents).toEqual([
+    expect(detail.constituents).toMatchObject([
       {symbol:symbols[0],name:symbols[0],price:120,dayPct:0.2},
       {symbol:symbols[1],name:symbols[1],price:120,dayPct:null},
       {symbol:symbols[2],name:symbols[2],price:null,dayPct:null},

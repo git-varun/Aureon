@@ -3,7 +3,7 @@ import {resolveAssetIdentities,resolveAssetIdentity} from "./assetIdentity";
 import type {Prisma} from "../../generated/prisma";
 import {prisma} from "../../prisma";
 import {NotFoundError, ValidationError} from "../errors";
-import {computeDayPct} from "../marketProviders/sectors";
+import {comparisonBasis,readDayChanges} from "./dayChange";
 import {classify} from "./classify";
 import {inferCurrency} from "../currency";
 import {pyRound} from "./round";
@@ -147,6 +147,7 @@ export interface BatchAssetOut {
   name: string;
   price: number | null;
   dayPct: number | null;
+  day_change_basis: ReturnType<typeof comparisonBasis> | null;
   class: string;
   sector: string;
 }
@@ -169,18 +170,17 @@ export async function getBatch(symbolsRaw: string[]): Promise<Record<string, Bat
     return [asset];
   });
   const [quotes, snapshots] = await Promise.all([
-    prisma.latestQuote.findMany({where:{symbol:{in:assets.map(a=>a.symbol)}}}),
+    readDayChanges(assets.map(a=>a.symbol)),
     prisma.assetSnapshot.findMany({where:{assetId:{in:assets.map(a=>a.id)}}}),
   ]);
-  const quotesBySymbol = new Map(quotes.map(q=>[q.symbol,q]));
   const snapshotsByAssetId = new Map(snapshots.map((s) => [s.assetId, s]));
 
   const results: Record<string, BatchResult> = {};
   for (const symbol of symbols) {
     const identity = identities.get(symbol);
     const assetRow = identity && !(identity instanceof Error) ? identity : null;
-    const quote = assetRow && quotesBySymbol.get(assetRow.symbol);
-    const price = quote && quote.price !== null && Number(quote.price) !== 0 ? Number(quote.price) : null;
+    const quote = assetRow && quotes.get(assetRow.symbol);
+    const price = quote?.quote_price ?? null;
 
     let assetOut: BatchAssetOut | null = null;
     if (assetRow !== null) {
@@ -190,7 +190,8 @@ export async function getBatch(symbolsRaw: string[]): Promise<Record<string, Bat
         sym: assetRow.symbol,
         name: assetRow.name,
         price,
-        dayPct: quote ? await computeDayPct(quote.assetId) : null,
+        dayPct: quote?.change_fraction ?? null,
+        day_change_basis:quote ? comparisonBasis(quote) : null,
         class: classify(assetRow.assetClass, assetRow.symbol),
         sector,
       };
@@ -218,7 +219,7 @@ export async function getBatch(symbolsRaw: string[]): Promise<Record<string, Bat
 export async function getAureonAsset(tickerRaw: string, portfolioId: string | null): Promise<Record<string, unknown>> {
   const asset=await resolveAssetIdentity(tickerRaw);
   const ticker=asset.symbol;
-  const quote=await prisma.latestQuote.findUnique({where:{symbol:ticker}});
+  const quote=(await readDayChanges([ticker])).get(ticker)!;
   const name = asset ? asset.name : ticker;
   const assetClass = asset ? asset.assetClass : "equity";
   // Port of Python's `metadata.get("sector") if isinstance(metadata, dict)
@@ -233,7 +234,7 @@ export async function getAureonAsset(tickerRaw: string, portfolioId: string | nu
     : "General";
 
   const snap = await prisma.assetSnapshot.findUnique({where:{assetId:asset.id}});
-  const price = quote?.price != null ? Number(quote.price) : null;
+  const price = quote.quote_price;
 
   // Combined view across a symbol's Position rows (e.g. Binance
   // wallet="spot" + wallet="earn" sharing one symbol) — weighted-average
@@ -269,7 +270,8 @@ export async function getAureonAsset(tickerRaw: string, portfolioId: string | nu
     currentPrice: price,
     cost,
     qty,
-    dayPct: null,
+    dayPct:quote.change_fraction,
+    day_change_basis:comparisonBasis(quote),
     marketCap: snap && snap.marketCap !== null ? Number(snap.marketCap) : null,
     peRatio: snap && snap.peRatio !== null ? Number(snap.peRatio) : null,
     rsi: snap && snap.rsi !== null ? Number(snap.rsi) : null,

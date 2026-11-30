@@ -1,3 +1,4 @@
+import {lockLedgerImport} from "../../lib/importers/ledgerImportLock";
 import { Router } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "../../prisma";
@@ -85,6 +86,7 @@ transactionsRouter.post("/:id/transactions", async (req, res) => {
   const transactionType = (body.transaction_type as string).toUpperCase().trim();
 
   const txn = await prisma.$transaction(async (tx) => {
+    await lockLedgerImport(tx,req.params.id);
     const {id:assetId,symbol} = await ensureAssetWithSnapshot(tx, body.symbol as string);
     const created = await tx.transaction.create({
       data: {
@@ -224,14 +226,12 @@ transactionsRouter.put("/:id/transactions/:txnId", async (req, res) => {
   const validationError = validateUpdateBody(body);
   if (validationError) throw new RequestValidationError(validationError);
 
-  const existing = await prisma.transaction.findUnique({ where: { id: req.params.txnId } });
-  if (!existing) throw new NotFoundError("Transaction not found");
-  if (existing.portfolioId !== req.params.id) throw new NotFoundError("Transaction not found in this portfolio");
-  if (isAuthoritativeTransaction(existing)) throw new ConflictError("Source transaction is read-only. Reconcile corrections against the source statement or broker.");
-
-  const oldSymbol = existing.symbol;
-
   const updated = await prisma.$transaction(async (tx) => {
+    await lockLedgerImport(tx,req.params.id);
+    const existing = await tx.transaction.findUnique({where:{id:req.params.txnId}});
+    if(!existing || existing.portfolioId!==req.params.id)throw new NotFoundError("Transaction not found in this portfolio");
+    if(isAuthoritativeTransaction(existing))throw new ConflictError("Source transaction is read-only. Reconcile corrections against the source statement or broker.");
+    const oldSymbol=existing.symbol;
     const data: Record<string, unknown> = { updatedAt: new Date() };
     if (typeof body.symbol === "string") {
       const asset=await ensureAssetWithSnapshot(tx,body.symbol);
@@ -262,7 +262,7 @@ transactionsRouter.put("/:id/transactions/:txnId", async (req, res) => {
     }
     return saved;
   });
-  await invalidatePortfolioCaches(existing.portfolioId);
+  await invalidatePortfolioCaches(req.params.id);
 
   res.json(serializeTransaction(updated, null));
 });
@@ -271,17 +271,16 @@ transactionsRouter.put("/:id/transactions/:txnId", async (req, res) => {
 transactionsRouter.delete("/:id/transactions/:txnId", async (req, res) => {
   requireUuidParam(req.params.id, "portfolio_id");
   requireUuidParam(req.params.txnId, "txn_id");
-  const existing = await prisma.transaction.findUnique({ where: { id: req.params.txnId } });
-  if (!existing) throw new NotFoundError("Transaction not found");
-  if (existing.portfolioId !== req.params.id) throw new NotFoundError("Transaction not found in this portfolio");
-  if (isAuthoritativeTransaction(existing)) throw new ConflictError("Source transaction is read-only. Reconcile corrections against the source statement or broker.");
-
   const deleted = await prisma.$transaction(async (tx) => {
+    await lockLedgerImport(tx,req.params.id);
+    const existing=await tx.transaction.findUnique({where:{id:req.params.txnId}});
+    if(!existing || existing.portfolioId!==req.params.id)throw new NotFoundError("Transaction not found in this portfolio");
+    if(isAuthoritativeTransaction(existing))throw new ConflictError("Source transaction is read-only. Reconcile corrections against the source statement or broker.");
     await tx.transaction.delete({ where: { id: existing.id } });
     await recalculatePosition(tx, existing.portfolioId, existing.symbol);
     return true;
   });
-  await invalidatePortfolioCaches(existing.portfolioId);
+  await invalidatePortfolioCaches(req.params.id);
 
   res.json({ success: deleted });
 });

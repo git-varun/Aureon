@@ -1,3 +1,6 @@
+import {lockLedgerImport} from "../../lib/importers/ledgerImportLock";
+import {ensureAssetExists} from "../../lib/assets";
+import {recalculatePosition} from "../../lib/positions";
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import express from 'express';
 import type {Server} from 'node:http';
@@ -89,5 +92,31 @@ it('records case-sensitive catalog identities and recalculates each exact ledger
   await prisma.position.deleteMany({where:{portfolioId,symbol:{in:symbols}}});
   await prisma.assetSnapshot.deleteMany({where:{assetId:{in:assets}}});
   await prisma.asset.deleteMany({where:{id:{in:assets}}});
+ }
+});
+
+
+it('rechecks a manual transaction after a concurrent ledger rebuild before deleting its new symbol',async()=>{
+ const symbols=['LOCKA','LOCKB'].map(p=>p+randomUUID().slice(0,8).toUpperCase()+'.NS');
+ let release!:()=>void,entered!:()=>void;
+ const blocked=new Promise<void>(r=>{release=r;}),ready=new Promise<void>(r=>{entered=r;});
+ const row=await (await fetch(base,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol:symbols[0],transaction_type:'BUY',quantity:1,price:10,transaction_date:'2026-01-01'})})).json() as {id:string};
+ const writer=prisma.$transaction(async tx=>{
+  await lockLedgerImport(tx,portfolioId);
+  const assetId=await ensureAssetExists(tx,symbols[1]);
+  await tx.transaction.update({where:{id:row.id},data:{symbol:symbols[1],assetId}});
+  for(const sym of symbols)await recalculatePosition(tx,portfolioId,sym);
+  entered();await blocked;
+ },{timeout:10000});
+ try{
+  await ready;
+  let finished=false;const deletion=fetch(`${base}/${row.id}`,{method:'DELETE'}).then(response=>{finished=true;return response;});
+  await new Promise(r=>setTimeout(r,50));expect(finished).toBe(false);
+  release();await writer;expect((await deletion).status).toBe(200);
+  expect(await prisma.position.count({where:{portfolioId,symbol:{in:symbols}}})).toBe(0);
+ }finally{
+  release();await writer;
+  await prisma.transaction.deleteMany({where:{portfolioId,symbol:{in:symbols}}});await prisma.position.deleteMany({where:{portfolioId,symbol:{in:symbols}}});
+  const assets=await prisma.asset.findMany({where:{symbol:{in:symbols}},select:{id:true}});await prisma.assetSnapshot.deleteMany({where:{assetId:{in:assets.map(a=>a.id)}}});await prisma.asset.deleteMany({where:{symbol:{in:symbols}}});
  }
 });

@@ -1,10 +1,10 @@
 import {ensureRegionalCatalog} from "./regionalCatalog";
 import {SEED_UNIVERSES} from "./seedUniverses";
 import {getUSMovers} from "../marketProviders/usMovers";
-import { getCatalogPage } from "./catalog";
+import {catalogRegionSql, getCatalogPage } from "./catalog";
 import { prisma } from "../../prisma";
 import { NotFoundError } from "../errors";
-import { computeDayPct } from "../marketProviders/sectors";
+import {comparisonBasis,dayChangeColumns,dayChangeJoin,readDayChanges,type ComparisonRow} from "./dayChange";
 import { getCachedAssetSnapshot, getCachedAssetFeatures } from "../marketProviders/redisRateLimit";
 import { inferExchangeRegion } from "../currency";
 import { classify } from "./classify";
@@ -57,6 +57,7 @@ export async function getAssetFeatures(assetId: string): Promise<Record<string, 
 }
 
 export interface IndexOut {
+  day_change_basis:ReturnType<typeof comparisonBasis>;
   symbol?: string;
   sym: string;
   region: string;
@@ -66,22 +67,15 @@ export interface IndexOut {
 
 /** Port of MarketService.get_indices. */
 export async function getIndices(): Promise<IndexOut[]> {
-  const results: IndexOut[] = [];
-  for (const { symbol, displayName, region } of INDEX_META) {
-    const quote = await prisma.latestQuote.findUnique({ where: { symbol } });
-    if (!quote) continue; // not yet ingested — skip rather than fabricate
-    results.push({
-      symbol,
-      sym: displayName,
-      region,
-      value: Number(quote.price),
-      dayPct: await computeDayPct(quote.assetId),
-    });
-  }
-  return results;
+  const quotes = await readDayChanges(INDEX_META.map(index=>index.symbol));
+  return INDEX_META.flatMap(({symbol,displayName,region})=>{
+    const quote=quotes.get(symbol);
+    return quote?.quote_price==null?[]:[{symbol,sym:displayName,region,value:quote.quote_price,dayPct:quote.change_fraction,day_change_basis:comparisonBasis(quote)}];
+  });
 }
 
 export interface MoverOut {
+  day_change_basis:Omit<ReturnType<typeof comparisonBasis>,"interval"> & {interval:ComparisonRow["comparison_interval"] | "provider_reported"};
   source?: string|null;
   as_of?: string;
   sym: string;
@@ -96,41 +90,18 @@ export interface MoverOut {
 
 /** Port of MarketService.get_movers. */
 export async function getMovers(region = "ALL"): Promise<{ gainers: MoverOut[]; losers: MoverOut[]; coverage:{source:string;as_of:string|null;warning:string|null} }> {
-  // Resolve the previous trading-day sample in one indexed lateral join.
-  // Quote prices and timestamps come from the same snapshot; stale or
-  // missing comparisons never become synthetic zero-percent movers.
-  const rows = await prisma.$queryRaw<Array<{
-    symbol: string; name: string; assetClass: string; metadata: unknown;
-    price: unknown; previous: unknown; updatedAt: Date; provider: string | null;
-  }>>`
-    SELECT a.symbol, a.name, a.asset_class AS "assetClass", a.metadata,
-           q.price, prior.price AS previous, q.updated_at AS "updatedAt", q.provider
-    FROM market.assets a
-    JOIN market.latest_quotes q ON q.asset_id = a.id
-    JOIN LATERAL (
-      SELECT h.price FROM market.price_history h
-      WHERE h.asset_id = a.id AND h.timestamp < CASE
-        WHEN a.asset_class IN ('crypto', 'stablecoin') THEN q.updated_at - interval '24 hours'
-        ELSE date_trunc('day', q.updated_at) END
-        AND h.price > 0 AND h.price <> 'NaN'::numeric
-      ORDER BY h.timestamp DESC LIMIT 1
-    ) prior ON true
-    WHERE a.asset_class IN ('equity', 'etf', 'crypto', 'stablecoin')
-      AND q.price > 0 AND q.price <> 'NaN'::numeric
-      AND q.updated_at >= NOW() - interval '7 days'
-  `;
-  const scored = rows.flatMap(row => {
-    const location = inferExchangeRegion(row.symbol);
-    if (region !== "ALL" && location.region !== region) return [];
-    const price = Number(row.price), previous = Number(row.previous);
-    if (!Number.isFinite(price) || !Number.isFinite(previous) || previous <= 0) return [];
+  const rows = await prisma.$queryRaw<Array<ComparisonRow & {symbol:string;name:string;assetClass:string;metadata:unknown;region:string}>>`
+    SELECT a.symbol,a.name,a.asset_class AS "assetClass",a.metadata,${catalogRegionSql} AS region,${dayChangeColumns}
+    FROM market.assets a JOIN market.latest_quotes q ON q.symbol=a.symbol
+    ${dayChangeJoin}
+    WHERE a.asset_class IN ('equity','etf','crypto','stablecoin','crypto_futures') AND prior.price IS NOT NULL
+      AND (${region}='ALL' OR ${catalogRegionSql}=${region})`;
+  const scored = rows.map(row => {
     const metadata = isPlainObject(row.metadata) ? row.metadata : {};
-    return [{sym: row.symbol, name: row.name, price, dayPct: (price - previous) / previous,
-      ex: typeof metadata.exchange === "string" ? metadata.exchange : location.exchange,
-      region: location.region, class: classify(row.assetClass, row.symbol),
-      sector: typeof metadata.sector === "string" ? metadata.sector : SYMBOL_SECTOR_MAP[row.symbol] ?? "General",
-      as_of: row.updatedAt.toISOString(), source: row.provider,
-    }];
+    return {sym:row.symbol,name:row.name,price:row.quote_price!,dayPct:row.change_fraction,
+      ex:typeof metadata.exchange==="string"?metadata.exchange:inferExchangeRegion(row.symbol).exchange,
+      region:row.region,class:classify(row.assetClass,row.symbol),sector:typeof metadata.sector==="string"?metadata.sector:SYMBOL_SECTOR_MAP[row.symbol]??"General",
+      as_of:row.quote_as_of!.toISOString(),source:row.quote_source,day_change_basis:comparisonBasis(row)};
   });
   const snapshot=region==="US"||region==="ALL"?await getUSMovers():null;
   const merged=new Map(scored.map(a=>[a.sym,a as MoverOut]));
@@ -139,7 +110,7 @@ export async function getMovers(region = "ALL"): Promise<{ gainers: MoverOut[]; 
   return {
     gainers: ranked.filter(a => a.dayPct != null && a.dayPct > 0).sort((a,b)=>b.dayPct!-a.dayPct!).slice(0,5),
     losers: ranked.filter(a => a.dayPct != null && a.dayPct < 0).sort((a,b)=>a.dayPct!-b.dayPct!).slice(0,5),
-    coverage:{source:snapshot?.rows.length?"Yahoo predefined US screening snapshots plus stored observations":"Stored observations with prior trading-day comparisons",as_of:ranked.map(a=>a.as_of||"").sort().at(-1)||null,warning:snapshot?.warning||null},
+    coverage:{source:snapshot?.rows.length?"Yahoo predefined US screening snapshots plus stored observations":"Stored observations with rolling 24-hour or prior UTC-date comparisons",as_of:ranked.map(a=>a.as_of||"").sort().at(-1)||null,warning:snapshot?.warning||null},
   };
 }
 
@@ -148,6 +119,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 export interface SearchResultOut {
+  day_change_basis:ReturnType<typeof comparisonBasis>;
   currency?: string;
   price_as_of?: string|null;
   quote_source?: string|null;

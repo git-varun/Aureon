@@ -18,7 +18,7 @@ export type Scope = (typeof SCOPES)[number];
 const RESET_LOCK_TTL_SECONDS = 120;
 const RESET_TRANSACTION_TIMEOUT_MS = 30_000; // multiple scopes, each with cascading deletes — raise Prisma's 5s default
 const FUTURES_POSITIONS_WARNING =
-  "Futures positions have no backing transaction ledger — they cannot be restored from backup. Recovery is re-syncing Binance (credentials survive the reset).";
+  "Version 4 backups preserve recorded futures position snapshots. Older ledger-only backups cannot recover position-only equity; live balances require a fresh broker sync.";
 
 function validateScopes(scopes: string[]): asserts scopes is Scope[] {
   const unknown = scopes.filter((s) => !(SCOPES as readonly string[]).includes(s));

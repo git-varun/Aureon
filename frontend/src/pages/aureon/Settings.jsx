@@ -249,11 +249,11 @@ function ExportSection() {
         setExporting(true);
         setStatus('loading'); setStatusMsg('Preparing export…');
         try {
-            await apiService.exportBackupJSON();
+            const {filename} = await apiService.exportBackupForReset();
             const now = new Date().toISOString();
             localStorage.setItem('aureon.lastBackup', now);
             setLastBackup(now);
-            setStatus('success'); setStatusMsg(`Export downloaded — aureon-${now.slice(0, 10)}.json`);
+            setStatus('success'); setStatusMsg(`Download started — ${filename}`);
             setTimeout(() => { setStatus('idle'); setStatusMsg(''); }, 4000);
         } catch (e) {
             setStatus('error'); setStatusMsg(e?.response?.data?.detail || e.message || 'Export failed');
@@ -268,7 +268,7 @@ function ExportSection() {
                 <SettingSectionHead
                     icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>}
                     title="Export"
-                    desc="Download a full JSON backup of your portfolio — assets, transactions, valuations, and ledger entries"
+                    desc="Download personal portfolios, recorded valuations, statement review evidence, AI history, watchlists and settings. Includes asset snapshots linked to personal records. Credentials, raw documents, public price series and operational records are excluded."
                 />
                 <SettingStatus state={status} msg={statusMsg}/>
 
@@ -286,7 +286,7 @@ function ExportSection() {
                         {exporting && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" style={{animation: 'spin 1s linear infinite'}}><circle cx="12" cy="12" r="9" strokeDasharray="40 80"/></svg>}
                         {exporting ? 'Exporting…' : 'Export JSON backup'}
                     </button>
-                    <span style={{fontSize: 11.5, color: 'var(--ink-40)'}}>JSON · Full portfolio · All assets</span>
+                    <span style={{fontSize: 11.5, color: 'var(--ink-40)'}}>JSON · 25 MiB limit</span>
                 </div>
             </div>
         </section>
@@ -318,6 +318,11 @@ function RestoreSection() {
             setStep('error');
             return;
         }
+        if (selectedFile.size > 25 * 1024 * 1024) {
+            setImportError('The JSON backup must be 25 MiB or smaller.');
+            setStep('error');
+            return;
+        }
         setFile(selectedFile); setStep('validating'); setImportError(null);
         try {
             const text = await selectedFile.text();
@@ -334,6 +339,7 @@ function RestoreSection() {
                 return;
             }
             setSummary({
+                warnings: res.warnings ?? [],
                 transactions: res.transactions_count ?? 0,
                 portfolios: res.portfolios_count ?? 0,
                 watchlists: res.watchlists_count ?? 0,
@@ -342,6 +348,7 @@ function RestoreSection() {
                 market_themes: res.market_themes_count ?? 0,
                 portfoliosToReplace: res.portfolios_to_replace ?? [],
                 existingTransactionsToDelete: res.existing_transactions_to_delete ?? 0,
+                existingTransactions: (res.portfolios_to_replace ?? []).reduce((count, portfolio) => count + portfolio.existing_transactions_count, 0),
             });
             setStep('preview');
         } catch (e) {
@@ -358,7 +365,7 @@ function RestoreSection() {
             setStep('success');
             setTimeout(() => window.location.reload(), 2200);
         } catch (e) {
-            setImportError(e?.response?.data?.detail || e.message || 'Restore failed. Your data was not modified.');
+            setImportError(e?.response?.data?.detail || e.message || 'Restore request failed. Preview the file again to check the destination.');
             setStep('error');
         }
     };
@@ -386,7 +393,7 @@ function RestoreSection() {
                             onClick={() => fileInputRef.current?.click()}
                             style={{marginBottom: 12, border: `1px dashed ${dragOver ? 'rgba(201,168,106,0.45)' : 'rgba(255,255,255,0.09)'}`, borderRadius: 10, padding: '28px 20px', textAlign: 'center', background: dragOver ? 'rgba(201,168,106,0.04)' : 'rgba(255,255,255,0.01)', cursor: 'pointer', transition: 'all 140ms'}}>
                             <div style={{fontSize: 13, color: 'var(--ink-20)', fontWeight: 500, marginBottom: 4}}>{dragOver ? 'Drop to upload' : 'Upload a backup file'}</div>
-                            <div style={{fontSize: 11.5, color: 'var(--ink-40)', marginBottom: 12}}>Accepts .json exports from any Aureon account</div>
+                            <div style={{fontSize: 11.5, color: 'var(--ink-40)', marginBottom: 12}}>Aureon version 3 or 4 JSON backup · 25 MiB limit</div>
                             <label style={{cursor: 'pointer'}}>
                                 <input ref={fileInputRef} type="file" accept=".json" onChange={e => { const f = e.target.files[0]; if (f) processFile(f); }} style={{display: 'none'}}/>
                                 <span className="du3-cta" style={{display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 14px', fontSize: 12.5}}>↑ Choose file</span>
@@ -424,19 +431,9 @@ function RestoreSection() {
                             ))}
                         </div>
                         <div style={{padding: '12px 14px', borderRadius: 8, background: 'rgba(209,107,107,0.08)', border: '1px solid rgba(209,107,107,0.22)', fontSize: 12.5, color: 'var(--crimson-300)', lineHeight: 1.55}}>
-                            <strong style={{display: 'block', marginBottom: 4, color: 'var(--crimson-500)'}}>
-                                {summary.existingTransactionsToDelete > 0
-                                    ? `This replaces transactions & positions for ${summary.portfoliosToReplace.length} portfolio${summary.portfoliosToReplace.length === 1 ? '' : 's'}.`
-                                    : 'This adds transactions & positions — no existing ones will be deleted.'}
-                            </strong>
-                            {summary.existingTransactionsToDelete > 0 ? (
-                                <>
-                                    {summary.existingTransactionsToDelete} existing transaction{summary.existingTransactionsToDelete === 1 ? '' : 's'} will be deleted and replaced with {summary.transactions} from this file, across: {summary.portfoliosToReplace.map(p => p.name || 'current portfolio').join(', ')}. This can't be undone.
-                                </>
-                            ) : (
-                                <>{summary.transactions} transaction{summary.transactions === 1 ? '' : 's'} will be inserted for {summary.portfoliosToReplace.map(p => p.name || 'current portfolio').join(', ')}.</>
-                            )}
-                            {' '}Recommendations, AI history, watchlists, and theme data are always added to what you have — restoring the same file twice won't duplicate those.
+                            {summary.portfoliosToReplace.length > 0 && <p>Portfolio records in this file will be restored for {summary.portfoliosToReplace.map(p => p.name).join(', ')}. Existing ledger entries: {summary.existingTransactions}. Incoming ledger entries: {summary.transactions}. Entries to remove: {summary.existingTransactionsToDelete}.</p>}
+                            {fileMeta?.version === '4.0.0' && <p>Positions, wallet balances, valuations, import records and ledger history are replaced for matching portfolio IDs. Matching settings, watchlists, AI history and other personal records are updated.</p>}
+                            {summary.warnings.map(warning => <p key={warning}>{warning}</p>)}
                         </div>
                         <div style={{display: 'flex', gap: 10}}>
                             <button onClick={reset} className="du3-cta ghost" style={{flex: 1}}>Cancel</button>
@@ -458,7 +455,7 @@ function RestoreSection() {
                     <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '32px 0', textAlign: 'center'}}>
                         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--aurum-100)" strokeWidth="1.8" strokeLinecap="round" style={{animation: 'spin 1s linear infinite'}}><circle cx="12" cy="12" r="9" strokeDasharray="40 80"/></svg>
                         <div style={{fontSize: 15, fontWeight: 600, color: 'var(--ink-10)'}}>Restoring your portfolio…</div>
-                        <div style={{fontSize: 12, color: 'var(--ink-40)', maxWidth: 300, lineHeight: 1.6}}>Replacing transactions & positions and adding AI/recommendation/watchlist history from the backup. Do not close this page.</div>
+                        <div style={{fontSize: 12, color: 'var(--ink-40)', maxWidth: 300, lineHeight: 1.6}}>Restoring the records shown in the preview. Keep this page open until the restore finishes.</div>
                     </div>
                 )}
 
@@ -474,7 +471,7 @@ function RestoreSection() {
 
                 {confirmOpen && summary && (() => {
                     const names = summary.portfoliosToReplace.map(p => p.name || 'CURRENT PORTFOLIO');
-                    const required = summary.existingTransactionsToDelete > 0
+                    const required = summary.portfoliosToReplace.some(portfolio => portfolio.exists)
                         ? 'REPLACE ' + names.join(', ').toUpperCase()
                         : 'RESTORE';
                     const valid = confirmText === required && confirmAck;
@@ -483,9 +480,9 @@ function RestoreSection() {
                         <ModalShell open title="Restore from backup?" onClose={closeModal} width="440px">
                                 <div style={{fontFamily: 'var(--font-heading)', fontSize: 17, fontWeight: 600, color: 'var(--ink-00)', marginBottom: 8}}>Restore from backup?</div>
                                 <div style={{fontSize: 13, color: 'var(--ink-30)', marginBottom: 16, lineHeight: 1.5}}>
-                                    {summary.existingTransactionsToDelete > 0
-                                        ? `Transactions & positions for ${names.join(', ')} will be permanently replaced with this file's data. Recommendations, AI history, watchlists, and theme data will be added on top, not replaced.`
-                                        : `Transactions & positions from this file will be added. Recommendations, AI history, watchlists, and theme data will be added on top too.`}
+                                    {fileMeta?.version === '4.0.0'
+                                        ? 'The file will replace the stored portfolio history for matching IDs and update matching personal records.'
+                                        : 'The file will import the version 3 records shown in the preview.'}
                                     {' '}Type <span style={{fontFamily: 'var(--font-mono)', color: 'var(--crimson-500)'}}>{required}</span> to confirm.
                                 </div>
                                 <input aria-label="Restore confirmation phrase" value={confirmText} onChange={e => setConfirmText(e.target.value)} placeholder={required}
@@ -493,9 +490,7 @@ function RestoreSection() {
                                 <label style={{display: 'flex', alignItems: 'flex-start', gap: 9, marginBottom: 16, cursor: 'pointer'}}>
                                     <input type="checkbox" checked={confirmAck} onChange={e => setConfirmAck(e.target.checked)} style={{marginTop: 2, accentColor: 'var(--crimson-500)'}}/>
                                     <span style={{fontSize: 12.5, color: 'var(--ink-20)', lineHeight: 1.5}}>
-                                        {summary.existingTransactionsToDelete > 0
-                                            ? 'I understand the replaced transactions & positions cannot be recovered without a separate backup of the current data.'
-                                            : 'I understand this will import the file\'s data into my portfolio.'}
+                                        I understand that recovering the current data after restoration requires a separate backup.
                                     </span>
                                 </label>
                                 <div style={{display: 'flex', gap: 8}}>

@@ -1214,3 +1214,32 @@ test('portfolio trends leave missing observations as gaps and show the valuation
     await expect(page.getByText('Historical FX is missing.',{exact:true})).toBeVisible();
     await expect(page.getByText('2 of 3 days valued')).toHaveCount(0);
 });
+
+test('Settings downloads the backup JSON and shows legacy restore warnings during preview',async({page})=>{
+    await fixture(page);
+    const json=JSON.stringify({version:'4.0.0',exported_at:'2026-11-20T12:00:00Z',sections:{}});
+    await page.route('**/api/v1/portfolio/backup',route=>route.fulfill({
+        contentType:'application/json',body:json,
+        headers:{'content-disposition':'attachment; filename="aureon-fixture.json"','x-backup-receipt':'test-only-receipt'},
+    }));
+    await page.goto('/settings#export');
+    const downloading=page.waitForEvent('download');
+    await page.getByRole('button',{name:'Export JSON backup'}).click();
+    const download=await downloading;
+    expect(download.suggestedFilename()).toBe('aureon-fixture.json');
+    const stream=await download.createReadStream();
+    const chunks=[];
+    for await (const chunk of stream) chunks.push(chunk);
+    expect(Buffer.concat(chunks).toString('utf8')).toBe(json);
+    await expect(page.getByText('Download started — aureon-fixture.json')).toBeVisible();
+
+    const warning='Version 3 omits recorded positions and source valuations.';
+    await page.route('**/api/v1/portfolio/restore?confirm=false',route=>route.fulfill({
+        json:{status:'dry_run',portfolios_count:0,transactions_count:0,portfolios_to_replace:[],warnings:[warning]},
+    }));
+    await page.goto('/settings#restore');
+    await page.locator('input[type=file]').setInputFiles({
+        name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:'3.0.0',portfolios:[]})),
+    });
+    await expect(page.getByText(warning)).toBeVisible();
+});

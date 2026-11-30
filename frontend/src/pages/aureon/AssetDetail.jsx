@@ -932,7 +932,7 @@ export default function AssetDetail() {
                         <span data-testid="asset-current-price">{fmt(displayAsset.price, currency, {dp: 2})}</span>
                     </div>
                     <div style={{fontFamily: 'var(--font-mono)', fontSize: 13, color: (isFutures(displayAsset) || displayAsset.dayPct == null) ? 'var(--ink-50)' : displayAsset.dayPct >= 0 ? 'var(--sage-500)' : 'var(--crimson-500)', marginTop: 6}}>
-                        {(isFutures(displayAsset) || displayAsset.dayPct == null) ? '—' : `${displayAsset.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(displayAsset.dayPct) * 100).toFixed(2)}% today`}
+                        {(isFutures(displayAsset) || displayAsset.dayPct == null) ? '—' : `${displayAsset.dayPct >= 0 ? '▲' : '▼'} ${(Math.abs(displayAsset.dayPct) * 100).toFixed(2)}% change`}
                     </div>
                 </div>
                 <div style={{display: 'flex', flexDirection: 'column', gap: 8, alignSelf: 'flex-start', minWidth: 150}}>

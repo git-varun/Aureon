@@ -1,3 +1,4 @@
+import {comparisonBasis,readDayChanges} from "../market/dayChange";
 import { prisma } from "../../prisma";
 import { inferCurrency, inferExchangeRegion } from "../currency";
 
@@ -6,79 +7,56 @@ export interface AssetInfo {
   exchange: string;
   currentPrice: number | null;
   previousClose: number | null;
+  dayPct:number|null;
+  day_change_basis:ReturnType<typeof comparisonBasis>;
   assetType: string;
   currency: string;
   spark: number[];
 }
 
-const SPARK_LIMIT = 30;
-
-/** Port of _previous_close. Nearest price point >=24h before the latest one
- * (ascending by timestamp), falling back to the oldest point fetched. None
- * (not 0/latest) when no genuine prior point exists, per the no-fake-data
- * policy. */
-function previousClose(history: { id: string; price: number; timestamp: Date }[]): number | null {
-  if (history.length === 0) return null;
-  const latest = history[history.length - 1];
-  const cutoffMs = latest.timestamp.getTime() - 24 * 60 * 60 * 1000;
-  let prior = [...history].reverse().find((h) => h.timestamp.getTime() <= cutoffMs) ?? null;
-  if (prior === null) {
-    prior = history[0].id !== latest.id ? history[0] : null;
+async function recentPrices(symbols:string[]) {
+  const rows=await prisma.$queryRaw<Array<{symbol:string;price:number}>>`
+    SELECT a.symbol,h.price::float8 AS price FROM market.assets a CROSS JOIN LATERAL (
+      SELECT price,timestamp,id FROM market.price_history WHERE asset_id=a.id
+        AND price>0 AND price<'Infinity'::numeric AND timestamp<=(now() AT TIME ZONE 'UTC')
+      ORDER BY timestamp DESC,id DESC LIMIT 30
+    ) h WHERE a.symbol=ANY(${symbols}::text[]) ORDER BY a.symbol,h.timestamp,h.id`;
+  const bySymbol=new Map<string,number[]>();
+  for(const row of rows) {
+    const prices=bySymbol.get(row.symbol)??[];
+    prices.push(row.price);
+    bySymbol.set(row.symbol,prices);
   }
-  if (prior === null || prior.price === 0) return null;
-  return prior.price;
+  return bySymbol;
 }
 
-/** Port of WatchlistsRepository.get_recent_price_history_by_symbols. Prisma
- * has no window-function support, so this is a per-symbol findMany rather
- * than Python's single ranked query — acceptable N+1 here since a
- * watchlist's symbol count is small, unlike a full-portfolio scan. */
-async function recentPriceHistoryBySymbols(symbols: string[]): Promise<Map<string, { id: string; price: number; timestamp: Date }[]>> {
-  const result = new Map<string, { id: string; price: number; timestamp: Date }[]>();
-  await Promise.all(
-    symbols.map(async (symbol) => {
-      const rows = await prisma.priceHistory.findMany({
-        where: { symbol },
-        orderBy: { timestamp: "desc" },
-        take: SPARK_LIMIT,
-      });
-      result.set(
-        symbol,
-        rows.map((r) => ({ id: r.id, price: Number(r.price), timestamp: r.timestamp })).reverse(),
-      );
-    }),
-  );
-  return result;
-}
-
-/** Port of _fetch_asset_info — single-query-per-table enrichment: name,
- * price, type, currency, spark history for each symbol. */
 export async function fetchAssetInfo(symbols: string[]): Promise<Map<string, AssetInfo>> {
   const result = new Map<string, AssetInfo>();
   if (symbols.length === 0) return result;
 
   const [quotes, assets, historyBySymbol] = await Promise.all([
-    prisma.latestQuote.findMany({ where: { symbol: { in: symbols } } }),
+    readDayChanges(symbols),
     prisma.asset.findMany({ where: { symbol: { in: symbols } } }),
-    recentPriceHistoryBySymbols(symbols),
+    recentPrices(symbols),
   ]);
 
-  const quoteBySymbol = new Map(quotes.map((q) => [q.symbol, q]));
   const assetBySymbol = new Map(assets.map((a) => [a.symbol, a]));
 
   for (const symbol of symbols) {
-    const quote = quoteBySymbol.get(symbol);
+    const quote = quotes.get(symbol)!;
     const asset = assetBySymbol.get(symbol);
-    const price = quote && quote.price !== null ? Number(quote.price) : null;
+    const price=quote.quote_price;
     const { exchange } = inferExchangeRegion(symbol);
     const history = historyBySymbol.get(symbol) ?? [];
-    const spark = history.length > 0 ? history.map((h) => h.price) : price !== null ? [price] : [];
+    const spark = history.length > 0 ? history : price !== null ? [price] : [];
 
     result.set(symbol, {
       name: asset ? asset.name : symbol,
       exchange,
       currentPrice: price,
-      previousClose: previousClose(history),
+      previousClose:quote.prior_price,
+      dayPct:quote.change_fraction,
+      day_change_basis:comparisonBasis(quote),
       assetType: asset ? asset.assetClass : "equity",
       currency: inferCurrency(asset ? asset.assetClass : null, symbol, asset ? asset.metadata : null),
       spark,

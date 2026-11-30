@@ -10,9 +10,9 @@ export function parseUSMovers(raw:unknown,direction:'day_gainers'|'day_losers'):
  return quotes.flatMap(q=>{
   if(!q||typeof q!=="object")return [];
   const symbol=q.symbol,price=q.regularMarketPrice,change=q.regularMarketChangePercent,time=q.regularMarketTime;
-  if(typeof symbol!=='string'||!symbol||typeof price!=='number'||!Number.isFinite(price)||price<=0||typeof change!=='number'||!Number.isFinite(change)||typeof time!=='number'||!Number.isFinite(time)||Date.now()-time*1000>7*86400000||time*1000>Date.now()+300000)return [];
+  if(typeof symbol!=='string'||!symbol||typeof price!=='number'||!Number.isFinite(price)||price<=0||typeof change!=='number'||!Number.isFinite(change)||typeof time!=='number'||!Number.isFinite(time)||Date.now()-time*1000>7*86400000||time*1000>Date.now())return [];
   if((direction==='day_gainers'&&change<=0)||(direction==='day_losers'&&change>=0))return [];
-  return [{sym:symbol,name:String(q.longName||q.shortName||symbol),price,dayPct:change/100,ex:String(q.fullExchangeName||q.exchange||'US'),region:'US',class:'stocks',sector:'Unclassified',as_of:new Date(time*1000).toISOString(),source:'yahoo-predefined-screener'}];
+  return [{sym:symbol,name:String(q.longName||q.shortName||symbol),price,dayPct:change/100,ex:String(q.fullExchangeName||q.exchange||'US'),region:'US',class:'stocks',sector:'Unclassified',as_of:new Date(time*1000).toISOString(),source:'yahoo-predefined-screener',day_change_basis:{interval:'provider_reported',quote_as_of:new Date(time*1000).toISOString(),quote_source:'yahoo-predefined-screener',prior_price:null,prior_as_of:null,prior_source:null,unavailable_reason:null}}];
  });
 }
 /** Provider-defined US screening cohort, not an exchange-wide real-time feed. */
